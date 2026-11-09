@@ -270,6 +270,21 @@ with `isConfirmed: false`). It counts bus drivers as chaperones. A participant
 who cancelled and registered again appears once: only their most recently
 created registration is counted and listed.
 
+*Additional categories in the statistics.* A category with `hiddenFromPublic`
+is left out entirely (its entry, its divisions, and its name in the participant
+rows' `category`). A category that is not hidden shows the confirmed people with
+a participation in it, main or additional, so a visible additional category has
+its own `total`; its divisions are listed like grade groups, counted by the
+participation's division. Only students count in a main category (as before); an
+additional category counts anyone with a participation, teachers and directors
+included. `summary.totalParticipants`, `schoolCount`, `settlementCount`,
+`byRole` and `bySettlement` are built from the registrations, one per person, and
+never from participations, so a person in several categories counts once and a
+teacher in an additional category is only in that category's `total`, never in the
+students' figure. The internal Статистика page does not call this endpoint; it
+computes its numbers from the participant list (hidden categories included) and
+adds a line per additional category (`ui/lib/additionalCategoryStats.ts`).
+
 `GET /events/:idOrSlug/confirmed-count` is the public, aggregate-only
 counterpart: it returns just `{ confirmedCount }` (registrations with status
 `confirmed`, every role) for the contest website's per-page counter. It never
@@ -677,6 +692,24 @@ on ranking** and appears in no ranking, results, awards or export response.
   one that another of the person's participations requires, or a cancelled
   registration.
 - Both writes are in the audit catalog (module `scoring`, object the participant).
+
+**Where additional categories are shown.** Read-only, by name, to everyone who
+can open a participant: `basics.additionalCategories` of the participant list
+(`[{ participationId, categoryId, name }]`, in the order added) is in the Basics
+field group, so no extra permission is needed and the participation list route
+keeps its three scopes (it still feeds the add/remove controls, which also show
+divisions and turn-ins). It is a column („Допълнителни категории“) of the
+expanded Участници table and a filter of the simple one; the side panels of
+Участници (`ParticipantDetailsSheet`, shared with the expanded table) and, on the
+accommodation Участници desk, the participant card and edit sheet show the list
+with `AdditionalCategories`, which adds the controls for `scoring:admin`,
+`scoring:coordinator` and `events:admin`. Registry, rooms, hotels and the coach
+screens never show it (`useParticipantSheets` option `additionalCategories`,
+off by default). A person's own registration (`participantRegistrationResponseSchema`)
+carries `additionalCategories: [{ id, name }]` for their detail page. The
+participant export has one optional column, `additionalCategories`, listing all
+names; they are not in the Registry, accommodation, coaches, badges or printed
+lists.
 
 **Changing the main category.** Only `PATCH /registrations/:id` may decide about
 additional participations. The body takes an optional `removeParticipationIds`.

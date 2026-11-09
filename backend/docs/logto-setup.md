@@ -136,7 +136,7 @@ each caller receives is decided by field groups, not by separate endpoints.
 `GET /events/:eventId/participants` serves every screen that lists
 participants ([ADR 0002](../../docs/adr/0002-one-participant-list-with-field-groups.md)).
 Each row carries **Basics** (code, names, school, city, grade, category,
-status) plus the union of the groups the caller's permissions unlock
+additional categories by name, status) plus the union of the groups the caller's permissions unlock
 (`groups` in the response names them; a missing group is omitted):
 
 | Group | Unlocked by |

@@ -16,11 +16,15 @@ import { useParticipantSheets } from "./useParticipantSheets";
  */
 export function useParticipantActionsColumn(
   eventId: string,
-  options: { withNote?: boolean; editFromCard?: boolean } = {},
+  options: {
+    withNote?: boolean;
+    editFromCard?: boolean;
+    additionalCategories?: boolean;
+  } = {},
 ) {
-  const { withNote = false, editFromCard = false } = options;
+  const { withNote = false, editFromCard = false, additionalCategories = false } = options;
   const { mayManage, mayWriteNote, view, edit, note, sheets } =
-    useParticipantSheets(eventId, { withNote, editFromCard });
+    useParticipantSheets(eventId, { withNote, editFromCard, additionalCategories });
 
   // No `accessorFn`: this is a pure action column with nothing to sort by,
   // and `enableSorting: false` keeps it that way explicitly (TanStack already

@@ -224,6 +224,10 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row, context) => (row.basics.categoryId ? context.categoryName(row.basics.categoryId) : null),
   }),
   text({
+    id: "additionalCategories", label: "Допълнителни категории", groups: BASICS, size: 200,
+    value: (row) => row.basics.additionalCategories?.map((c) => c.name).join(", ") || null,
+  }),
+  text({
     id: "subcategory", label: "Група по клас", groups: BASICS, size: 140, groupable: true,
     value: (row, context) => (row.basics.subcategoryId ? context.subcategoryName(row.basics.subcategoryId) : null),
   }),

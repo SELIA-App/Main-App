@@ -26,3 +26,15 @@ export function offersMainCategory(
 /** Where a non-student's category goes instead. */
 export const NON_STUDENT_CATEGORY_HINT =
   "Основна категория имат само учениците. Категорията на този участник се добавя от „Допълнителни категории“ на картата му.";
+
+/**
+ * „Скрий от публичните данни“ after „Само допълнителна“ is changed: ticking
+ * also ticks it by default (an additional category is hidden until staff decide
+ * otherwise); unticking leaves it as the person set it.
+ */
+export function hiddenAfterAdditionalOnly(
+  additionalOnly: boolean,
+  hiddenFromPublic: boolean,
+): boolean {
+  return additionalOnly ? true : hiddenFromPublic;
+}

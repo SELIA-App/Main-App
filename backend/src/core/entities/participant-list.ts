@@ -107,6 +107,18 @@ export const participantBasicsSchema = z.object({
   grade: z.number().int().nullable(),
   categoryId: z.uuid().nullable(),
   subcategoryId: z.uuid().nullable(),
+  /**
+   * The additional categories the person takes part in, in the order they were
+   * added (the main one is `categoryId`). In Basics, so everyone who can open a
+   * participant's panel can read them; adding and removing is separate.
+   */
+  additionalCategories: z.array(
+    z.object({
+      participationId: z.uuid(),
+      categoryId: z.uuid(),
+      name: z.string(),
+    }),
+  ),
   status: registrationStatusSchema,
 });
 

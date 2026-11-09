@@ -87,3 +87,23 @@ test('search matches the school by its full and its short name', () => {
   assert.equal(search('иван ценов'), 1);
   assert.equal(search('спмг'), 0);
 });
+
+test('filters by additional category and finds it by name', () => {
+  const withExtra = participant('X', {
+    registration: {
+      categoryId: 'programming',
+      participationRole: 'student',
+      additionalCategories: [{ id: 'anecdote', name: 'Анекдот' }],
+    },
+  });
+  const without = participant('Y');
+  const rows = [withExtra, without];
+  assert.deepEqual(
+    filterAdminParticipants(rows, { ...emptyAdminParticipantFilters, additionalCategoryId: 'anecdote' }).map((r) => r.id),
+    ['X'],
+  );
+  assert.deepEqual(
+    filterAdminParticipants(rows, { ...emptyAdminParticipantFilters, search: 'анекдот' }).map((r) => r.id),
+    ['X'],
+  );
+});

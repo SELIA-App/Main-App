@@ -66,6 +66,10 @@ function toRegistration(
     participationRole: basics.participationRole,
     categoryId: basics.categoryId,
     subcategoryId: basics.subcategoryId,
+    additionalCategories: (basics.additionalCategories ?? []).map((c) => ({
+      id: c.categoryId,
+      name: c.name,
+    })),
     categoryLabelId: admin?.categoryLabelId ?? null,
     grade: basics.grade,
     schoolId: basics.school?.id ?? null,

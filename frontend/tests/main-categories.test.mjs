@@ -25,3 +25,12 @@ test("only students are offered a main category, others only to clear one they h
   assert.equal(offersMainCategory("teacher", "cat"), true);
   assert.equal(offersMainCategory(undefined, null), false);
 });
+
+test("ticking „Само допълнителна“ also hides the category from public data, still changeable", async () => {
+  const { hiddenAfterAdditionalOnly } = await import("../src/ui/lib/mainCategories.ts");
+  assert.equal(hiddenAfterAdditionalOnly(true, false), true);
+  assert.equal(hiddenAfterAdditionalOnly(true, true), true);
+  // Unticking leaves the other box as set.
+  assert.equal(hiddenAfterAdditionalOnly(false, true), true);
+  assert.equal(hiddenAfterAdditionalOnly(false, false), false);
+});

@@ -38,6 +38,7 @@ import {
 } from "../ui/form";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { hiddenAfterAdditionalOnly } from "@/ui/lib/mainCategories";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import {
@@ -293,9 +294,16 @@ export function CategoryFormDialog({
                   <Checkbox
                     className="mt-0.5"
                     checked={form.watch("additionalOnly")}
-                    onCheckedChange={(c) =>
-                      form.setValue("additionalOnly", c === true, { shouldDirty: true })
-                    }
+                    onCheckedChange={(c) => {
+                      form.setValue("additionalOnly", c === true, { shouldDirty: true });
+                      // Ticking „Само допълнителна“ also hides it from the public
+                      // data by default; the other box can still be changed.
+                      form.setValue(
+                        "hiddenFromPublic",
+                        hiddenAfterAdditionalOnly(c === true, form.getValues("hiddenFromPublic")),
+                        { shouldDirty: true },
+                      );
+                    }}
                   />
                   <span>
                     Само допълнителна

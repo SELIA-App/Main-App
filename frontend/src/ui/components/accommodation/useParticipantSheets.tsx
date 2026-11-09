@@ -32,9 +32,21 @@ import {
  */
 export function useParticipantSheets(
   eventId: string,
-  options: { withNote?: boolean; editFromCard?: boolean } = {},
+  options: {
+    withNote?: boolean;
+    editFromCard?: boolean;
+    /**
+     * Show „Допълнителни категории“ in the card and the edit sheet. Off by
+     * default: the Registry, rooms, hotels and coach screens do not show them.
+     */
+    additionalCategories?: boolean;
+  } = {},
 ) {
-  const { withNote = false, editFromCard = false } = options;
+  const {
+    withNote = false,
+    editFromCard = false,
+    additionalCategories = false,
+  } = options;
   const me = useMe();
   const mayManage = canEditRegistrations(me.data);
   const mayWriteNote = canWriteStaffNote(me.data);
@@ -73,6 +85,7 @@ export function useParticipantSheets(
         full={fullOf(viewingRow)}
         categoryName={categoryName}
         showAccommodationCall={canReadAccommodationFields(me.data)}
+        showAdditionalCategories={additionalCategories}
         onOpenChange={(open) => {
           if (!open) setViewingRow(null);
         }}
@@ -90,6 +103,7 @@ export function useParticipantSheets(
         row={editingRow}
         full={fullOf(editingRow)}
         mayWriteLogisticsCall={canWriteLogisticsCallStatus(me.data)}
+        showAdditionalCategories={additionalCategories}
         onOpenChange={(open) => {
           if (!open) setEditingRow(null);
         }}

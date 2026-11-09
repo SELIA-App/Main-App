@@ -85,6 +85,7 @@ import {
 import { registrationStatusBadgeVariant } from "@/ui/components/registration/statusBadge";
 import { cn } from "@/lib/utils";
 import { schoolOption } from "@/ui/lib/schoolOption";
+import { AdditionalCategories } from "@/ui/components/accommodation/AdditionalCategories";
 import { AdminParticipantFilterBar } from "./AdminParticipantFilterBar";
 import { filterAdminParticipants, type AdminParticipantFilters } from "@/ui/lib/adminParticipantFiltering";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/ui/components/ui/sheet";
@@ -534,6 +535,14 @@ export function ParticipantDetailsSheet({
               <Row label="Предмет на преподаване" value={selected.teacherSubject} />
             )}
           </dl>
+
+          {selected.registration && (
+            <AdditionalCategories
+              eventId={selected.registration.eventId}
+              registrationId={selected.id}
+              current={selected.registration.additionalCategories}
+            />
+          )}
 
           {isCancelledRegistrationStatus(selected.status) && (
             <DetailSection

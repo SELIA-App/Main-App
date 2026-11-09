@@ -2641,6 +2641,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
                     attended: boolean;
+                    additionalCategories: {
+                        id: string;
+                        name: string;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -4002,6 +4006,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
                     attended: boolean;
+                    additionalCategories: {
+                        id: string;
+                        name: string;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -4297,6 +4305,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
                     attended: boolean;
+                    additionalCategories: {
+                        id: string;
+                        name: string;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -4406,6 +4418,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     cancelledAt: string | null;
                     cancelledBySubject: string | null;
                     attended: boolean;
+                    additionalCategories: {
+                        id: string;
+                        name: string;
+                    }[];
                 };
             };
             outputFormat: "json";
@@ -5113,6 +5129,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         grade: number | null;
                         categoryId: string | null;
                         subcategoryId: string | null;
+                        additionalCategories: {
+                            participationId: string;
+                            categoryId: string;
+                            name: string;
+                        }[];
                         status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     };
                     travel?: {
@@ -5287,6 +5308,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         grade: number | null;
                         categoryId: string | null;
                         subcategoryId: string | null;
+                        additionalCategories: {
+                            participationId: string;
+                            categoryId: string;
+                            name: string;
+                        }[];
                         status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     };
                     travel?: {

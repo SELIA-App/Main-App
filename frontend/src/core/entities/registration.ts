@@ -114,6 +114,17 @@ export interface RegistrationDto {
  */
 export interface RegistrationWithAttendanceDto extends RegistrationDto {
   attended: boolean;
+  /**
+   * The additional categories staff added to the person, in the order added
+   * (`id` is the category's). The main category is `categoryId`.
+   */
+  additionalCategories?: AdditionalCategoryRef[];
+}
+
+/** One additional category of a person, by the category's id and name. */
+export interface AdditionalCategoryRef {
+  id: string;
+  name: string;
 }
 
 export interface RegistrationForm {

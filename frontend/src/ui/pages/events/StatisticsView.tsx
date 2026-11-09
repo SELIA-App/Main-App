@@ -52,6 +52,7 @@ import {
 } from "@/ui/lib/chartColors";
 import { RegistrationTimelineChart } from "@/ui/components/accommodation/RegistrationTimelineChart";
 import { PageTitle, SectionLabel } from "@/ui/components/ui/typography";
+import { additionalCategoryLines } from "@/ui/lib/additionalCategoryStats";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { Input } from "@/ui/components/ui/input";
 
@@ -1201,6 +1202,8 @@ function EventSummary({
       : []),
   ];
 
+  const additionalLines = additionalCategoryLines(rows, categories);
+
   const dietItems = [
     { label: "Месо", value: diets.omnivore + diets.no_pork, color: MEAT_COLOR },
     { label: "Вегетарианско", value: diets.vegetarian, color: VEGETARIAN_COLOR },
@@ -1308,6 +1311,12 @@ function EventSummary({
           </div>
         }
       />
+      {additionalLines.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-lg font-bold">Допълнителни категории</h3>
+          <SummaryList items={additionalLines} />
+        </div>
+      )}
     </div>
   );
 }

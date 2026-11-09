@@ -21,6 +21,7 @@ export function validateParticipantsSearch(search: Record<string, unknown>): Par
     search: text(search.search),
     categoryId: text(search.categoryId),
     subcategoryId: text(search.subcategoryId),
+    additionalCategoryId: text(search.additionalCategoryId),
     busId: text(search.busId),
     schoolId: text(search.schoolId),
     city: text(search.city),

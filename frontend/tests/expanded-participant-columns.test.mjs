@@ -340,3 +340,23 @@ test('the schools view shows the guardian in one column', () => {
   const view = EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === 'schools').config;
   assert.deepEqual(renderExpandedTable(view, organizer).headers, ['Код', 'Име', 'Роля и клас', 'Настаняване', 'Транспорт', 'Придружител']);
 });
+
+test('the additional categories column lists them all and needs only the basics', () => {
+  const column = PARTICIPANT_COLUMNS.find((c) => c.id === 'additionalCategories');
+  assert.equal(column.label, 'Допълнителни категории');
+  assert.deepEqual(column.groups, ['basics']);
+  const base = rows[0];
+  const withExtra = {
+    ...base,
+    basics: {
+      ...base.basics,
+      additionalCategories: [
+        { participationId: 'p1', categoryId: 'c1', name: 'Анекдот' },
+        { participationId: 'p2', categoryId: 'c2', name: 'Рецитал' },
+      ],
+    },
+  };
+  assert.equal(column.value(withExtra, context), 'Анекдот, Рецитал');
+  assert.equal(column.value(base, context), null);
+  assert.ok(availableColumns(GROUPS.logistics).some((c) => c.id === 'additionalCategories'));
+});

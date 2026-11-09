@@ -114,6 +114,7 @@ export function ParticipantsPage() {
     search: search.search ?? "",
     categoryId: search.categoryId ?? "",
     subcategoryId: search.subcategoryId ?? "",
+    additionalCategoryId: search.additionalCategoryId ?? "",
     busId: search.busId ?? "",
     schoolId: search.schoolId ?? "",
     city: search.city ?? "",
@@ -121,7 +122,7 @@ export function ParticipantsPage() {
     boarding: search.boarding ?? "",
     arrival: search.arrival ?? "",
     submitted: search.submitted ?? "",
-  }), [search.search, search.categoryId, search.subcategoryId, search.busId,
+  }), [search.search, search.categoryId, search.subcategoryId, search.additionalCategoryId, search.busId,
     search.schoolId, search.city, search.role, search.boarding, search.arrival,
     search.submitted]);
   const updateSearch = useCallback((patch: Record<string, string | undefined>, replace = true) =>

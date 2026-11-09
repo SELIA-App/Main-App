@@ -70,6 +70,8 @@ export interface ParticipantRowDto {
     grade: number | null;
     categoryId: string | null;
     subcategoryId: string | null;
+    /** The additional categories, in the order they were added. */
+    additionalCategories: { participationId: string; categoryId: string; name: string }[];
     status: RegistrationStatus;
   };
   travel?: {

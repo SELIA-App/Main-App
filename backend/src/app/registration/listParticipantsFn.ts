@@ -147,13 +147,12 @@ export async function listParticipantsFn(
   const ranks = has("certificates")
     ? await loadRanks(payload.eventId, registrations, dependencies)
     : new Map<string, ParticipationRank>();
-  const categoryNames = has("certificates")
-    ? new Map(
-        (await dependencies.categoryRepository.listByEvent(payload.eventId)).map(
-          (category) => [category.id, category.name],
-        ),
-      )
-    : new Map<string, string>();
+  // Every row names its additional categories, so the names are always read.
+  const categoryNames = new Map(
+    (await dependencies.categoryRepository.listByEvent(payload.eventId)).map(
+      (category) => [category.id, category.name],
+    ),
+  );
   const teamOrJury = has("certificates")
     ? await loadTeamOrJury(payload.eventId, dependencies)
     : new Set<string>();
@@ -182,6 +181,7 @@ export async function listParticipantsFn(
         grade: registration.grade,
         categoryId: mainParticipation(registration).categoryId,
         subcategoryId: mainParticipation(registration).subcategoryId,
+        additionalCategories: additionalCategoriesOf(registration, categoryNames),
         status: registration.status,
       },
     };
@@ -325,6 +325,24 @@ export async function listParticipantsFn(
     participants: rows,
     ...(hasOperational ? { historicalSubstitutions } : {}),
   };
+}
+
+/** The names of a registration's additional categories, in the order they were added. */
+export function additionalCategoriesOf(
+  registration: Pick<Registration, "participations">,
+  categoryNames: ReadonlyMap<string, string>,
+): ParticipantRow["basics"]["additionalCategories"] {
+  return registration.participations.flatMap((participation) =>
+    !participation.isMain && participation.categoryId
+      ? [
+          {
+            participationId: participation.id,
+            categoryId: participation.categoryId,
+            name: categoryNames.get(participation.categoryId) ?? "—",
+          },
+        ]
+      : [],
+  );
 }
 
 /** An escort sees only the passengers of the coach they escort (none without). */

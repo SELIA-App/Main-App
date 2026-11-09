@@ -162,6 +162,13 @@ function getDetailSections(
       }
     );
 
+  // Added on site by staff; read-only here, for every role.
+  if (reg.additionalCategories?.length)
+    meSection.rows.push({
+      label: 'Допълнителни категории',
+      value: reg.additionalCategories.map(c => c.name).join(', ')
+    });
+
   meSection.rows.push({
     label: 'Тениска',
     value: `${reg.tshirtSize?.toUpperCase()}, ${reg.tshirtGender === 'female' ? 'Женска' : 'Мъжка'}`

@@ -17,6 +17,7 @@ import {
   participantExportDefinition,
   type ParticipantExportRow,
 } from "../export/participant-export-definition";
+import { additionalCategoriesOf } from "./listParticipantsFn";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
 export class ExportEventNotFoundError extends DomainError {
@@ -187,6 +188,10 @@ export async function exportParticipantsFn(
       subcategoryName: subcategoryId
         ? subcategoryById.get(subcategoryId)?.name ?? null
         : null,
+      additionalCategoryNames: additionalCategoriesOf(
+        registration,
+        new Map(categories.map((c) => [c.id, c.name])),
+      ).map((c) => c.name),
       operational: operationalById.get(registration.id) ?? null,
       transportAnswers: transportAnswersOf(registration.transportationOptions),
     };

@@ -7,7 +7,8 @@ import {
   useRemoveParticipation,
 } from "@/application/participations";
 import { useCategories } from "@/application/events";
-import type { ParticipationDto } from "@/core/entities";
+import { canManageParticipations, useMe } from "@/application/me";
+import type { AdditionalCategoryRef, ParticipationDto } from "@/core/entities";
 import { categoriesToAdd, removalBlockedReason } from "@/ui/lib/participations";
 import {
   AlertDialog,
@@ -37,11 +38,55 @@ const label = (p: ParticipationDto) =>
     : (p.categoryName ?? "—");
 
 /**
- * „Допълнителни категории“ on the participant card: the categories a person
- * takes part in besides the main one, with adding and removing. Shown only to
- * those who may manage participations.
+ * „Допълнителни категории“ in every participant panel: the categories a person
+ * takes part in besides the main one. Everyone who can open the panel reads
+ * them (`current`, from the participant list the panel was opened from); adding
+ * and removing is for those who may manage participations, who read the fuller
+ * list with divisions and turn-ins.
  */
 export function AdditionalCategories({
+  eventId,
+  registrationId,
+  current,
+}: {
+  eventId: string;
+  registrationId: string;
+  current: readonly AdditionalCategoryRef[] | undefined;
+}) {
+  const me = useMe();
+  if (!canManageParticipations(me.data)) {
+    return <AdditionalCategoriesList current={current} />;
+  }
+  return (
+    <ManageAdditionalCategories eventId={eventId} registrationId={registrationId} />
+  );
+}
+
+/** The read-only list, for those who may not add or remove. */
+function AdditionalCategoriesList({
+  current,
+}: {
+  current: readonly AdditionalCategoryRef[] | undefined;
+}) {
+  return (
+    <div className="space-y-3 border-t border-border pt-4">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        Допълнителни категории
+      </h3>
+      {!current || current.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Няма допълнителни категории.</p>
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {current.map((c) => (
+            <li key={c.id}>{c.name}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ManageAdditionalCategories({
   eventId,
   registrationId,
 }: {

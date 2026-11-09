@@ -24,6 +24,8 @@ export interface ParticipantExportRow {
   school: School | null;
   categoryName: string | null;
   subcategoryName: string | null;
+  /** Names of the additional categories, in the order they were added. */
+  additionalCategoryNames: string[];
   /** Hotel, room, coach, presence and payments; null when not in the view. */
   operational: OperationalParticipant | null;
   /** The transport answers, "question: answer" joined. */
@@ -310,6 +312,14 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
     width: 24,
     defaultSelected: true,
     getValue: (r) => r.subcategoryName ?? "",
+  },
+  {
+    id: "additionalCategories",
+    label: "Допълнителни категории",
+    group: "competition",
+    width: 30,
+    defaultSelected: false,
+    getValue: (r) => r.additionalCategoryNames.join(", "),
   },
   {
     id: "teacherSubject",

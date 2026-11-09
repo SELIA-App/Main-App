@@ -315,7 +315,16 @@ export function toRegistrationResponse(
  * (`participant_logistics.arrivedAt`).
  */
 export const participantRegistrationResponseSchema =
-  registrationResponseSchema.extend({ attended: z.boolean() });
+  registrationResponseSchema.extend({
+    attended: z.boolean(),
+    /**
+     * The additional categories staff added to the person, in the order added
+     * (read-only for them; the main category is `categoryId`).
+     */
+    additionalCategories: z.array(
+      z.object({ id: z.uuid(), name: z.string() }),
+    ),
+  });
 export type ParticipantRegistration = z.infer<
   typeof participantRegistrationResponseSchema
 >;

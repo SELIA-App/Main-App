@@ -101,15 +101,30 @@ export async function withAttendedFn(
   registration: Registration,
   dependencies: {
     participantLogisticsRepository: ParticipantLogisticsRepository;
+    categoryRepository: Pick<CategoryRepository, "listByEvent">;
   },
 ): Promise<ParticipantRegistration> {
   const logistics =
     await dependencies.participantLogisticsRepository.findByRegistration(
       registration.id,
     );
+  const additional = registration.participations.filter((p) => !p.isMain);
+  // Names are read only when there is something to name.
+  const categoryNames = new Map(
+    additional.length > 0
+      ? (await dependencies.categoryRepository.listByEvent(registration.eventId)).map(
+          (category) => [category.id, category.name],
+        )
+      : [],
+  );
   return {
     ...toRegistrationResponse(registration),
     attended: logistics?.arrivedAt != null,
+    additionalCategories: additional.flatMap((p) =>
+      p.categoryId
+        ? [{ id: p.categoryId, name: categoryNames.get(p.categoryId) ?? "—" }]
+        : [],
+    ),
   };
 }
 

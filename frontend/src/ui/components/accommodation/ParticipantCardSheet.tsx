@@ -29,7 +29,6 @@ import {
 import { PhoneCell } from "./PhoneCell";
 import { Button } from "@/ui/components/ui/button";
 import { Pencil } from "lucide-react";
-import { useMe, canManageParticipations } from "@/application/me";
 import { AdditionalCategories } from "./AdditionalCategories";
 
 function DefItem({ label, value }: { label: string; value: ReactNode }) {
@@ -77,6 +76,7 @@ export function ParticipantCardSheet({
   onOpenChange,
   onEdit,
   showAccommodationCall,
+  showAdditionalCategories = false,
 }: {
   eventId: string;
   row: OperationalParticipantDto | null;
@@ -87,9 +87,14 @@ export function ParticipantCardSheet({
   onEdit?: () => void;
   /** The desks' call status reaches only those with the Accommodation fields. */
   showAccommodationCall: boolean;
+  /**
+   * Shows „Допълнителни категории“. Off on the Registry, rooms, hotels and the
+   * coach screens, which never show them; the screen that lists participants
+   * turns it on.
+   */
+  showAdditionalCategories?: boolean;
 }) {
   const open = row !== null;
-  const me = useMe();
   const registration = full?.registration;
   const participant = full?.participant;
 
@@ -200,10 +205,11 @@ export function ParticipantCardSheet({
                 </div>
               </div>
 
-              {canManageParticipations(me.data) ? (
+              {showAdditionalCategories ? (
                 <AdditionalCategories
                   eventId={eventId}
                   registrationId={row.registration.id}
+                  current={row.registration.additionalCategories}
                 />
               ) : null}
 

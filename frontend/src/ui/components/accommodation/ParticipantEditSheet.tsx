@@ -64,6 +64,7 @@ import {
 import { NON_STUDENT_CATEGORY_HINT, offersMainCategory } from "@/ui/lib/mainCategories";
 import { mainCategoryChangeIssues, mainCategoryChoices } from "@/ui/lib/participations";
 import { MainCategoryChangeDialog } from "./MainCategoryChangeDialog";
+import { AdditionalCategories } from "./AdditionalCategories";
 import { LogisticsCallField } from "./LogisticsCallField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
 import {
@@ -172,12 +173,15 @@ export function ParticipantEditSheet({
   full,
   mayWriteLogisticsCall,
   onOpenChange,
+  showAdditionalCategories = false,
 }: {
   eventId: string;
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
   mayWriteLogisticsCall: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Shows „Допълнителни категории“; off on the screens that never show them. */
+  showAdditionalCategories?: boolean;
 }) {
   const open = row !== null;
   const queryClient = useQueryClient();
@@ -443,6 +447,16 @@ export function ParticipantEditSheet({
                       {NON_STUDENT_CATEGORY_HINT}
                     </p>
                   )}
+
+                  {showAdditionalCategories && row ? (
+                    <div className="sm:col-span-2">
+                      <AdditionalCategories
+                        eventId={eventId}
+                        registrationId={row.registration.id}
+                        current={row.registration.additionalCategories}
+                      />
+                    </div>
+                  ) : null}
 
                   <FormField
                     control={form.control}
