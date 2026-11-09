@@ -99,6 +99,28 @@ and commit it; `bun run gen:api-types:check` gates freshness in CI.
 | `bun run logto:test-users --env <name>` | Create staff test accounts per role (`jury01.<name>.test@example.org`, …), optionally in a Logto organization (`--org-id`); writes the credentials to the gitignored `.test-users/` and, with `--vaultwarden`, a Vaultwarden import — see `docs/logto-setup.md` §3 |
 | `bun test` | Run the test suite (uses `bun:test`) |
 
+### Copy an event between databases
+
+`node scripts/copy-event.mjs` (repo root, plain Node, not a `bun run` script) copies one
+whole event from a source Postgres straight into a target Postgres, e.g. from production into
+staging to rehearse pending migrations on real data. It uses this package's `postgres`
+dependency (resolved from `backend/node_modules`; run `bun install` here first, or set
+`NODE_PATH`), and the table graph is discovered from the foreign keys, so new tables are covered.
+
+```sh
+SOURCE_DATABASE_URL=… TARGET_DATABASE_URL=… node scripts/copy-event.mjs --event <id-or-slug>          # dry run
+SOURCE_DATABASE_URL=… TARGET_DATABASE_URL=… node scripts/copy-event.mjs --event <id-or-slug> --apply  # write
+# optional: --new-slug <slug>  --reassign-clashing-codes  --exclude-table event_team_members
+```
+
+- Dry run is the default: it prints the table classification, per-table row counts and warnings, and writes nothing. `--apply` writes in one target transaction (all or nothing). The source is read in one read-only `REPEATABLE READ` transaction.
+- Refuses: same server+database; `--apply` when the target host or database name contains `prod`; applied migrations that differ between the two databases (no override; bring the target to the source's migration state first, then run the pending migrations afterwards); shared rows missing on the target; a taken `--new-slug`. Only host and database are printed, never a URL or password.
+- Everything owned by the event gets new UUIDs (also inside text/jsonb such as `registrations.cancellation_reason`, `transportation_options`, audit rows). Logto subjects are unchanged; no Logto roles are copied (the event team and jury assignments, which are lists of subjects, are; exclude the team with `--exclude-table event_team_members`).
+- `schools`, `hotels` and `event_types` are not copied. The ids of migration-seeded schools and hotels are random per database, so the copy re-points to the target's row with the same `instid` / `name` / event-type `name`. Event-type template categories are matched by (type, slug). A missing one stops the run.
+- `participants`: a person already on the target is never modified (the copied registrations take the target's code); a new person is inserted with the source code; a code already used by someone else on the target stops the run unless `--reassign-clashing-codes` allocates a new 5-digit code (the code mirrored in Logto `customData` is then not updated).
+- It copies personal data between environments; only use it where that is permitted.
+- `scripts/copy-event-test.sh` is the end-to-end test (two throwaway Postgres containers on tmpfs, removed afterwards).
+
 ## Configuration
 
 All config is via environment variables (validated at startup in
