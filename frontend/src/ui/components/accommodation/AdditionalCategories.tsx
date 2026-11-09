@@ -7,7 +7,11 @@ import {
   useRemoveParticipation,
 } from "@/application/participations";
 import { useCategories } from "@/application/events";
-import { canManageParticipations, useMe } from "@/application/me";
+import {
+  canAddParticipations,
+  canManageParticipations,
+  useMe,
+} from "@/application/me";
 import type { AdditionalCategoryRef, ParticipationDto } from "@/core/entities";
 import { categoriesToAdd, removalBlockedReason } from "@/ui/lib/participations";
 import {
@@ -40,9 +44,9 @@ const label = (p: ParticipationDto) =>
 /**
  * „Допълнителни категории“ in every participant panel: the categories a person
  * takes part in besides the main one. Everyone who can open the panel reads
- * them (`current`, from the participant list the panel was opened from); adding
- * and removing is for those who may manage participations, who read the fuller
- * list with divisions and turn-ins.
+ * them (`current`, from the participant list the panel was opened from); those
+ * who may add read the fuller list with divisions and turn-ins, and those who
+ * may manage participations can also remove.
  */
 export function AdditionalCategories({
   eventId,
@@ -54,11 +58,15 @@ export function AdditionalCategories({
   current: readonly AdditionalCategoryRef[] | undefined;
 }) {
   const me = useMe();
-  if (!canManageParticipations(me.data)) {
+  if (!canAddParticipations(me.data)) {
     return <AdditionalCategoriesList current={current} />;
   }
   return (
-    <ManageAdditionalCategories eventId={eventId} registrationId={registrationId} />
+    <ManageAdditionalCategories
+      eventId={eventId}
+      registrationId={registrationId}
+      mayRemove={canManageParticipations(me.data)}
+    />
   );
 }
 
@@ -89,9 +97,11 @@ function AdditionalCategoriesList({
 function ManageAdditionalCategories({
   eventId,
   registrationId,
+  mayRemove,
 }: {
   eventId: string;
   registrationId: string;
+  mayRemove: boolean;
 }) {
   const participations = useParticipations(eventId, registrationId);
   const categories = useCategories(eventId);
@@ -156,18 +166,20 @@ function ManageAdditionalCategories({
                     </span>
                   ) : null}
                 </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={blocked !== null || remove.isPending}
-                  title={blocked ?? undefined}
-                  aria-label={`Премахни ${label(p)}`}
-                  onClick={() => setToRemove(p)}
-                >
-                  <Trash2 />
-                  Премахни
-                </Button>
+                {mayRemove ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={blocked !== null || remove.isPending}
+                    title={blocked ?? undefined}
+                    aria-label={`Премахни ${label(p)}`}
+                    onClick={() => setToRemove(p)}
+                  >
+                    <Trash2 />
+                    Премахни
+                  </Button>
+                ) : null}
               </li>
             );
           })}

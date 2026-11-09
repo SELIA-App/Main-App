@@ -698,16 +698,18 @@ on ranking** and appears in no ranking, results, awards or export response.
 **Where additional categories are shown.** Read-only, by name, to everyone who
 can open a participant: `basics.additionalCategories` of the participant list
 (`[{ participationId, categoryId, name }]`, in the order added) is in the Basics
-field group, so no extra permission is needed and the participation list route
-keeps its three scopes (it still feeds the add/remove controls, which also show
-divisions and turn-ins). It is a column („Допълнителни категории“) of the
-expanded Участници table and a filter of the simple one; the side panels of
-Участници (`ParticipantDetailsSheet`, shared with the expanded table) and, on the
-accommodation Участници desk, the participant card and edit sheet show the list
-with `AdditionalCategories`, which adds the controls for `scoring:admin`,
-`scoring:coordinator` and `events:admin`. Registry, rooms, hotels and the coach
-screens never show it (`useParticipantSheets` option `additionalCategories`,
-off by default). A person's own registration (`participantRegistrationResponseSchema`)
+field group, so no extra permission is needed; the participation list route
+feeds only the add/remove controls, which also show divisions and turn-ins. It
+is a column („Допълнителни категории“) of the expanded Участници table and a
+filter of the simple one. `AdditionalCategories` shows the list in the side
+panels of Участници (`ParticipantDetailsSheet`, shared with the expanded table),
+in the Registry's participant card and edit sheet, and in the panel of the
+Scoring module's „Допълнителни категории“ screen. It adds the add control for
+`scoring:admin`, `scoring:coordinator`, `events:admin`, `accommodation:arrivals`
+and `accommodation:admin`, and the remove control only for the first three,
+because removing deletes scores. The accommodation Участници desk, rooms, hotels
+and the coach screens never show it (`useParticipantSheets` option
+`additionalCategories`, off by default). A person's own registration (`participantRegistrationResponseSchema`)
 carries `additionalCategories: [{ id, name }]` for their detail page. The
 participant export has one optional column, `additionalCategories`, listing all
 names; they are not in the Registry, accommodation, coaches, badges or printed

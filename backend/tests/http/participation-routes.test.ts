@@ -78,8 +78,18 @@ describe("participation routes: access", () => {
     }
   });
 
+  test("the Registry may list and add, but not remove", async () => {
+    for (const scope of ["accommodation:arrivals", "accommodation:admin"]) {
+      const { app, w } = setup([scope]);
+      expect((await send(app, "GET", BASE)).status).toBe(200);
+      expect((await send(app, "POST", BASE, { categoryId: ANEC })).status).toBe(201);
+      expect((await send(app, "DELETE", `${BASE}/${P_GROUP}`)).status).toBe(403);
+      expect(w.participationsOf("r1")).toHaveLength(3);
+    }
+  });
+
   test("other desks are refused", async () => {
-    for (const scope of ["scoring:turn-in", "scoring:certificates", "accommodation:admin", "logistics:admin"]) {
+    for (const scope of ["scoring:turn-in", "scoring:certificates", "accommodation:rooms", "logistics:admin"]) {
       const { app, w } = setup([scope]);
       expect((await send(app, "GET", BASE)).status).toBe(403);
       expect((await send(app, "POST", BASE, { categoryId: ANEC })).status).toBe(403);

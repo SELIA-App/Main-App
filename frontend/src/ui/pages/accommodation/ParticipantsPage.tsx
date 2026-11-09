@@ -72,14 +72,9 @@ export function ParticipantsPage() {
   // events:admin or a desk.
   const mayEditRegistration = canEditRegistrations(me.data);
   // `withNote`: legacy's Коментар button (staff-only rooming notes) lives on
-  // this screen's ДЕЙСТВИЯ column. This participant list is the one desk screen
-  // whose card and edit sheet show „Допълнителни категории“ (Registry, rooms,
-  // hotels and the coach screens do not).
+  // this screen's ДЕЙСТВИЯ column.
   const { column: actionsColumn, sheets: participantActionSheets } =
-    useParticipantActionsColumn(eventId, {
-      withNote: true,
-      additionalCategories: true,
-    });
+    useParticipantActionsColumn(eventId, { withNote: true });
 
   // The nav's per-hotel entries arrive as ?hotel=; mirror them into the filter
   // on every change (not just mount), so navigating Beta -> Alpha ->

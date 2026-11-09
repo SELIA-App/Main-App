@@ -37,7 +37,8 @@ export function useParticipantSheets(
     editFromCard?: boolean;
     /**
      * Show „Допълнителни категории“ in the card and the edit sheet. Off by
-     * default: the Registry, rooms, hotels and coach screens do not show them.
+     * default: only the Registry turns them on, not the participant list,
+     * rooms, hotels or coach screens.
      */
     additionalCategories?: boolean;
   } = {},

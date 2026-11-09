@@ -171,7 +171,10 @@ export function RegistryPage() {
     openCard,
     openEdit,
     openNote,
-  } = useParticipantActionsColumn(eventId, { withNote: true });
+  } = useParticipantActionsColumn(eventId, {
+    withNote: true,
+    additionalCategories: true,
+  });
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();

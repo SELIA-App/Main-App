@@ -88,9 +88,8 @@ export function ParticipantCardSheet({
   /** The desks' call status reaches only those with the Accommodation fields. */
   showAccommodationCall: boolean;
   /**
-   * Shows „Допълнителни категории“. Off on the Registry, rooms, hotels and the
-   * coach screens, which never show them; the screen that lists participants
-   * turns it on.
+   * Shows „Допълнителни категории“. Only the Registry turns it on; the
+   * participant list, rooms, hotels and coach screens never show them.
    */
   showAdditionalCategories?: boolean;
 }) {

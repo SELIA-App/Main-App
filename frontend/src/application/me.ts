@@ -159,11 +159,23 @@ export function canEditSchedule(principal: Principal | undefined): boolean {
   return has(principal, "schedule:admin");
 }
 
-/** A person's additional participations: scoring admins, coordinators and event admins. */
+/**
+ * Adding and removing a person's additional participations: scoring admins,
+ * coordinators and event admins.
+ */
 export function canManageParticipations(principal: Principal | undefined): boolean {
   return (
     isScoringAdmin(principal) ||
     isScoringCoordinator(principal) ||
     isOrganizer(principal)
+  );
+}
+
+/** Adding one is also for the Registry; removing it deletes scores, so it is not. */
+export function canAddParticipations(principal: Principal | undefined): boolean {
+  return (
+    canManageParticipations(principal) ||
+    has(principal, "accommodation:arrivals") ||
+    has(principal, "accommodation:admin")
   );
 }

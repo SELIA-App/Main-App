@@ -24,8 +24,18 @@ import {
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
-const access = "Requires `scoring:admin`, `scoring:coordinator` or `events:admin`.";
-const allowed = ["scoring:admin", "scoring:coordinator", "events:admin"] as const;
+const access =
+  "Requires `scoring:admin`, `scoring:coordinator`, `events:admin`, `accommodation:arrivals` or `accommodation:admin`.";
+const allowed = [
+  "scoring:admin",
+  "scoring:coordinator",
+  "events:admin",
+  "accommodation:arrivals",
+  "accommodation:admin",
+] as const;
+// Removing deletes the person's scores in that category: not for the Registry.
+const removeAccess = "Requires `scoring:admin`, `scoring:coordinator` or `events:admin`.";
+const allowedToRemove = ["scoring:admin", "scoring:coordinator", "events:admin"] as const;
 
 /**
  * A person's participations in an event: list, add an additional one, remove
@@ -125,7 +135,7 @@ export function participationRoutes(dependencies: ServerDependencies) {
         description:
           "Removes the participation and the person's scores on that category's criteria in one transaction. " +
           "Refused (409) for the main participation, one already turned in, one that another of the person's participations requires, or a cancelled registration. " +
-          `${access}`,
+          `${removeAccess}`,
         security: bearer,
         parameters: [
           ...eventParams,
@@ -141,7 +151,7 @@ export function participationRoutes(dependencies: ServerDependencies) {
           ),
         },
       }),
-      requireAnyScope(...allowed),
+      requireAnyScope(...allowedToRemove),
       async (c) => {
         await dependencies.unitOfWork.run((scope) =>
           removeParticipationFn(
