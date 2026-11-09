@@ -23,6 +23,8 @@ export interface RegistrationRepository
    * outside a unit of work.
    */
   create(data: CreateRegistrationInput): Promise<Registration>;
+  /** Stamps it as changed, when what changed has no row left to say so. */
+  touch(id: string): Promise<void>;
   update(
     id: string,
     data: Partial<RegistrationData>,

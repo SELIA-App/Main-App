@@ -14,6 +14,14 @@ export function createParticipationsGateway(api: ApiClient): ParticipationsGatew
         }),
       );
     },
+    async changes(eventId, since) {
+      return unwrap(
+        api.events[":eventId"]["additional-categories"].changes.$get({
+          param: { eventId },
+          query: since ? { since } : {},
+        }),
+      );
+    },
     async add(eventId, registrationId, categoryId) {
       return (
         await unwrap(

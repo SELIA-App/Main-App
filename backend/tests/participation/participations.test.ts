@@ -309,6 +309,20 @@ describe("removeParticipationFn", () => {
   });
 });
 
+describe("removeParticipationFn and the desks' polls", () => {
+  test("stamps the registration, since the removed row cannot say it changed", async () => {
+    const w = world({
+      registrations: [student("r1", "recital", [{ id: "p", categoryId: "anecdote" }])],
+      categories: [category({ id: "recital" }), category({ id: "anecdote" })],
+    });
+    const before = new Date(0);
+    const r1 = (await w.dependencies.registrationRepository.get("r1"))!;
+    r1.updatedAt = before;
+    await remove(w, "p");
+    expect(r1.updatedAt.getTime()).toBeGreaterThan(before.getTime());
+  });
+});
+
 describe("offeredCategoriesFn", () => {
   const offered = (w: ReturnType<typeof world>) =>
     offeredCategoriesFn(

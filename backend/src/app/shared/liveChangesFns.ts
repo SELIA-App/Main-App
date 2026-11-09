@@ -1,8 +1,10 @@
 import type {
+  AdditionalCategoryChanges,
   BoardingChanges,
   BusAssignmentRepository,
   BusRepository,
   CategoryLabelRepository,
+  CategoryRepository,
   CertificateChanges,
   ParticipantDirectory,
   ParticipantGroupRepository,
@@ -25,6 +27,7 @@ import {
 } from "../../core";
 import { findEscortedBusFn, isEscortOnly } from "../accommodation/escortFns";
 import { travelGroupsVersionOf } from "../accommodation/travelGroupFns";
+import { additionalCategoriesOf } from "../registration/listParticipantsFn";
 
 /**
  * The rows a desk polls for instead of reloading the participant list (the
@@ -92,6 +95,17 @@ async function changedRegistrations(
     ),
   );
   return { registrations, changed, logisticsOf, paymentOf, assignmentOf };
+}
+
+/** The event's category names, read only when some row needs them. */
+async function categoryNamesFor(
+  eventId: string,
+  changed: Registration[],
+  categoryRepository: Pick<CategoryRepository, "listByEvent">,
+): Promise<Map<string, string>> {
+  if (changed.length === 0) return new Map();
+  const categories = await categoryRepository.listByEvent(eventId);
+  return new Map(categories.map((category) => [category.id, category.name]));
 }
 
 /**
@@ -174,6 +188,7 @@ export async function listRegistryChangesFn(
   payload: { eventId: string; since?: Date; now: Date },
   dependencies: ChangeSources & {
     busRepository: Pick<BusRepository, "listByEvent">;
+    categoryRepository: Pick<CategoryRepository, "listByEvent">;
     participantDirectory: Pick<ParticipantDirectory, "findById">;
     travelGroupRepository: Pick<TravelGroupRepository, "listByEvent">;
     travelGroupOverrideRepository: Pick<TravelGroupOverrideRepository, "listByRegistrations">;
@@ -194,6 +209,11 @@ export async function listRegistryChangesFn(
     changedRows,
     dependencies.participantDirectory,
   );
+  const categoryNames = await categoryNamesFor(
+    payload.eventId,
+    changedRows,
+    dependencies.categoryRepository,
+  );
   return {
     cursor: payload.now,
     travelGroupsVersion: await travelGroupsVersionOf(
@@ -213,8 +233,33 @@ export async function listRegistryChangesFn(
         note: row?.note ?? null,
         payment: registration.payment,
         incomplete: incomplete.get(registration.id) ?? false,
+        additionalCategories: additionalCategoriesOf(registration, categoryNames),
       };
     }),
+  };
+}
+
+/** The categories of the event's registrations, changed since `since`. */
+export async function listAdditionalCategoryChangesFn(
+  payload: { eventId: string; since?: Date; now: Date },
+  dependencies: ChangeSources & {
+    categoryRepository: Pick<CategoryRepository, "listByEvent">;
+  },
+): Promise<AdditionalCategoryChanges> {
+  const { changed } = await changedRegistrations(payload, dependencies);
+  const categoryNames = await categoryNamesFor(
+    payload.eventId,
+    changed,
+    dependencies.categoryRepository,
+  );
+  return {
+    cursor: payload.now,
+    changes: changed.map((registration) => ({
+      registrationId: registration.id,
+      active: isActive(registration.status),
+      categoryId: mainParticipation(registration).categoryId,
+      additionalCategories: additionalCategoriesOf(registration, categoryNames),
+    })),
   };
 }
 

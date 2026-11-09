@@ -38,7 +38,7 @@ export class ParticipationCategoryError extends DomainError {
 }
 
 interface RepositoryDependencies {
-  registrationRepository: Pick<RegistrationRepository, "get">;
+  registrationRepository: Pick<RegistrationRepository, "get" | "touch">;
   participationRepository: Pick<
     ParticipationRepository,
     "getAll" | "create" | "delete" | "get"
@@ -267,6 +267,8 @@ export async function removeParticipationFn(
     [participation],
     dependencies,
   );
+  // The removed row can no longer say it changed: the desks' polls look here.
+  await dependencies.registrationRepository.touch(registration.id);
   return participation;
 }
 

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
+import { listAdditionalCategoryChangesFn } from "../../app/shared/liveChangesFns";
 import {
   addParticipationFn,
   listParticipationsFn,
@@ -11,6 +12,8 @@ import {
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   addParticipationBodySchema,
+  additionalCategoryChangesSchema,
+  liveChangesQuerySchema,
   offeredCategorySchema,
   participationViewSchema,
 } from "../../core";
@@ -24,6 +27,7 @@ import {
   pathParam,
   Tags,
   validateJson,
+  validateQuery,
 } from "../openapi/helpers";
 import type { AppEnv } from "../types";
 
@@ -37,8 +41,9 @@ const allowed = [
   "accommodation:admin",
 ] as const;
 // Removing deletes the person's scores in that category: not for the Registry.
-const removeAccess = "Requires `scoring:admin`, `scoring:coordinator` or `events:admin`.";
-const allowedToRemove = ["scoring:admin", "scoring:coordinator", "events:admin"] as const;
+// The same people have the Scoring module's „Допълнителни категории“ screen.
+const managerAccess = "Requires `scoring:admin`, `scoring:coordinator` or `events:admin`.";
+const managers = ["scoring:admin", "scoring:coordinator", "events:admin"] as const;
 
 /**
  * A person's participations in an event: list, add an additional one, remove
@@ -51,6 +56,40 @@ export function participationRoutes(dependencies: ServerDependencies) {
     pathParam("registrationId", "Registration id."),
   ];
   return new Hono<AppEnv>()
+    .get(
+      "/events/:eventId/additional-categories/changes",
+      describeRoute({
+        tags: [Tags.registrations],
+        summary: "Additional category changes since the last poll",
+        description:
+          "What the „Допълнителни категории“ screen polls instead of reloading the participant list: per registration only `active`, the main `categoryId` and `additionalCategories`, for the registrations changed since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. " +
+          managerAccess,
+        security: bearer,
+        parameters: [pathParam("eventId", "Event id.")],
+        responses: {
+          200: jsonResponse("Changes", additionalCategoryChangesSchema),
+          400: errors[400]("Invalid query"),
+          401: errors[401](),
+          403: errors[403](),
+        },
+      }),
+      requireAnyScope(...managers),
+      validateQuery(liveChangesQuerySchema, "Невалидни параметри"),
+      async (c) => {
+        const { since } = c.req.valid("query");
+        return c.json(
+          await listAdditionalCategoryChangesFn(
+            {
+              eventId: c.req.param("eventId"),
+              since: since ? new Date(since) : undefined,
+              now: new Date(),
+            },
+            dependencies,
+          ),
+        );
+      },
+    )
+
     .get(
       "/events/:eventId/participants/:registrationId/participations",
       describeRoute({
@@ -141,7 +180,7 @@ export function participationRoutes(dependencies: ServerDependencies) {
         description:
           "Removes the participation and the person's scores on that category's criteria in one transaction. " +
           "Refused (409) for the main participation, one already turned in, one that another of the person's participations requires, or a cancelled registration. " +
-          `${removeAccess}`,
+          `${managerAccess}`,
         security: bearer,
         parameters: [
           ...eventParams,
@@ -157,7 +196,7 @@ export function participationRoutes(dependencies: ServerDependencies) {
           ),
         },
       }),
-      requireAnyScope(...allowedToRemove),
+      requireAnyScope(...managers),
       async (c) => {
         await dependencies.unitOfWork.run((scope) =>
           removeParticipationFn(

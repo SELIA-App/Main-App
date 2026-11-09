@@ -34,6 +34,13 @@ export const participationViewSchema = participationSchema.extend({
 });
 export type ParticipationView = z.infer<typeof participationViewSchema>;
 
+/** One additional category of a person, by name, as lists and polls show it. */
+export const additionalCategoryRefSchema = z.object({
+  participationId: z.uuid(),
+  categoryId: z.uuid(),
+  name: z.string(),
+});
+
 /** A category that can be added to a person: named for the add control. */
 export const offeredCategorySchema = z.object({
   id: z.uuid(),

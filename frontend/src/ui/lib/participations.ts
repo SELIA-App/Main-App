@@ -3,6 +3,7 @@ import {
   type AffectedParticipationRow,
   type MainCategoryChangeIssues,
 } from "../../core/entities/participation.ts";
+import type { AdditionalCategoryChangeDto } from "../../core/entities/live-changes.ts";
 
 export const TURNED_IN_REASON = "Предадена е – първо се отменя предаването";
 export const MAIN_REASON = "Основната категория се сменя от формата";
@@ -100,6 +101,54 @@ export function matchesParticipant(
       mainId === categoryId ||
       additionalCategories.some((c) => c.categoryId === categoryId))
   );
+}
+
+type AdditionalCategoryRow = {
+  id: string;
+  basics: {
+    categoryId: string | null;
+    additionalCategories: { participationId: string; categoryId: string; name: string }[];
+  };
+};
+
+/**
+ * Folds polled changes into the list of the „Допълнителни категории“ screen.
+ * Someone the list does not have, or one cancelled since, asks for a reload.
+ * `changed` names only the rows that actually differ.
+ */
+export function applyAdditionalCategoryChanges<R extends AdditionalCategoryRow>(
+  rows: R[],
+  changes: AdditionalCategoryChangeDto[],
+): { reload: boolean; rows: R[]; changed: string[] } {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  if (changes.some((c) => byId.has(c.registrationId) !== c.active)) {
+    return { reload: true, rows, changed: [] };
+  }
+  const next = new Map<string, R>();
+  for (const change of changes) {
+    const row = byId.get(change.registrationId);
+    if (
+      !row ||
+      (row.basics.categoryId === change.categoryId &&
+        JSON.stringify(row.basics.additionalCategories) ===
+          JSON.stringify(change.additionalCategories))
+    ) {
+      continue;
+    }
+    next.set(row.id, {
+      ...row,
+      basics: {
+        ...row.basics,
+        categoryId: change.categoryId,
+        additionalCategories: change.additionalCategories,
+      },
+    });
+  }
+  return {
+    reload: false,
+    rows: next.size ? rows.map((row) => next.get(row.id) ?? row) : rows,
+    changed: [...next.keys()],
+  };
 }
 
 /** Main-category choices: no additional-only ones, except the person's current one. */

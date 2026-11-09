@@ -5,6 +5,7 @@ import {
   changeDialogRows,
   defaultRemovals,
   mainCategoryChangeIssues,
+  applyAdditionalCategoryChanges,
   mainCategoryChoices,
   matchesParticipant,
   removalBlockedReason,
@@ -102,4 +103,54 @@ test("a participant is found by every word of code and name, and by any of their
   assert.equal(matchesParticipant(person, "", "main"), true);
   assert.equal(matchesParticipant(person, "", "extra"), true);
   assert.equal(matchesParticipant(person, "", "other"), false);
+});
+
+const listed = (id, additionalCategories = [], categoryId = "main") => ({
+  id,
+  basics: { categoryId, additionalCategories },
+});
+const poetry = { participationId: "p1", categoryId: "poetry", name: "Поезия" };
+const change = (registrationId, additionalCategories, extra = {}) => ({
+  registrationId,
+  active: true,
+  categoryId: "main",
+  additionalCategories,
+  ...extra,
+});
+
+test("a polled addition or removal lands on its row; an unchanged row is left alone", () => {
+  const rows = [listed("a"), listed("b", [poetry])];
+  const applied = applyAdditionalCategoryChanges(rows, [
+    change("a", [poetry]),
+    change("b", [poetry]),
+  ]);
+  assert.equal(applied.reload, false);
+  assert.deepEqual(applied.changed, ["a"]);
+  assert.deepEqual(applied.rows[0].basics.additionalCategories, [poetry]);
+  assert.equal(applied.rows[1], rows[1]);
+
+  const removed = applyAdditionalCategoryChanges(rows, [change("b", [])]);
+  assert.deepEqual(removed.rows[1].basics.additionalCategories, []);
+});
+
+test("a changed main category lands too", () => {
+  const applied = applyAdditionalCategoryChanges(
+    [listed("a")],
+    [change("a", [], { categoryId: "other" })],
+  );
+  assert.deepEqual(applied.changed, ["a"]);
+  assert.equal(applied.rows[0].basics.categoryId, "other");
+});
+
+test("someone new or cancelled since reloads the list", () => {
+  const rows = [listed("a")];
+  assert.equal(applyAdditionalCategoryChanges(rows, [change("x", [])]).reload, true);
+  assert.equal(
+    applyAdditionalCategoryChanges(rows, [change("a", [], { active: false })]).reload,
+    true,
+  );
+  assert.equal(
+    applyAdditionalCategoryChanges(rows, [change("x", [], { active: false })]).reload,
+    false,
+  );
 });

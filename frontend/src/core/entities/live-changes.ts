@@ -65,6 +65,16 @@ export interface RegistryChangeDto {
   payment: Payment | null;
   /** „Недовършена регистрация“. */
   incomplete: boolean;
+  additionalCategories: { participationId: string; categoryId: string; name: string }[];
+}
+
+/** One registration's categories, as the „Допълнителни категории“ screen shows them. */
+export interface AdditionalCategoryChangeDto {
+  registrationId: string;
+  active: boolean;
+  /** The main category. */
+  categoryId: string | null;
+  additionalCategories: { participationId: string; categoryId: string; name: string }[];
 }
 
 /**

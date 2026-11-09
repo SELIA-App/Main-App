@@ -80,6 +80,10 @@ export function world(opts: {
   const dependencies = {
     registrationRepository: {
       get: async (id: string) => registrations.find((r) => r.id === id) ?? null,
+      touch: async (id: string) => {
+        const r = registrations.find((x) => x.id === id);
+        if (r) r.updatedAt = new Date();
+      },
       update: async (id: string, fields: Partial<Registration>) => {
         const r = registrations.find((x) => x.id === id);
         return r ? Object.assign(r, fields) : null;

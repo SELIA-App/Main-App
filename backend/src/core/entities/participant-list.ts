@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { arrivalStatusSchema, callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
-import { turnInParticipationSchema } from "./participation";
+import { additionalCategoryRefSchema, turnInParticipationSchema } from "./participation";
 import {
   accommodationTypeSchema,
   dietSchema,
@@ -112,13 +112,7 @@ export const participantBasicsSchema = z.object({
    * added (the main one is `categoryId`). In Basics, so everyone who can open a
    * participant's panel can read them; adding and removing is separate.
    */
-  additionalCategories: z.array(
-    z.object({
-      participationId: z.uuid(),
-      categoryId: z.uuid(),
-      name: z.string(),
-    }),
-  ),
+  additionalCategories: z.array(additionalCategoryRefSchema),
   status: registrationStatusSchema,
 });
 

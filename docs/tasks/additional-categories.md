@@ -73,9 +73,7 @@ described in [selia-scoring-phases.md](../selia-scoring-phases.md).
     column: the main category with a small „+n“ chip (n = number of additional
     categories, none when 0). Hover or tap lists all the person's categories,
     main first. A person with only additional ones shows „—“ with the chip.
-    The screen reads them from the participant list, so changes to
-    additional categories appear on the next full reload, not in the live
-    polling.
+    The screen's live polling brings changes to additional categories.
   - Not at coaches, badges or printed lists.
   - Internal statistics have a separate line for each additional category.
   - The export has one column listing them all.

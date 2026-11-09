@@ -134,6 +134,9 @@ export function getRegistrationRepository(
         return { ...stripMoved(row), participations: [main] };
       });
     },
+    async touch(id) {
+      await base.update(id, {});
+    },
     async update(id, data) {
       const changes: Record<string, unknown> = { ...data };
       delete changes.participations;

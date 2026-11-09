@@ -2094,6 +2094,8 @@ interface RegistrationRepository extends Omit<GenericRepository<Registration, Cr
      * outside a unit of work.
      */
     create(data: CreateRegistrationInput): Promise<Registration>;
+    /** Stamps it as changed, when what changed has no row left to say so. */
+    touch(id: string): Promise<void>;
     update(id: string, data: Partial<RegistrationData>): Promise<Registration | null>;
     /** Current active registration, or null if the participant has none. */
     findBySubjectAndEvent(logtoSubject: string, eventId: string): Promise<Registration | null>;
@@ -5579,6 +5581,35 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/additional-categories/changes": {
+        $get: {
+            input: {
+                query: {
+                    since?: string | undefined;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                cursor: string;
+                changes: {
+                    registrationId: string;
+                    active: boolean;
+                    categoryId: string | null;
+                    additionalCategories: {
+                        participationId: string;
+                        categoryId: string;
+                        name: string;
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
     "/events/:eventId/participants/:registrationId/participations": {
         $get: {
             input: {
@@ -9175,6 +9206,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         } | null | undefined;
                     } | null;
                     incomplete: boolean;
+                    additionalCategories: {
+                        participationId: string;
+                        categoryId: string;
+                        name: string;
+                    }[];
                 }[];
             };
             outputFormat: "json";

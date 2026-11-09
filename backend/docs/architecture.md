@@ -941,8 +941,8 @@ role whose only permission is `logistics:boarding` („Придружител а
 escorts who lack it (without it, 409 naming them). The coach list
 (`GET /events/:eventId/buses`) names each coach's `escorts`.
 
-**Live changes on the desks.** The turn-in, boarding, certificates and
-Registry desks (and the scoring board, whose endpoint is described with the
+**Live changes on the desks.** The turn-in, boarding, certificates,
+additional categories and Registry desks (and the scoring board, whose endpoint is described with the
 scoring module above) run mostly on phones over a poor connection, so after loading the participant list once they
 poll, every 10 s while the page is visible (`useLiveChanges`), a small endpoint
 for only the rows changed since their last poll
@@ -956,12 +956,18 @@ for their coach) and `GET /events/:eventId/certificates/changes`
 never moves another; `scoring:certificates|admin`; rank and laureate come only
 with the list) and
 `GET /events/:eventId/registry/changes` (`active`, `busId`, `willAttend`,
-`boardedAt`, `arrivedAt`, the staff `note`, `payment`, `incomplete`; `accommodation:arrivals|admin`). `since` is the previous answer's `cursor` (the server's time);
+`boardedAt`, `arrivedAt`, the staff `note`, `payment`, `incomplete`,
+`additionalCategories`; `accommodation:arrivals|admin`) and
+`GET /events/:eventId/additional-categories/changes` (`active`, the main
+`categoryId`, `additionalCategories`; `scoring:admin|coordinator`, `events:admin`,
+for the Scoring module's „Допълнителни категории“ screen). `since` is the previous answer's `cursor` (the server's time);
 a registration comes back when any of its sources was stamped after `since`
 less a 10 s overlap (every one without `since`): the registration, any of its
 participations (turn-in, group, certificate), its logistics (coming, boarded,
-arrived, note), its payment state or its coach assignment. One shared function
-(`changedRegistrations`) answers that for all four endpoints, and each only
+arrived, note), its payment state or its coach assignment. Removing an additional
+participation stamps the registration, because the deleted row can no longer say
+it changed. One shared function
+(`changedRegistrations`) answers that for all five endpoints, and each only
 picks its fields, so a desk may receive a row that changed for a reason it does
 not show; a client applies rows idempotently, so that is harmless. The scoring
 board keeps its own logic (it also stamps scores and collapses groups) but

@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCategories } from "@/application/events";
 import { canManageParticipations, useMe } from "@/application/me";
+import { useAdditionalCategoriesLiveChanges } from "@/application/participations";
 import { useParticipantRows } from "@/application/registrations";
 import type { ParticipantRowDto } from "@/core/entities";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
@@ -10,6 +11,8 @@ import {
   OpsTable,
   type OpsTableGroups,
 } from "@/ui/components/accommodation/OpsTable";
+import { LeavingRing } from "@/ui/components/LeavingRing";
+import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterSelect } from "@/ui/components/filters/ListFilters";
@@ -23,6 +26,8 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useIsMobile } from "@/ui/hooks/use-mobile";
+import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { matchesParticipant } from "@/ui/lib/participations";
 
@@ -36,6 +41,7 @@ const schoolLabel = (school: NonNullable<ParticipantRowDto["basics"]["school"]>)
  * add or remove the categories they take part in besides the main one.
  */
 export function AdditionalCategoriesPage() {
+  const isMobile = useIsMobile();
   const me = useMe();
   const allowed = canManageParticipations(me.data);
   const { eventId, isLoading: eventLoading } = useScopedEvent();
@@ -59,7 +65,17 @@ export function AdditionalCategoriesPage() {
       ),
     [participants.data],
   );
-  const rows = all.filter((row) => matchesParticipant(row, search, categoryId));
+  const live = useLiveHighlight();
+  const matches = (row: ParticipantRowDto) =>
+    matchesParticipant(row, search, categoryId);
+  // Changed by someone else while on screen: stays while highlighted.
+  const rows = all.filter((row) => live.isKept(row.id) || matches(row));
+  useEffect(() => live.setVisible(rows.map((row) => row.id)));
+  const liveStatus = useAdditionalCategoriesLiveChanges(
+    eventId,
+    allowed && Boolean(participants.data),
+    { onChanged: live.highlight },
+  );
   const open = all.find((row) => row.id === openId) ?? null;
 
   // Schools by name; those without one last.
@@ -103,7 +119,12 @@ export function AdditionalCategoriesPage() {
       header: "ИМЕ",
       accessorFn: (r) => r.basics.name ?? "",
       cell: ({ row }) => (
-        <span className="font-medium">{row.original.basics.name ?? "—"}</span>
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          {row.original.basics.name ?? "—"}
+          {live.isKept(row.original.id) && !matches(row.original) ? (
+            <LeavingRing startedAt={live.startedAt(row.original.id)} />
+          ) : null}
+        </span>
       ),
     },
     {
@@ -151,6 +172,8 @@ export function AdditionalCategoriesPage() {
         eyebrow="Оценяване"
         title="Допълнителни категории"
         description="Намерете участник по училище, код или име и добавете категориите, в които участва освен основната."
+        badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
+        actions={isMobile ? undefined : <LiveRefreshIndicator status={liveStatus} />}
       />
 
       <FilterBar
@@ -183,6 +206,8 @@ export function AdditionalCategoriesPage() {
           columns={columns}
           rows={rows}
           rowKey={(r) => r.id}
+          rowTint={(r) => (live.isHighlighted(r.id) ? "live-highlight-bg" : "")}
+          rowOverlay={(r) => (live.isHighlighted(r.id) ? "live-highlight-ring" : "")}
           primaryColumnId="name"
           groups={groups}
           emptyLabel="Няма участници по тези филтри."

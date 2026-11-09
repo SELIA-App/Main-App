@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   OVERLAP_MS,
+  listAdditionalCategoryChangesFn,
   listBoardingChangesFn,
   listCertificateChangesFn,
   listRegistryChangesFn,
@@ -26,10 +27,71 @@ const registration = (id: string, updatedAt: Date, extra: object = {}) =>
   }) as never;
 const noPayments = { participantPaymentRepository: { listByEvent: async () => [] } };
 const noAssignments = { busAssignmentRepository: { listByEvent: async () => [] } };
+const noCategories = { listByEvent: async () => [] };
 const noTravelGroups = {
   travelGroupRepository: { listByEvent: async () => [] },
   travelGroupOverrideRepository: { listByRegistrations: async () => [] },
 };
+
+describe("listAdditionalCategoryChangesFn", () => {
+  const with_ = additionalParticipationOf("r2", "p2", "poetry");
+  with_.updatedAt = at(30);
+  const registrations = [
+    registration("r1", at(0)),
+    {
+      ...(registration("r2", at(0), { categoryId: "recital" }) as object),
+      participations: [
+        ...(registration("r2", at(0), { categoryId: "recital" }) as never as {
+          participations: unknown[];
+        }).participations,
+        with_,
+      ],
+    } as never,
+    registration("r3", at(40), { status: "cancelled_by_admin" }),
+  ];
+  let categoryReads = 0;
+  const deps = {
+    registrationRepository: { listByEvent: async () => registrations },
+    participantLogisticsRepository: { listByEvent: async () => [] },
+    categoryRepository: {
+      listByEvent: async () => {
+        categoryReads++;
+        return [{ id: "poetry", name: "Поезия" }] as never;
+      },
+    },
+    ...noPayments,
+    ...noAssignments,
+  };
+
+  test("brings a registration whose additional participation was added since", async () => {
+    const { changes, cursor } = await listAdditionalCategoryChangesFn(
+      { eventId: EVENT, since: at(25), now: at(50) },
+      deps,
+    );
+    expect(cursor).toEqual(at(50));
+    expect(changes).toEqual([
+      {
+        registrationId: "r2",
+        active: true,
+        categoryId: "recital",
+        additionalCategories: [
+          { participationId: "p2", categoryId: "poetry", name: "Поезия" },
+        ],
+      },
+      { registrationId: "r3", active: false, categoryId: null, additionalCategories: [] },
+    ]);
+  });
+
+  test("reads no categories when nothing changed", async () => {
+    categoryReads = 0;
+    const { changes } = await listAdditionalCategoryChangesFn(
+      { eventId: EVENT, since: at(100), now: at(120) },
+      deps,
+    );
+    expect(changes).toEqual([]);
+    expect(categoryReads).toBe(0);
+  });
+});
 
 describe("listTurnInChangesFn", () => {
   const registrations = [
@@ -286,8 +348,27 @@ describe("listRegistryChangesFn", () => {
     },
     busRepository: { listByEvent: async () => [{ id: "b1" }] as never },
     participantDirectory: { findById: async () => null },
+    categoryRepository: noCategories,
     ...noTravelGroups,
   };
+
+  test("brings the additional categories, by name", async () => {
+    const withExtra = registration("r9", at(45)) as { participations: unknown[] };
+    withExtra.participations.push(additionalParticipationOf("r9", "p9", "poetry"));
+    const { changes } = await listRegistryChangesFn(
+      { eventId: EVENT, now: at(50) },
+      {
+        ...deps,
+        registrationRepository: { listByEvent: async () => [withExtra as never] },
+        categoryRepository: {
+          listByEvent: async () => [{ id: "poetry", name: "Поезия" }] as never,
+        },
+      },
+    );
+    expect(changes[0]!.additionalCategories).toEqual([
+      { participationId: "p9", categoryId: "poetry", name: "Поезия" },
+    ]);
+  });
 
   test("presence, the note and the coach of the rows changed since", async () => {
     const since = new Date(at(30).getTime() + OVERLAP_MS);
@@ -303,6 +384,7 @@ describe("listRegistryChangesFn", () => {
         note: "с родител",
         payment: null,
         incomplete: false,
+        additionalCategories: [],
       },
       {
         registrationId: "r2",
@@ -314,6 +396,7 @@ describe("listRegistryChangesFn", () => {
         note: null,
         payment: null,
         incomplete: false,
+        additionalCategories: [],
       },
     ]);
   });
@@ -376,6 +459,7 @@ describe("the payment answers and the travel groups on the desks' polls", () => 
         { id: "group-2", eventId: EVENT, schoolId: "school-2", ownerRegistrationId: null, name: "Втора", note: null },
       ],
     }).dependencies as never as Parameters<typeof listBoardingChangesFn>[1] &
+      Parameters<typeof listRegistryChangesFn>[1] &
       Parameters<typeof assignTravelGroupFn>[1];
   const registryPoll = (deps: ReturnType<typeof setup>) =>
     listRegistryChangesFn({ eventId: EVENT, now: at(50) }, deps);

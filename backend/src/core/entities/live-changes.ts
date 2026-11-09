@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
-import { turnInParticipationSchema } from "./participation";
+import { additionalCategoryRefSchema, turnInParticipationSchema } from "./participation";
 import { paymentSchema } from "./registration";
 
 /**
@@ -85,6 +85,7 @@ export const registryChangeSchema = z.object({
   payment: paymentSchema.nullable(),
   /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */
   incomplete: z.boolean(),
+  additionalCategories: z.array(additionalCategoryRefSchema),
 });
 export type RegistryChange = z.infer<typeof registryChangeSchema>;
 
@@ -94,6 +95,22 @@ export const registryChangesSchema = z.object({
   changes: z.array(registryChangeSchema),
 });
 export type RegistryChanges = z.infer<typeof registryChangesSchema>;
+
+/** One registration's categories, as the „Допълнителни категории“ screen shows them. */
+export const additionalCategoryChangeSchema = z.object({
+  registrationId: z.uuid(),
+  active: z.boolean(),
+  /** The main category. */
+  categoryId: z.uuid().nullable(),
+  additionalCategories: z.array(additionalCategoryRefSchema),
+});
+export type AdditionalCategoryChange = z.infer<typeof additionalCategoryChangeSchema>;
+
+export const additionalCategoryChangesSchema = z.object({
+  cursor: z.date(),
+  changes: z.array(additionalCategoryChangeSchema),
+});
+export type AdditionalCategoryChanges = z.infer<typeof additionalCategoryChangesSchema>;
 
 /**
  * One passenger's boarding, „Няма да дойде“, Logistics' call and transport paid

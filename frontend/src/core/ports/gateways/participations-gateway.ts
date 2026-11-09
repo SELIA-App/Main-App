@@ -1,4 +1,8 @@
-import type { ParticipationDto } from "../../entities";
+import type {
+  AdditionalCategoryChangeDto,
+  LiveChangesDto,
+  ParticipationDto,
+} from "../../entities";
 
 /** A person's participations: `scoring:admin|coordinator`, `events:admin` or the Registry. */
 export interface ParticipationsGateway {
@@ -10,6 +14,11 @@ export interface ParticipationsGateway {
     participations: ParticipationDto[];
     offeredCategories: { id: string; name: string }[];
   }>;
+  /** `GET /events/:eventId/additional-categories/changes?since=`: only the rows changed since. */
+  changes(
+    eventId: string,
+    since?: string,
+  ): Promise<LiveChangesDto<AdditionalCategoryChangeDto>>;
   /** Adds an additional category; the server answers 409 with a reason in Bulgarian. */
   add(
     eventId: string,

@@ -213,7 +213,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Registry changes since the last poll",
           description:
-            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt`, the staff `note`, the answers given at registration (`payment`) and `incomplete` („Недовършена регистрация“), for the rows changed (registration, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. `travelGroupsVersion` is a fingerprint of who is in which travel group and of each group's name and note: when it differs from the previous poll's, reload the list. Requires `accommodation:arrivals` or `accommodation:admin`.",
+            "What the Registry polls instead of reloading the participant list: per participant only `active`, `busId`, `willAttend`, `boardedAt`, `arrivedAt`, the staff `note`, the answers given at registration (`payment`), `incomplete` („Недовършена регистрация“) and `additionalCategories`, for the rows changed (registration, participation, presence or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. `travelGroupsVersion` is a fingerprint of who is in which travel group and of each group's name and note: when it differs from the previous poll's, reload the list. Requires `accommodation:arrivals` or `accommodation:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
