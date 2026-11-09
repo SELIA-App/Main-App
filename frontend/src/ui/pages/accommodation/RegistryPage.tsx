@@ -48,6 +48,7 @@ import { Button } from "@/ui/components/ui/button";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { PageTitle } from "@/ui/components/ui/typography";
 import { LeavingRing } from "@/ui/components/LeavingRing";
+import { CategoryWithExtras } from "@/ui/components/accommodation/CategoryWithExtras";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { TABLE_MIN_HEIGHT, useFitToViewport } from "@/ui/hooks/useFitToViewport";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
@@ -732,18 +733,28 @@ export function RegistryPage() {
                           {p.school?.settlement ?? "—"}
                         </td>
                         <td className="w-40 min-w-40 max-w-40 break-words px-2.5 py-1.5 text-muted-foreground">
-                          {p.registration.categoryId ? (
-                            (categoryName.get(p.registration.categoryId) ?? (
-                              <span
-                                className="italic"
-                                title="Категорията не бе намерена (изтрита или невалидна)"
-                              >
-                                Неизв. категория
-                              </span>
-                            ))
-                          ) : (
-                            "—"
-                          )}
+                          <CategoryWithExtras
+                            mainName={
+                              p.registration.categoryId
+                                ? (categoryName.get(p.registration.categoryId) ?? null)
+                                : null
+                            }
+                            additional={p.registration.additionalCategories}
+                            main={
+                              p.registration.categoryId ? (
+                                (categoryName.get(p.registration.categoryId) ?? (
+                                  <span
+                                    className="italic"
+                                    title="Категорията не бе намерена (изтрита или невалидна)"
+                                  >
+                                    Неизв. категория
+                                  </span>
+                                ))
+                              ) : (
+                                "—"
+                              )
+                            }
+                          />
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-muted-foreground">
                           {placementLabel(p.registration.accommodationType, p.hotel)}

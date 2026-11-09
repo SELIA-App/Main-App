@@ -1,11 +1,13 @@
 import type {
   CategoryLabelRepository,
   CategoryRepository,
+  CriterionRepository,
   ParticipantLogisticsRepository,
   ParticipantRegistration,
   ParticipationRepository,
   Registration,
   RegistrationRepository,
+  ScoreRepository,
   TransportOptionGroupRepository,
   UpdateMyRegistration,
 } from "../../core";
@@ -23,7 +25,9 @@ import {
   assertMainCategoryIdAllowedFn,
 } from "../category/mainCategoryRule";
 import {
+  assertMainParticipationHasNoWork,
   assertNotHeldAsAdditional,
+  MAIN_CATEGORY_HAS_WORK_FOR_PARTICIPANT,
   MainCategoryChangeBlockedError,
   participationsLeftWithoutRequirement,
 } from "../participation/mainCategoryChange";
@@ -157,6 +161,8 @@ export async function updateMyRegistrationFn(
     participationRepository: Pick<ParticipationRepository, "updateMain">;
     categoryRepository: Pick<CategoryRepository, "get">;
     categoryLabelRepository: Pick<CategoryLabelRepository, "listByCategory">;
+    criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
+    scoreRepository: Pick<ScoreRepository, "getAll">;
   },
 ): Promise<Registration | null> {
   const existing =
@@ -214,15 +220,28 @@ export async function updateMyRegistrationFn(
  * A participant changing their own main category: it must be allowed as a main
  * one, must not be one they already hold as an additional one, and is refused
  * while additional participations depend on the current main category — only
- * the staff decide about those.
+ * the staff decide about those — and while the main participation has a
+ * turn-in or scores (the same refusal as the staff edit, worded for them).
  */
 async function guardOwnMainCategoryChange(
   existing: Registration,
   newCategoryId: string | null | undefined,
-  dependencies: { categoryRepository: Pick<CategoryRepository, "get"> },
+  dependencies: {
+    categoryRepository: Pick<CategoryRepository, "get">;
+    criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
+    scoreRepository: Pick<ScoreRepository, "getAll">;
+  },
 ): Promise<void> {
   const currentCategoryId = mainParticipation(existing).categoryId;
   if (newCategoryId === undefined || newCategoryId === currentCategoryId) return;
+  if (currentCategoryId) {
+    await assertMainParticipationHasNoWork(
+      existing,
+      currentCategoryId,
+      dependencies,
+      MAIN_CATEGORY_HAS_WORK_FOR_PARTICIPANT,
+    );
+  }
   if (newCategoryId) {
     await assertMainCategoryIdAllowedFn(
       { categoryId: newCategoryId, currentCategoryId },

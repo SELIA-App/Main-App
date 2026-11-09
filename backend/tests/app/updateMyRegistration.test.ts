@@ -41,6 +41,8 @@ function dependencies(current: Registration = existing) {
     participationRepository: { updateMain: async () => null },
     categoryRepository: { get: async () => null } as unknown as CategoryRepository,
     categoryLabelRepository: noLabels,
+    criterionRepository: { listByEventCategory: async () => [] },
+    scoreRepository: { getAll: async () => [] },
     transportOptionGroupRepository: {
       listByEvent: async () => [],
     } as unknown as TransportOptionGroupRepository,

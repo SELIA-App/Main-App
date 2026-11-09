@@ -2,8 +2,10 @@ import {
   DomainError,
   mainParticipation,
   type CategoryRepository,
+  type CriterionRepository,
   type Participation,
   type Registration,
+  type ScoreRepository,
 } from "../../core";
 import { ParticipationRuleError } from "./participationFns";
 
@@ -30,11 +32,49 @@ export class MainCategoryChangeAffectsParticipationsError extends DomainError {
  */
 export class MainCategoryHasWorkError extends DomainError {
   readonly status = 409 as const;
-  constructor() {
-    super(
-      "Основната категория не може да се смени, докато участието има предадена работа или оценки. Първо махнете предаването на работата.",
-    );
+  constructor(
+    message = "Основната категория не може да се смени, докато участието има предадена работа или оценки. Първо махнете предаването на работата.",
+  ) {
+    super(message);
   }
+}
+
+/** What a participant is told: they cannot take the turn-in back themselves. */
+export const MAIN_CATEGORY_HAS_WORK_FOR_PARTICIPANT =
+  "Основната категория не може да се смени, докато имате предадена работа или оценки. Свържете се с организаторите";
+
+/**
+ * Refuses leaving a main category whose participation is turned in or scored.
+ * `message` overrides the staff wording for another caller.
+ */
+export async function assertMainParticipationHasNoWork(
+  registration: Registration,
+  currentCategoryId: string,
+  dependencies: {
+    criterionRepository: Pick<CriterionRepository, "listByEventCategory">;
+    scoreRepository: Pick<ScoreRepository, "getAll">;
+  },
+  message?: string,
+): Promise<void> {
+  if (mainParticipation(registration).turnedInAt !== null) {
+    throw new MainCategoryHasWorkError(message);
+  }
+  const criteria = await dependencies.criterionRepository.listByEventCategory(
+    registration.eventId,
+    currentCategoryId,
+  );
+  if (criteria.length === 0) return;
+  const scores = await dependencies.scoreRepository.getAll({
+    constraints: [
+      { field: "registrationId", operator: "eq", value: registration.id },
+      {
+        field: "criterionId",
+        operator: "in",
+        value: criteria.map((criterion) => criterion.id),
+      },
+    ],
+  });
+  if (scores.length > 0) throw new MainCategoryHasWorkError(message);
 }
 
 /** A participant changing their own main category may not decide for the staff. */

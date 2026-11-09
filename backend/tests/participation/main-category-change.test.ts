@@ -320,6 +320,39 @@ describe("updateMyRegistrationFn: changing one's own main category", () => {
     expect(mainOf(w).categoryId).toBe(CAT_A);
   });
 
+  test("is refused (409) while the main participation is turned in, in words for the participant", async () => {
+    const w = world({ registrations: [reg()], categories: cats });
+    await w.dependencies.participationRepository.updateMain(w.registrations[0]!.id, {
+      turnedInAt: new Date(),
+    });
+    const error = await own(w, { categoryId: CAT_B }).catch((e) => e);
+    expect(error).toBeInstanceOf(MainCategoryHasWorkError);
+    expect(error.status).toBe(409);
+    expect(error.message).toContain("Свържете се с организаторите");
+    expect(error.message).not.toContain("махнете");
+    expect(mainOf(w).categoryId).toBe(CAT_A);
+  });
+
+  test("is refused (409) while the main category has scores", async () => {
+    const w = world({
+      registrations: [reg()],
+      categories: cats,
+      criteria: [{ id: "c-a", categoryId: CAT_A }],
+      scores: [{ id: "s1", registrationId: "r1", criterionId: "c-a" }],
+    });
+    await expect(own(w, { categoryId: CAT_B })).rejects.toBeInstanceOf(MainCategoryHasWorkError);
+    expect(mainOf(w).categoryId).toBe(CAT_A);
+  });
+
+  test("an unchanged category is not blocked by a turn-in", async () => {
+    const w = world({ registrations: [reg()], categories: cats });
+    await w.dependencies.participationRepository.updateMain(w.registrations[0]!.id, {
+      turnedInAt: new Date(),
+    });
+    await own(w, { categoryId: CAT_A });
+    expect(mainOf(w).categoryId).toBe(CAT_A);
+  });
+
   test("goes through when nothing depends on it", async () => {
     const w = world({ registrations: [reg()], categories: cats });
     await own(w, { categoryId: CAT_B });
