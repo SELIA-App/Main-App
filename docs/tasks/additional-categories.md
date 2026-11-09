@@ -69,11 +69,11 @@ described in [selia-scoring-phases.md](../selia-scoring-phases.md).
 - **Visibility of additional categories:**
   - On the participant card and as a column in Участници, filterable.
   - On the participant's or leader's profile once added.
-  - At Registry and the accommodation participants desk, in the category
+  - At Registry, in the category
     column: the main category with a small „+n“ chip (n = number of additional
     categories, none when 0). Hover or tap lists all the person's categories,
     main first. A person with only additional ones shows „—“ with the chip.
-    These screens read them from the participant list, so changes to
+    The screen reads them from the participant list, so changes to
     additional categories appear on the next full reload, not in the live
     polling.
   - Not at coaches, badges or printed lists.

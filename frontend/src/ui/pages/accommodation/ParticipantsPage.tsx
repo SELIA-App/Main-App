@@ -8,13 +8,11 @@ import {
   useSetAttendanceIntent,
 } from "@/application/accommodation";
 import { useMe } from "@/application/me";
-import { useCategories } from "@/application/events";
 import { useOperationalEvent } from "@/application/useOperationalEvent";
 import type {
   OperationalParticipantDto,
   PaymentField,
 } from "@/core/entities/accommodation";
-import { CategoryWithExtras } from "@/ui/components/accommodation/CategoryWithExtras";
 import { CallStatusToggle } from "@/ui/components/accommodation/CallStatusToggle";
 import { FilterBar } from "@/ui/components/accommodation/FilterBar";
 import { KpiChips } from "@/ui/components/accommodation/KpiChips";
@@ -59,11 +57,6 @@ export function ParticipantsPage() {
   const view = useOperationalParticipants(eventId);
   const hotels = useEventHotels(eventId);
   const me = useMe();
-  const categories = useCategories(eventId);
-  const categoryName = useMemo(
-    () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
-    [categories.data],
-  );
   const setIntent = useSetAttendanceIntent(eventId);
   const [filters, setFilters] = useState<OpsFilters>({});
   // Endpoint scope gates (Task 11 finding #2): the nav only gets this page in
@@ -208,26 +201,6 @@ export function ParticipantsPage() {
       cell: ({ row }) => {
         const { school } = row.original;
         return school ? `${school.name} - ${school.settlement}` : "—";
-      },
-    },
-    {
-      header: "КАТЕГОРИЯ",
-      accessorFn: (r) =>
-        r.registration.categoryId
-          ? (categoryName.get(r.registration.categoryId) ?? null)
-          : null,
-      cell: ({ row }) => {
-        const { registration } = row.original;
-        const name = registration.categoryId
-          ? (categoryName.get(registration.categoryId) ?? null)
-          : null;
-        return (
-          <CategoryWithExtras
-            main={name ?? "—"}
-            mainName={name}
-            additional={registration.additionalCategories}
-          />
-        );
       },
     },
     {
