@@ -3,6 +3,13 @@ import type { CategoryDto, CategoryLabelDto, CategoryLabelInput, ParticipationRo
 export interface CreateCategoryInput {
   name: string;
   criteria?: ScoreCriterion[];
+  additionalOnly?: boolean;
+  hiddenFromPublic?: boolean;
+  /** null: no restriction; otherwise at least one role. */
+  allowedRoles?: ParticipationRole[] | null;
+  /** null: no requirement. */
+  requiresCategoryId?: string | null;
+  labels?: CategoryLabelInput[];
 }
 export interface UpdateCategoryInput {
   name?: string;

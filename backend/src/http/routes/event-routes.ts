@@ -317,9 +317,8 @@ export function eventRoutes(dependencies: ServerDependencies) {
         validateJson(createCategoryBodySchema, "Невалидни данни за категория"),
         async (c) => {
           const { eventId } = c.req.valid("param");
-          const category = await createCategoryFn(
-            { eventId, ...c.req.valid("json") },
-            { categoryRepository: dependencies.categoryRepository },
+          const category = await dependencies.unitOfWork.run((scope) =>
+            createCategoryFn({ eventId, ...c.req.valid("json") }, scope),
           );
           return c.json({ category }, 201);
         },

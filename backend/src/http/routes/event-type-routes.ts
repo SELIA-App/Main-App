@@ -180,9 +180,11 @@ export function eventTypeRoutes(dependencies: ServerDependencies) {
       requireScopes("system:admin"),
       validateJson(createCategoryBodySchema, "Невалидни данни за категория"),
       async (c) => {
-        const category = await createCategoryFn(
-          { eventTypeId: c.req.param("typeId"), ...c.req.valid("json") },
-          { categoryRepository: dependencies.categoryRepository },
+        const category = await dependencies.unitOfWork.run((scope) =>
+          createCategoryFn(
+            { eventTypeId: c.req.param("typeId"), ...c.req.valid("json") },
+            scope,
+          ),
         );
         return c.json({ category }, 201);
       },

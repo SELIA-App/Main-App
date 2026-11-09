@@ -600,7 +600,9 @@ staff on site, never offered at registration. `categories` carries the settings
 the main participation only, so until they move to participations an additional
 one exists without being scored.
 
-**Category settings** (`Category` entity, `PATCH /categories/:id`, `events:admin`):
+**Category settings** (`Category` entity, `PATCH /categories/:id` and, with the
+labels in the same transaction, the two `POST …/categories` that create one,
+`events:admin`, templates `system:admin`):
 `additionalOnly` („Само допълнителна“), `hiddenFromPublic` (stored; nothing hides
 it yet), `allowedRoles` (null: no restriction; otherwise at least one role) and
 `requiresCategoryId`. A required category must be another category of the same

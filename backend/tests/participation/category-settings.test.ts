@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createCategoryFn } from "../../src/app/category/createCategoryFn";
 import {
   InvalidRequiredCategoryError,
   updateCategoryFn,
@@ -42,6 +43,94 @@ function setup(rows: Category[]) {
       updateCategoryFn({ id, input: input as never }, dependencies),
   };
 }
+
+function setupCreate(rows: Category[]) {
+  const created: Record<string, unknown>[] = [];
+  const labels: { id: string; categoryId: string; name: string; sortOrder: number }[] = [];
+  const dependencies = {
+    categoryRepository: {
+      get: async (id: string) =>
+        created.find((c) => c.id === id) ?? rows.find((c) => c.id === id) ?? null,
+      create: async (data: Record<string, unknown>) => {
+        const row = { id: "new", ...data };
+        created.push(row);
+        return row;
+      },
+      listByEvent: async (eventId: string) => rows.filter((c) => c.eventId === eventId),
+      listByEventType: async (typeId: string) =>
+        rows.filter((c) => c.eventTypeId === typeId),
+    },
+    categoryLabelRepository: {
+      listByCategory: async (categoryId: string) =>
+        labels
+          .filter((l) => l.categoryId === categoryId)
+          .sort((a, b) => a.sortOrder - b.sortOrder),
+      create: async (data: Omit<(typeof labels)[number], "id">) => {
+        const row = { id: `label-${labels.length}`, ...data };
+        labels.push(row);
+        return row;
+      },
+    },
+    participationRepository: { getAll: async () => [] },
+  } as never;
+  return {
+    created,
+    labels,
+    create: (input: Record<string, unknown>) =>
+      createCategoryFn({ name: "Нова", ...input } as never, dependencies),
+  };
+}
+
+describe("category settings (create)", () => {
+  const rows = [
+    category({ id: "recital", name: "Рецитал" }),
+    category({ id: "other-event", eventId: "event-2" }),
+  ];
+  const eventId = rows[0]!.eventId;
+
+  test("saves the settings and the labels, in the order given", async () => {
+    const { create, created } = setupCreate(rows);
+    const saved = await create({
+      eventId,
+      additionalOnly: true,
+      hiddenFromPublic: true,
+      allowedRoles: ["student"],
+      requiresCategoryId: "recital",
+      labels: [{ name: "Дизайн" }, { name: "Концепция" }],
+    });
+    expect(created[0]).toMatchObject({
+      additionalOnly: true,
+      hiddenFromPublic: true,
+      allowedRoles: ["student"],
+      requiresCategoryId: "recital",
+    });
+    expect(created[0]).not.toHaveProperty("labels");
+    expect(saved.labels.map((l) => l.name)).toEqual(["Дизайн", "Концепция"]);
+  });
+
+  test("only the name is needed", async () => {
+    const { create, labels } = setupCreate(rows);
+    expect((await create({ eventId })).labels).toEqual([]);
+    expect(labels).toEqual([]);
+  });
+
+  test("the required category must be of the same owner", async () => {
+    const { create, created } = setupCreate(rows);
+    for (const id of ["other-event", "missing"]) {
+      await expect(create({ eventId, requiresCategoryId: id })).rejects.toBeInstanceOf(
+        InvalidRequiredCategoryError,
+      );
+    }
+    expect(created).toEqual([]);
+  });
+
+  test("repeated labels are refused", async () => {
+    const { create } = setupCreate(rows);
+    await expect(
+      create({ eventId, labels: [{ name: "Дизайн" }, { name: "дизайн" }] }),
+    ).rejects.toThrow("се повтаря");
+  });
+});
 
 describe("category settings (update)", () => {
   const rows = [
@@ -97,6 +186,10 @@ describe("category settings (update)", () => {
       }).success,
     ).toBe(true);
     expect(createCategoryBodySchema.safeParse({ name: "X" }).success).toBe(true);
+    expect(createCategoryBodySchema.safeParse({ name: "X", allowedRoles: [] }).success).toBe(false);
+    expect(
+      createCategoryBodySchema.safeParse({ name: "X", labels: [{ name: "Дизайн" }] }).success,
+    ).toBe(true);
   });
 
   test("the required category cannot be the category itself", async () => {

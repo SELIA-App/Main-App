@@ -2908,6 +2908,14 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     name: string;
+                    additionalOnly?: boolean | undefined;
+                    hiddenFromPublic?: boolean | undefined;
+                    allowedRoles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null | undefined;
+                    requiresCategoryId?: string | null | undefined;
+                    labels?: {
+                        name: string;
+                        id?: string | undefined;
+                    }[] | undefined;
                 };
             } & {
                 param: {
@@ -3232,6 +3240,14 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 json: {
                     name: string;
+                    additionalOnly?: boolean | undefined;
+                    hiddenFromPublic?: boolean | undefined;
+                    allowedRoles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | null | undefined;
+                    requiresCategoryId?: string | null | undefined;
+                    labels?: {
+                        name: string;
+                        id?: string | undefined;
+                    }[] | undefined;
                 };
             };
             output: {

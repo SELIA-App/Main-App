@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
-import { categoryLabelViewSchema } from "./category-label";
+import { categoryLabelViewSchema, setCategoryLabelsBodySchema } from "./category-label";
 import { participationRoleSchema } from "./registration";
 
 /**
@@ -83,13 +83,24 @@ export type CreateCategoryInput = z.infer<typeof createCategoryInputSchema> &
 
 /**
  * Create-category request body: the owner (type or event) comes from the path
- * and the slug is generated from the name — so only name + scoring are supplied.
+ * and the slug is generated from the name. The settings and labels are the
+ * same ones the edit screen saves; omitted, they take their defaults.
  */
-export const createCategoryBodySchema = createCategoryInputSchema.omit({
-  eventTypeId: true,
-  eventId: true,
-  slug: true,
-});
+export const createCategoryBodySchema = createCategoryInputSchema
+  .omit({
+    eventTypeId: true,
+    eventId: true,
+    slug: true,
+  })
+  .extend({
+    additionalOnly: z.boolean().optional(),
+    hiddenFromPublic: z.boolean().optional(),
+    /** null: no restriction; otherwise at least one role. */
+    allowedRoles: z.array(participationRoleSchema).min(1).nullable().optional(),
+    /** null: no requirement. */
+    requiresCategoryId: z.uuid().nullable().optional(),
+    labels: setCategoryLabelsBodySchema.shape.labels.optional(),
+  });
 export type CreateCategoryBody = z.infer<typeof createCategoryBodySchema>;
 
 /** Update-category request body (partial). Slug is regenerated from the name. */
