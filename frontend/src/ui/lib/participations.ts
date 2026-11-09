@@ -84,6 +84,33 @@ export function categoriesToAdd<C extends { id: string }>(
   return categories.filter((c) => !taken.has(c.id));
 }
 
+/**
+ * Whether a participant row fits a search by code or name (every word must
+ * appear) and, when given, is in that category, main or additional.
+ */
+export function matchesParticipant(
+  row: {
+    basics: {
+      code: string;
+      name: string | null;
+      categoryId: string | null;
+      additionalCategories: { categoryId: string }[];
+    };
+  },
+  search: string,
+  categoryId: string | undefined,
+): boolean {
+  const { code, name, categoryId: mainId, additionalCategories } = row.basics;
+  const haystack = `${code} ${name ?? ""}`.toLowerCase();
+  const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return (
+    tokens.every((token) => haystack.includes(token)) &&
+    (!categoryId ||
+      mainId === categoryId ||
+      additionalCategories.some((c) => c.categoryId === categoryId))
+  );
+}
+
 /** Main-category choices: no additional-only ones, except the person's current one. */
 export function mainCategoryChoices<
   C extends { id: string; additionalOnly: boolean },

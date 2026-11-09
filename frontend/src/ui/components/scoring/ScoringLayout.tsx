@@ -12,6 +12,7 @@ import {
   Gavel,
   Medal,
   ListOrdered,
+  ListPlus,
   PackageCheck,
   SlidersHorizontal,
   Trophy,
@@ -22,6 +23,7 @@ import {
   canManageCertificates,
   canWatchAllScoring,
   canManageGroups,
+  canManageParticipations,
   canManageTurnIn,
   canViewScoringBoard,
   isScoringAdmin,
@@ -47,6 +49,7 @@ type ScoringPath =
   | "/scoring/$eventSlug/awards"
   | "/scoring/$eventSlug/turn-in"
   | "/scoring/$eventSlug/groups"
+  | "/scoring/$eventSlug/additional-categories"
   | "/scoring/$eventSlug/certificates"
   | "/scoring/$eventSlug/setup"
   | "/scoring/$eventSlug/jury";
@@ -87,6 +90,12 @@ const NAV: {
     label: "Групи участници",
     icon: Users,
     visible: canManageGroups,
+  },
+  {
+    to: "/scoring/$eventSlug/additional-categories",
+    label: "Допълнителни категории",
+    icon: ListPlus,
+    visible: canManageParticipations,
   },
   {
     to: "/scoring/$eventSlug/certificates",

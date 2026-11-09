@@ -1,0 +1,193 @@
+import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useCategories } from "@/application/events";
+import { canManageParticipations, useMe } from "@/application/me";
+import { useParticipantRows } from "@/application/registrations";
+import type { ParticipantRowDto } from "@/core/entities";
+import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
+import { AdditionalCategories } from "@/ui/components/accommodation/AdditionalCategories";
+import { OpsTable } from "@/ui/components/accommodation/OpsTable";
+import { PageHeader } from "@/ui/components/admin/PageHeader";
+import { FilterBar } from "@/ui/components/filters/FilterBar";
+import { FilterSelect } from "@/ui/components/filters/ListFilters";
+import { Button } from "@/ui/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/ui/components/ui/sheet";
+import { Skeleton } from "@/ui/components/ui/skeleton";
+import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { matchesParticipant } from "@/ui/lib/participations";
+
+/**
+ * „Допълнителни категории“: find a participant and add or remove the
+ * categories they take part in besides the main one.
+ */
+export function AdditionalCategoriesPage() {
+  const me = useMe();
+  const allowed = canManageParticipations(me.data);
+  const { eventId, isLoading: eventLoading } = useScopedEvent();
+  const participants = useParticipantRows(eventId || undefined, allowed);
+  const categories = useCategories(eventId || undefined);
+  const [search, setSearch] = useState("");
+  const [categoryId, setCategoryId] = useState<string | undefined>();
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const categoryName = useMemo(
+    () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
+    [categories.data],
+  );
+  const mainName = (row: ParticipantRowDto) =>
+    row.basics.categoryId ? (categoryName.get(row.basics.categoryId) ?? "—") : "—";
+
+  const all = useMemo(
+    () =>
+      [...(participants.data?.participants ?? [])].sort((a, b) =>
+        a.basics.code.localeCompare(b.basics.code, "bg", { numeric: true }),
+      ),
+    [participants.data],
+  );
+  const rows = all.filter((row) => matchesParticipant(row, search, categoryId));
+  const open = all.find((row) => row.id === openId) ?? null;
+
+  const columns: ColumnDef<ParticipantRowDto>[] = [
+    {
+      id: "code",
+      header: "КОД",
+      size: 96,
+      accessorFn: (r) => r.basics.code,
+      sortingFn: (a, b) =>
+        a.original.basics.code.localeCompare(b.original.basics.code, "bg", {
+          numeric: true,
+        }),
+      cell: ({ row }) => (
+        <span className="font-mono font-medium tabular-nums">
+          {row.original.basics.code}
+        </span>
+      ),
+    },
+    {
+      id: "name",
+      header: "ИМЕ",
+      accessorFn: (r) => r.basics.name ?? "",
+      cell: ({ row }) => (
+        <span className="font-medium">{row.original.basics.name ?? "—"}</span>
+      ),
+    },
+    {
+      id: "grade",
+      header: "КЛАС",
+      size: 110,
+      accessorFn: (r) => r.basics.grade ?? 0,
+      cell: ({ row }) =>
+        row.original.basics.grade ??
+        PARTICIPATION_ROLE_LABELS[row.original.basics.participationRole] ??
+        "—",
+    },
+    {
+      id: "main",
+      header: "ОСНОВНА КАТЕГОРИЯ",
+      accessorFn: mainName,
+    },
+    {
+      id: "additional",
+      header: "ДОПЪЛНИТЕЛНИ КАТЕГОРИИ",
+      accessorFn: (r) =>
+        r.basics.additionalCategories.map((c) => c.name).join(", ") || "—",
+    },
+    {
+      id: "actions",
+      header: "",
+      size: 130,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setOpenId(row.original.id)}
+        >
+          Категории
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Оценяване"
+        title="Допълнителни категории"
+        description="Намерете участник и добавете категориите, в които участва освен основната."
+      />
+
+      <FilterBar
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Търсене по код или име…",
+        }}
+      >
+        <FilterSelect
+          label="Категория"
+          allLabel="Всички категории"
+          value={categoryId}
+          onChange={setCategoryId}
+          options={(categories.data ?? []).map((c) => ({
+            value: c.id,
+            label: c.name,
+          }))}
+        />
+      </FilterBar>
+
+      {me.isLoading || eventLoading || participants.isLoading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : participants.isError ? (
+        <p className="py-12 text-center text-sm text-destructive">
+          Неуспешно зареждане на участниците.
+        </p>
+      ) : (
+        <OpsTable
+          columns={columns}
+          rows={rows}
+          rowKey={(r) => r.id}
+          primaryColumnId="name"
+          emptyLabel="Няма участници по тези филтри."
+        />
+      )}
+
+      <Sheet
+        open={open !== null}
+        onOpenChange={(next) => {
+          if (!next) setOpenId(null);
+        }}
+      >
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          {open ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>{open.basics.name ?? open.basics.code}</SheetTitle>
+                <SheetDescription>
+                  Код {open.basics.code} · Основна категория: {mainName(open)}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="px-4 pb-4">
+                <AdditionalCategories
+                  eventId={eventId}
+                  registrationId={open.id}
+                  current={open.basics.additionalCategories.map((c) => ({
+                    id: c.categoryId,
+                    name: c.name,
+                  }))}
+                />
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

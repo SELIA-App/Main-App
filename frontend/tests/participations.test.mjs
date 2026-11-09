@@ -7,6 +7,7 @@ import {
   defaultRemovals,
   mainCategoryChangeIssues,
   mainCategoryChoices,
+  matchesParticipant,
   removalBlockedReason,
   removalsToSend,
 } from "../src/ui/lib/participations.ts";
@@ -91,4 +92,20 @@ test("additional-only categories are no main choice unless current", () => {
   ];
   assert.deepEqual(mainCategoryChoices(cats, null).map((c) => c.id), ["1"]);
   assert.deepEqual(mainCategoryChoices(cats, "3").map((c) => c.id), ["1", "3"]);
+});
+
+test("a participant is found by every word of code and name, and by any of their categories", () => {
+  const person = {
+    basics: {
+      code: "A12",
+      name: "Иван Петров",
+      categoryId: "main",
+      additionalCategories: [{ categoryId: "extra" }],
+    },
+  };
+  assert.equal(matchesParticipant(person, "иван a12", undefined), true);
+  assert.equal(matchesParticipant(person, "иван георгиев", undefined), false);
+  assert.equal(matchesParticipant(person, "", "main"), true);
+  assert.equal(matchesParticipant(person, "", "extra"), true);
+  assert.equal(matchesParticipant(person, "", "other"), false);
 });
