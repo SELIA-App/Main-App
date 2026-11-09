@@ -23,7 +23,10 @@ import {
 } from "../accommodation/viewFns";
 import { loadChosenLabelsFn } from "../category/categoryLabelFns";
 import { findEscortedBusFn } from "../accommodation/escortFns";
-import { getCategoryResultsFn } from "../scoring/getCategoryResultsFn";
+import {
+  getCategoryResultsFn,
+  getSubcategoryResultsFn,
+} from "../scoring/getCategoryResultsFn";
 import { mapConcurrent } from "../shared/mapConcurrent";
 
 /** Only `events:admin` may list cancelled registrations. */
@@ -449,29 +452,61 @@ const rankKey = (registrationId: string, categoryId: string | null) =>
   `${registrationId}:${categoryId ?? ""}`;
 
 /**
- * Rank and laureate per participation (registration and category), from each
- * category's results, computed once per category over every category anyone
- * takes part in, main or additional. A group that awaits a fix has no place.
+ * Rank and laureate per participation (registration and category). A division
+ * has its own ranking, so someone in one is ranked within it; a group category
+ * is ranked as a whole. Computed once per scope. A group that awaits a fix has
+ * no place.
  */
 async function loadRanks(
   eventId: string,
   registrations: Registration[],
   dependencies: Dependencies,
 ): Promise<Map<string, ParticipationRank>> {
+  const participations = registrations.flatMap((r) => r.participations);
   const categoryIds = [
     ...new Set(
-      registrations.flatMap((registration) =>
-        registration.participations
-          .map((p) => p.categoryId)
-          .filter((id): id is string => id !== null),
-      ),
+      participations
+        .map((p) => p.categoryId)
+        .filter((id): id is string => id !== null),
     ),
   ];
+  const groupCategories = new Set(
+    (
+      await mapConcurrent(categoryIds, 4, (id) =>
+        dependencies.categoryRepository.get(id),
+      )
+    )
+      .filter((category) => category?.isGroup === true)
+      .map((category) => category!.id),
+  );
+  const scopes = new Map<
+    string,
+    { categoryId: string; subcategoryId: string | null }
+  >();
+  for (const { categoryId, subcategoryId } of participations) {
+    if (categoryId === null) continue;
+    const division = groupCategories.has(categoryId) ? null : subcategoryId;
+    scopes.set(`${categoryId}|${division ?? ""}`, {
+      categoryId,
+      subcategoryId: division,
+    });
+  }
+  // Whole-category scopes first: they include people in a division, whose own
+  // division's result must be the one that stays.
+  const ordered = [...scopes.values()].sort(
+    (a, b) => Number(a.subcategoryId !== null) - Number(b.subcategoryId !== null),
+  );
   const ranks = new Map<string, ParticipationRank>();
-  const computed = await mapConcurrent(categoryIds, 4, async (categoryId) => ({
-    categoryId,
-    scope: await getCategoryResultsFn({ eventId, categoryId }, dependencies),
-  }));
+  const computed = await mapConcurrent(
+    ordered,
+    4,
+    async ({ categoryId, subcategoryId }) => ({
+      categoryId,
+      scope: subcategoryId
+        ? await getSubcategoryResultsFn({ eventId, subcategoryId }, dependencies)
+        : await getCategoryResultsFn({ eventId, categoryId }, dependencies),
+    }),
+  );
   for (const { categoryId, scope } of computed) {
     const laureates = new Set(scope.results.topNRegistrationIds);
     const awaitingFix = new Set(

@@ -21,12 +21,22 @@ const category = (id: string, name: string, isGroup = false) => ({
  * empty main participation and Anecdote; t2: a teacher with only the certificate
  * for taking part; g1/g2: a group in Team, g2 marked „Няма да дойде“.
  */
-function setup() {
-  const s1 = registration({ id: "s1", categoryId: SOLO, turnedInAt: turnedIn });
+function setup(divisions = false) {
+  const s1 = registration({
+    id: "s1",
+    categoryId: SOLO,
+    subcategoryId: divisions ? "sub-a" : null,
+    turnedInAt: turnedIn,
+  });
   s1.participations.push(
     additionalParticipationOf("s1", "s1-anekdot", ANEKDOT, { turnedInAt: turnedIn }),
   );
-  const s2 = registration({ id: "s2", categoryId: SOLO, turnedInAt: turnedIn });
+  const s2 = registration({
+    id: "s2",
+    categoryId: SOLO,
+    subcategoryId: divisions ? "sub-b" : null,
+    turnedInAt: turnedIn,
+  });
   const t1 = registration({ id: "t1", participationRole: "teacher", certificateWritten: true });
   t1.participations.push(
     additionalParticipationOf("t1", "t1-anekdot", ANEKDOT, { turnedInAt: turnedIn }),
@@ -99,7 +109,9 @@ function setup() {
       eventScoringConfigRepository: {
         findScope: async () => ({ maxExaminers: 1, topN: 1 }),
       },
-      subcategoryRepository: { get: async () => null },
+      subcategoryRepository: {
+        get: async (id: string) => ({ id, categoryId: SOLO }),
+      },
       eventRepository: { get: async () => ({ currentPhaseId: null }) },
       phaseRepository: { get: async () => null, listByEvent: async () => [] },
       eventTeamRepository: { listByEvent: async () => [] },
@@ -113,8 +125,8 @@ function setup() {
   };
 }
 
-async function certificatesOf() {
-  const { deps, computations } = setup();
+async function certificatesOf(divisions = false) {
+  const { deps, computations } = setup(divisions);
   const { participants } = await listParticipantsFn(
     { eventId: EVENT, scopes: ["scoring:certificates"], subject: "staff", includeCancelled: false },
     deps,
@@ -126,6 +138,14 @@ async function certificatesOf() {
 }
 
 describe("certificates per participation", () => {
+  test("in a category with divisions the rank is within the person's division", async () => {
+    const { byId } = await certificatesOf(true);
+    const solo = (id: string) =>
+      byId.get(id)!.participations.find((p) => p.categoryId === SOLO)!;
+    expect(solo("s1")).toMatchObject({ rank: 1, laureate: true });
+    expect(solo("s2")).toMatchObject({ rank: 1, laureate: true });
+  });
+
   test("a person in two categories has a line for each, with its own rank and laureate status", async () => {
     const { byId } = await certificatesOf();
     const lines = byId.get("s1")!.participations;

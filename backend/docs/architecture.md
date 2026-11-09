@@ -791,7 +791,8 @@ Certificates group of the participant list: besides the main participation's
 `certificateWritten`, `rank` and `laureate`, `participations` lists every
 participation (`id`, `isMain`, `categoryId`, `categoryName`, `subcategoryId`,
 `certificateWritten`, `rank`, `laureate`), the main one first. Rank and laureate
-come from that participation's own category results, computed once per category
+come from that participation's own division's results (its category's when it has
+no division or the category is a group category), computed once per scope
 for the whole list (a group that awaits a fix has no rank). The group also
 derives `attended` from the Registry's arrival and marks `teamOrJury` when the
 account is on the event's team or has a jury assignment in it. The page has the

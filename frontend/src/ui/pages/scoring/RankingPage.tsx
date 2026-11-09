@@ -28,7 +28,6 @@ import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { formatPoints, TIE_COLORS, tieGroups, tieKey } from "@/ui/lib/scoringBoard";
 import { awaitingFixGroups, rankingRows, type RankingRow } from "@/ui/lib/rankingRows";
 
-const ALL = "__all__";
 
 /**
  * Ranking of the selected event, with the public CSV export. A juror sees only
@@ -85,7 +84,7 @@ export function RankingPage() {
   );
 }
 
-/** One category's ranking, optionally narrowed to a grade group. */
+/** One category's ranking, or one division's when it has divisions. */
 function CategoryRanking({
   eventId,
   category,
@@ -93,42 +92,38 @@ function CategoryRanking({
   eventId: string;
   category: { id: string; name: string; isGroup?: boolean };
 }) {
-  const [subcategoryId, setSubcategoryId] = useState(ALL);
-  // A group category is ranked only as a whole: subcategories do not split groups.
+  // A division has its own ranking; a group category has none and is ranked whole.
   const isGroup = category.isGroup === true;
-  const subcategories = useSubcategories(category.id);
+  const subcategories = useSubcategories(isGroup ? undefined : category.id);
+  const divisions = isGroup ? [] : (subcategories.data ?? []);
+  const [divisionId, setDivisionId] = useState<string>();
+  const division = divisions.find((s) => s.id === divisionId) ?? divisions[0];
+  const divisionsLoading = !isGroup && subcategories.isLoading;
 
-  const useSub = subcategoryId !== ALL;
   const catResults = useCategoryResults(
     eventId || undefined,
-    useSub ? undefined : category.id,
+    division || divisionsLoading ? undefined : category.id,
   );
-  const subResults = useSubcategoryResults(
-    eventId || undefined,
-    useSub ? subcategoryId : undefined,
-  );
-  const active = useSub ? subResults : catResults;
+  const subResults = useSubcategoryResults(eventId || undefined, division?.id);
+  const active = division ? subResults : catResults;
 
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Select
-          value={subcategoryId}
-          onValueChange={setSubcategoryId}
-          disabled={isGroup || (subcategories.data ?? []).length === 0}
-        >
-          <SelectTrigger className="w-56 bg-card">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Цялата категория</SelectItem>
-            {(subcategories.data ?? []).map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {division ? (
+          <Select value={division.id} onValueChange={setDivisionId}>
+            <SelectTrigger className="w-56 bg-card" aria-label="Подкатегория">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {divisions.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         {active.data ? (
           <Button
             variant="outline"
@@ -140,7 +135,7 @@ function CategoryRanking({
         ) : null}
       </div>
 
-      {active.isLoading ? (
+      {active.isLoading || divisionsLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : active.isError ? (
         <Card>
