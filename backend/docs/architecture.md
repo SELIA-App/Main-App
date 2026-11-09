@@ -520,6 +520,8 @@ throw domain errors mapped to HTTP `409 Conflict`:
    frozen against scores from the current and later phases: those scores may
    reorder qualifiers, but cannot add or remove participants. Judge queues,
    direct scoring access, and results all use the same qualification rule.
+   A division advances on its own, also when the Top-N is set only for the
+   whole category; a group category advances as a whole.
    A participation also carries a nullable `turnedInAt` timestamp (and who set
    it, `turnedInBySubject`). Staff with the
    `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the Turn-in group of the participant list

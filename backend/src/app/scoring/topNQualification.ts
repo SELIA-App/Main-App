@@ -74,9 +74,9 @@ export async function getTopNQualification(
   if (!config?.topN) {
     return { restricted: false, registrationIds: new Set() };
   }
-  // A category-level fallback advances the category as a whole. Only an exact
-  // subcategory config creates a separate subcategory qualification pool.
-  const qualificationSubcategoryId = exactConfig ? scope.subcategoryId : null;
+  // A division has its own ranking, so it advances on its own, also when the
+  // Top-N is set only for the whole category.
+  const qualificationSubcategoryId = scope.subcategoryId;
 
   const allCriteria = await deps.criterionRepository.listByEventCategory(scope.eventId, scope.categoryId);
   let scopedCriteria = allCriteria.filter(

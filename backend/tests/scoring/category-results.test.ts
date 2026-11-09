@@ -317,6 +317,46 @@ describe("category results", () => {
     ).toBeNull();
   });
 
+  test("a Top-N set for the whole category advances each division on its own", async () => {
+    const deps = {
+      ...makeDeps({
+        registrations: [
+          reg("r1", "cat", "sub-a"),
+          reg("r2", "cat", "sub-a"),
+          reg("r3", "cat", "sub-b"),
+          reg("r4", "cat", "sub-b"),
+        ],
+        criteria: [crit("base", null, "p1"), crit("final", null, "p2")],
+        scores: [
+          score("r1", "base", "j1", 10),
+          score("r2", "base", "j1", 9),
+          score("r3", "base", "j1", 5),
+          score("r4", "base", "j1", 4),
+        ],
+        currentPhaseId: "p2",
+        phases: [
+          { id: "p1", order: 1, topNOnly: false },
+          { id: "p2", order: 2, topNOnly: true },
+        ] as unknown as Phase[],
+        subcategories: {
+          "sub-a": { id: "sub-a", categoryId: "cat" },
+          "sub-b": { id: "sub-b", categoryId: "cat" },
+        } as never,
+      }),
+      eventScoringConfigRepository: {
+        findScope: async (_event: string, _category: string, subcategory: string | null) =>
+          subcategory ? null : { maxExaminers: 1, topN: 1 },
+      } as unknown as EventScoringConfigRepository,
+    };
+
+    const topOf = async (subcategoryId: string) =>
+      (await getSubcategoryResultsFn({ eventId: "e1", subcategoryId }, deps)).results
+        .topNRegistrationIds;
+
+    expect(await topOf("sub-a")).toEqual(["r1"]);
+    expect(await topOf("sub-b")).toEqual(["r3"]);
+  });
+
   test("a juror reads only categories they have an assignment in", async () => {
     const deps = makeDeps({
       registrations: [reg("r1", "cat", null)],
