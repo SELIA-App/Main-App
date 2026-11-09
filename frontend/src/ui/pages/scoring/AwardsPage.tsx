@@ -27,7 +27,10 @@ import {
 } from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
-import { awardees, shuffled } from "@/ui/lib/awards";
+import { WarningHint } from "@/ui/components/scoring/WarningHint";
+import { awardees, awardeeTies, inAwardOrder, shuffled, type Awardee } from "@/ui/lib/awards";
+import { awaitingFixGroups } from "@/ui/lib/rankingRows";
+import { TIE_COLORS } from "@/ui/lib/scoringBoard";
 
 /** What is read out on stage for one participant. */
 interface Person {
@@ -53,10 +56,11 @@ function personOf(row: ParticipantRowDto): Person {
 }
 
 /**
- * The awards on the last day, built for a phone: per category, or one of its
- * subcategories picked from a dropdown, the Top-N or the first 10 places, with
- * place, name, grade, school and city. „Разбъркай“ hides the places and lists the same people in a
- * random order, for calling them up on stage.
+ * The awards on the last day, built for a phone: per category (main ones, then
+ * the additional ones), a category with divisions per division, the Top-N or
+ * the first 10 places, with place, name, grade, school and city. A group is one
+ * awardee with its members listed under its name. „Разбъркай“ hides the places
+ * and lists the same awardees in a random order, for calling them up on stage.
  */
 export function AwardsPage() {
   const me = useMe();
@@ -74,7 +78,10 @@ export function AwardsPage() {
       ),
     [participants.data],
   );
-  const scored = (categories.data ?? []).filter((c) => c.criteria?.length);
+  // Main categories first, the additional ones after.
+  const scored = inAwardOrder(
+    (categories.data ?? []).filter((c) => c.criteria?.length),
+  );
   const selected = scored.find((c) => c.id === categoryId) ?? scored[0];
 
   if (!me.isLoading && !canWatchAllScoring(me.data)) {
@@ -133,7 +140,7 @@ export function AwardsPage() {
               <SelectContent>
                 {scored.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {c.name}
+                    {c.additionalOnly ? `${c.name} · допълнителна` : c.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -142,6 +149,7 @@ export function AwardsPage() {
           eventId={eventId}
           categoryId={selected.id}
           categoryName={selected.name}
+          isGroup={selected.isGroup === true}
           people={people}
           seed={seed}
         />
@@ -150,18 +158,17 @@ export function AwardsPage() {
   );
 }
 
-/** The whole category's ranking. */
-const ALL = "__all__";
-
 /**
- * One category, or one of its subcategories picked from the dropdown, which
- * stands beside the category's `picker` from a tablet up.
+ * One category. With divisions (subcategories) each division is awarded on its
+ * own, as a division is ranked on its own; a group category has none, so it is
+ * awarded as a whole.
  */
 function CategoryAwards({
   picker,
   eventId,
   categoryId,
   categoryName,
+  isGroup,
   people,
   seed,
 }: {
@@ -169,46 +176,44 @@ function CategoryAwards({
   eventId: string;
   categoryId: string;
   categoryName: string;
+  isGroup: boolean;
   people: Map<string, Person>;
   seed: number | null;
 }) {
-  const subcategories = useSubcategories(categoryId);
-  const [subcategoryId, setSubcategoryId] = useState(ALL);
-  const list = subcategories.data ?? [];
-  const subcategory = list.find((s) => s.id === subcategoryId);
+  const subcategories = useSubcategories(isGroup ? undefined : categoryId);
+  const divisions = isGroup ? [] : (subcategories.data ?? []);
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {picker}
-        {list.length > 0 && (
-          <Select value={subcategoryId} onValueChange={setSubcategoryId}>
-            <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Подкатегория">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Цялата категория</SelectItem>
-              {list.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </div>
-      <ScopeAwards
-        key={subcategory?.id ?? ALL}
-        eventId={eventId}
-        categoryId={subcategory ? undefined : categoryId}
-        subcategoryId={subcategory?.id}
-        title={subcategory ? `${categoryName} · ${subcategory.name}` : categoryName}
-        people={people}
-        seed={seed}
-      />
+      <div className="flex flex-col gap-3 sm:flex-row">{picker}</div>
+      {!isGroup && subcategories.isLoading ? (
+        <Skeleton className="h-40 w-full" />
+      ) : divisions.length > 0 ? (
+        divisions.map((s) => (
+          <ScopeAwards
+            key={s.id}
+            eventId={eventId}
+            subcategoryId={s.id}
+            title={`${categoryName} · ${s.name}`}
+            people={people}
+            seed={seed}
+          />
+        ))
+      ) : (
+        <ScopeAwards
+          eventId={eventId}
+          categoryId={categoryId}
+          title={categoryName}
+          people={people}
+          seed={seed}
+        />
+      )}
     </div>
   );
 }
+
+const AWAITING_HINT =
+  "Член на групата е отбелязан „Няма да дойде“, затова групата не е в списъка, докато не се оправи.";
 
 function ScopeAwards({
   eventId,
@@ -229,12 +234,26 @@ function ScopeAwards({
   const subcategory = useSubcategoryResults(eventId || undefined, subcategoryId);
   const results = subcategoryId ? subcategory : category;
 
-  const byPlace = results.data ? awardees(results.data.results) : [];
+  const byPlace = results.data ? awardees(results.data) : [];
   const rows = seed === null ? byPlace : shuffled(byPlace, seed);
+  const ties = results.data ? awardeeTies(results.data) : new Map<string, number>();
+  const awaiting = results.data ? awaitingFixGroups(results.data) : [];
 
   return (
     <section className="space-y-2">
       <h2 className="text-base font-semibold">{title}</h2>
+      {awaiting.length > 0 && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+          <WarningHint text={AWAITING_HINT} />
+          <p>
+            Списъкът не е окончателен. Не са включени групите:{" "}
+            <span className="font-medium">
+              {awaiting.map((g) => g.name || "Група").join(", ")}
+            </span>
+            .
+          </p>
+        </div>
+      )}
       {results.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : results.isError ? (
@@ -249,38 +268,91 @@ function ScopeAwards({
         </p>
       ) : (
         <ol className="space-y-2">
-          {rows.map((r) => {
-            const person = people.get(r.registrationId);
-            const details = [
-              person?.grade != null ? `${person.grade} клас` : null,
-              person?.school,
-              person?.city,
-            ].filter(Boolean);
-            return (
-              <li
-                key={r.registrationId}
-                className="flex items-start gap-3 rounded-lg border bg-card p-3"
-              >
-                {seed === null && (
-                  <span className="inline-flex min-w-10 shrink-0 justify-center rounded-md bg-primary px-2 py-1 text-lg font-black tabular-nums text-primary-foreground">
-                    {r.rank}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <div className="text-base font-semibold leading-snug">
-                    {person?.name ?? r.registrationId}
-                  </div>
-                  {details.length > 0 && (
-                    <div className="text-sm text-muted-foreground">
-                      {details.join(" · ")}
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
+          {rows.map((r) => (
+            <AwardeeCard
+              key={r.key}
+              awardee={r}
+              people={people}
+              showPlace={seed === null}
+              tie={ties.get(r.key)}
+            />
+          ))}
         </ol>
       )}
     </section>
+  );
+}
+
+function detailsOf(person: Person | undefined) {
+  return [
+    person?.grade != null ? `${person.grade} клас` : null,
+    person?.school,
+    person?.city,
+  ].filter(Boolean);
+}
+
+/** One awardee: a participant, or a group with its members listed under its name. */
+function AwardeeCard({
+  awardee,
+  people,
+  showPlace,
+  tie,
+}: {
+  awardee: Awardee;
+  people: Map<string, Person>;
+  showPlace: boolean;
+  /** The index of the Duplicate's tint, when the total is shared. */
+  tie: number | undefined;
+}) {
+  const tint = tie === undefined ? "bg-card" : TIE_COLORS[tie % TIE_COLORS.length];
+  return (
+    <li className={`flex items-start gap-3 rounded-lg border p-3 ${tint}`}>
+      {showPlace && (
+        <span className="inline-flex min-w-10 shrink-0 justify-center rounded-md bg-primary px-2 py-1 text-lg font-black tabular-nums text-primary-foreground">
+          {awardee.rank}
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        {awardee.group ? (
+          <>
+            <div className="text-base font-semibold leading-snug">
+              {awardee.group.name || "Група"}
+            </div>
+            <ul className="mt-1 space-y-1">
+              {awardee.memberIds.map((id) => {
+                const person = people.get(id);
+                const details = detailsOf(person);
+                return (
+                  <li key={id} className="leading-snug">
+                    <div className="text-sm font-medium">{person?.name ?? id}</div>
+                    {details.length > 0 && (
+                      <div className="text-sm text-muted-foreground">
+                        {details.join(" · ")}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : (
+          <>
+            <div className="text-base font-semibold leading-snug">
+              {people.get(awardee.key)?.name ?? awardee.key}
+            </div>
+            {detailsOf(people.get(awardee.key)).length > 0 && (
+              <div className="text-sm text-muted-foreground">
+                {detailsOf(people.get(awardee.key)).join(" · ")}
+              </div>
+            )}
+          </>
+        )}
+        {tie !== undefined && (
+          <div className="mt-1 text-xs font-medium text-muted-foreground">
+            Дубликат: същият резултат като друг отличен
+          </div>
+        )}
+      </div>
+    </li>
   );
 }

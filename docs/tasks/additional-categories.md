@@ -84,7 +84,10 @@ described in [selia-scoring-phases.md](../selia-scoring-phases.md).
 
 ## Stages
 
-0. Fixes (done in the working tree, not yet committed).
+Stages 0–6 and the awards are built. Not yet seen in a browser or run against
+real data. What remains: PDF, and the migration that drops the old columns.
+
+0. Fixes.
 1. Participations table and migration, no visible change.
 2. Category settings, copying, adding participations, the change-category
    dialog.

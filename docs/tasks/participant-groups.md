@@ -87,8 +87,12 @@ and place. Today a participant group (`participant_groups`,
 - **The forming screen** below comes with forming in the Portal; for now the
   current „Групи участници“ screen only gets the rules (max size, fixed members,
   no „Няма да дойде“, the triangle).
-- **Награждаване (awards) screen:** a group is shown collapsed under its name and
-  opens to list its members by name, so they can be called up one by one.
+- **Награждаване (awards) screen:** a group is one awardee: its name with the
+  members listed expanded under it, by name, so they can be called up one by one.
+  „Разбъркай“, „Първите 10“ and Top-N treat the group as one unit and one place.
+  A group category has no divisions, so there is no subcategory choice. A group
+  awaiting a fix is left out, and one warning names such groups. Duplicates are
+  tinted as on the ranking, counted per group.
 - **Name:** Participant group everywhere: domain, code (`participant_group`)
   and UI („Група“). Not „Team“/„Отбор“ (see GLOSSARY.md).
 

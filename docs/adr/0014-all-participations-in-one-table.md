@@ -1,6 +1,7 @@
 # All participations live in one table, the main one included
 
-Status: proposed; the work is in progress.
+Status: accepted. The old columns on `registrations` stay until a separately
+approved migration drops them.
 
 A person can compete in more than one category, each with its own ranking and
 possibly its own Participant group, and may be in different groups in different
