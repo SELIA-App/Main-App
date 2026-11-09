@@ -6,14 +6,13 @@ import {
   useParticipations,
   useRemoveParticipation,
 } from "@/application/participations";
-import { useCategories } from "@/application/events";
 import {
   canAddParticipations,
   canManageParticipations,
   useMe,
 } from "@/application/me";
 import type { AdditionalCategoryRef, ParticipationDto } from "@/core/entities";
-import { categoriesToAdd, removalBlockedReason } from "@/ui/lib/participations";
+import { removalBlockedReason } from "@/ui/lib/participations";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -104,15 +103,16 @@ function ManageAdditionalCategories({
   mayRemove: boolean;
 }) {
   const participations = useParticipations(eventId, registrationId);
-  const categories = useCategories(eventId);
   const add = useAddParticipation(eventId, registrationId);
   const remove = useRemoveParticipation(eventId, registrationId);
   const [toRemove, setToRemove] = useState<ParticipationDto | null>(null);
   const [picked, setPicked] = useState("");
 
-  const all = participations.data ?? [];
-  const additional = all.filter((p) => !p.isMain);
-  const offered = categoriesToAdd(categories.data ?? [], all);
+  const additional = (participations.data?.participations ?? []).filter(
+    (p) => !p.isMain,
+  );
+  // Only what the person meets the conditions of; nothing else can be picked.
+  const offered = participations.data?.offeredCategories ?? [];
 
   function onAdd() {
     if (!picked) return;
@@ -186,34 +186,32 @@ function ManageAdditionalCategories({
         </ul>
       )}
 
-      <div className="flex items-center gap-2">
-        <Select value={picked} onValueChange={setPicked}>
-          <SelectTrigger className="w-full" aria-label="Категория за добавяне">
-            <SelectValue
-              placeholder={
-                offered.length === 0 ? "Няма други категории" : "Изберете категория…"
-              }
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {offered.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!picked || add.isPending}
-          onClick={onAdd}
-        >
-          <Plus />
-          {add.isPending ? "Добавяне…" : "Добави"}
-        </Button>
-      </div>
+      {offered.length > 0 ? (
+        <div className="flex items-center gap-2">
+          <Select value={picked} onValueChange={setPicked}>
+            <SelectTrigger className="w-full" aria-label="Категория за добавяне">
+              <SelectValue placeholder="Изберете категория…" />
+            </SelectTrigger>
+            <SelectContent>
+              {offered.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!picked || add.isPending}
+            onClick={onAdd}
+          >
+            <Plus />
+            {add.isPending ? "Добавяне…" : "Добави"}
+          </Button>
+        </div>
+      ) : null}
 
       <AlertDialog
         open={toRemove !== null}

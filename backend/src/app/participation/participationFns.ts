@@ -3,6 +3,7 @@ import {
   type Category,
   type CategoryRepository,
   type CriterionRepository,
+  type OfferedCategory,
   type Participation,
   type ParticipationRepository,
   type ParticipationView,
@@ -129,26 +130,20 @@ export async function resolveDivisionFn(
 }
 
 /**
- * Adds an additional participation to a registration. Run it in a unit of
- * work (serializable): the checks read what the insert then changes.
+ * Whether the person may join the category; the division they would be in.
+ * Refused (`ParticipationRuleError`) for a category they already have, a role
+ * it is not open to, a category it requires that they lack, or no fitting
+ * grade bracket.
  */
-export async function addParticipationFn(
-  payload: { eventId: string; registrationId: string; categoryId: string },
-  dependencies: RepositoryDependencies,
-): Promise<Participation> {
-  const registration = await registrationInEvent(payload, dependencies);
-  if (isCancelled(registration)) {
-    throw new CancelledOperationalRegistrationError();
-  }
-  const category = await dependencies.categoryRepository.get(payload.categoryId);
-  if (!category || category.eventId !== payload.eventId) {
-    throw new ParticipationCategoryError("Категорията не принадлежи на състезанието");
-  }
-  const held = await dependencies.participationRepository.getAll({
-    constraints: [
-      { field: "registrationId", operator: "eq", value: registration.id },
-    ],
-  });
+async function divisionForJoiningFn(
+  category: Category,
+  registration: Registration,
+  held: Pick<Participation, "categoryId">[],
+  dependencies: Pick<
+    RepositoryDependencies,
+    "categoryRepository" | "subcategoryRepository"
+  >,
+): Promise<string | null> {
   if (held.some((p) => p.categoryId === category.id)) {
     throw new ParticipationRuleError(
       `Участникът вече участва в категория „${category.name}“`,
@@ -173,8 +168,67 @@ export async function addParticipationFn(
       `За категория „${category.name}“ участникът първо трябва да участва в категория „${required?.name ?? "изисквана категория"}“`,
     );
   }
-  const subcategoryId = await resolveDivisionFn(
-    { category, registration },
+  return resolveDivisionFn({ category, registration }, dependencies);
+}
+
+/**
+ * The event's „само допълнителна“ categories this person could be added to now:
+ * what the add control offers. None for a cancelled registration.
+ */
+export async function offeredCategoriesFn(
+  payload: { eventId: string; registrationId: string },
+  dependencies: Pick<
+    RepositoryDependencies,
+    "registrationRepository" | "subcategoryRepository"
+  > & {
+    categoryRepository: Pick<CategoryRepository, "get" | "listByEvent">;
+  },
+): Promise<OfferedCategory[]> {
+  const registration = await registrationInEvent(payload, dependencies);
+  if (isCancelled(registration)) return [];
+  const categories = await dependencies.categoryRepository.listByEvent(payload.eventId);
+  const offered: OfferedCategory[] = [];
+  for (const category of categories.filter((c) => c.additionalOnly)) {
+    try {
+      await divisionForJoiningFn(
+        category,
+        registration,
+        registration.participations,
+        dependencies,
+      );
+      offered.push({ id: category.id, name: category.name });
+    } catch (error) {
+      if (!(error instanceof ParticipationRuleError)) throw error;
+    }
+  }
+  return offered;
+}
+
+/**
+ * Adds an additional participation to a registration. Run it in a unit of
+ * work (serializable): the checks read what the insert then changes.
+ */
+export async function addParticipationFn(
+  payload: { eventId: string; registrationId: string; categoryId: string },
+  dependencies: RepositoryDependencies,
+): Promise<Participation> {
+  const registration = await registrationInEvent(payload, dependencies);
+  if (isCancelled(registration)) {
+    throw new CancelledOperationalRegistrationError();
+  }
+  const category = await dependencies.categoryRepository.get(payload.categoryId);
+  if (!category || category.eventId !== payload.eventId) {
+    throw new ParticipationCategoryError("Категорията не принадлежи на състезанието");
+  }
+  const held = await dependencies.participationRepository.getAll({
+    constraints: [
+      { field: "registrationId", operator: "eq", value: registration.id },
+    ],
+  });
+  const subcategoryId = await divisionForJoiningFn(
+    category,
+    registration,
+    held,
     dependencies,
   );
   return dependencies.participationRepository.create({

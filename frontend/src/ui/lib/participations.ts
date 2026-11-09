@@ -75,15 +75,6 @@ export function removalsToSend(rows: ChangeDialogRow[], chosen: string[]): strin
   return rows.filter((r) => r.removable && picked.has(r.id)).map((r) => r.id);
 }
 
-/** Categories the person does not already hold, in the given order. */
-export function categoriesToAdd<C extends { id: string }>(
-  categories: C[],
-  held: { categoryId: string | null }[],
-): C[] {
-  const taken = new Set(held.map((p) => p.categoryId));
-  return categories.filter((c) => !taken.has(c.id));
-}
-
 /**
  * Whether a participant row fits a search by code or name (every word must
  * appear) and, when given, is in that category, main or additional.

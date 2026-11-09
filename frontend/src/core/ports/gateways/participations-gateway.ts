@@ -1,9 +1,15 @@
 import type { ParticipationDto } from "../../entities";
 
-/** A person's participations: `scoring:admin|coordinator` or `events:admin`. */
+/** A person's participations: `scoring:admin|coordinator`, `events:admin` or the Registry. */
 export interface ParticipationsGateway {
-  /** Main first. */
-  list(eventId: string, registrationId: string): Promise<ParticipationDto[]>;
+  /** Main first, and the categories that can be added to the person. */
+  list(
+    eventId: string,
+    registrationId: string,
+  ): Promise<{
+    participations: ParticipationDto[];
+    offeredCategories: { id: string; name: string }[];
+  }>;
   /** Adds an additional category; the server answers 409 with a reason in Bulgarian. */
   add(
     eventId: string,

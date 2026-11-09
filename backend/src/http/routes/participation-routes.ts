@@ -4,12 +4,14 @@ import { z } from "zod";
 import {
   addParticipationFn,
   listParticipationsFn,
+  offeredCategoriesFn,
   participationViews,
   removeParticipationFn,
 } from "../../app/participation/participationFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import {
   addParticipationBodySchema,
+  offeredCategorySchema,
   participationViewSchema,
 } from "../../core";
 import { requireAnyScope } from "../middleware/auth-middleware";
@@ -17,6 +19,7 @@ import {
   bearer,
   envelope,
   errors,
+  jsonResponse,
   noContent,
   pathParam,
   Tags,
@@ -53,14 +56,16 @@ export function participationRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [Tags.registrations],
         summary: "List a person's participations",
-        description: `The main participation first, then the additional ones, with the category and division named. ${access}`,
+        description: `The main participation first, then the additional ones, with the category and division named, and \`offeredCategories\`: the „само допълнителна“ categories the person meets the conditions of and does not have yet. ${access}`,
         security: bearer,
         parameters: eventParams,
         responses: {
-          200: envelope(
-            "Participations",
-            "participations",
-            z.array(participationViewSchema),
+          200: jsonResponse(
+            "Participations and the categories that can be added",
+            z.object({
+              participations: z.array(participationViewSchema),
+              offeredCategories: z.array(offeredCategorySchema),
+            }),
           ),
           401: errors[401](),
           403: errors[403](),
@@ -69,14 +74,15 @@ export function participationRoutes(dependencies: ServerDependencies) {
       }),
       requireAnyScope(...allowed),
       async (c) => {
-        const participations = await listParticipationsFn(
-          {
-            eventId: c.req.param("eventId"),
-            registrationId: c.req.param("registrationId"),
-          },
-          dependencies,
-        );
-        return c.json({ participations });
+        const payload = {
+          eventId: c.req.param("eventId"),
+          registrationId: c.req.param("registrationId"),
+        };
+        const [participations, offeredCategories] = await Promise.all([
+          listParticipationsFn(payload, dependencies),
+          offeredCategoriesFn(payload, dependencies),
+        ]);
+        return c.json({ participations, offeredCategories });
       },
     )
 

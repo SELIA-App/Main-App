@@ -5605,6 +5605,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     categoryName: string | null;
                     subcategoryName: string | null;
                 }[];
+                offeredCategories: {
+                    id: string;
+                    name: string;
+                }[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

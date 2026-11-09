@@ -6,9 +6,10 @@ import {
   ParticipationRuleError,
   removeParticipationFn,
   listParticipationsFn,
+  offeredCategoriesFn,
 } from "../../src/app/participation/participationFns";
 import { CancelledOperationalRegistrationError } from "../../src/app/accommodation/logisticsFns";
-import type { Subcategory } from "../../src/core";
+import type { Category, Subcategory } from "../../src/core";
 import { category, EVENT, OTHER_EVENT, student, world } from "./participation-world";
 
 const add = (w: ReturnType<typeof world>, categoryId: string, registrationId = "r1") =>
@@ -305,6 +306,60 @@ describe("removeParticipationFn", () => {
     await expect(remove(w, "p")).rejects.toBeInstanceOf(
       CancelledOperationalRegistrationError,
     );
+  });
+});
+
+describe("offeredCategoriesFn", () => {
+  const offered = (w: ReturnType<typeof world>) =>
+    offeredCategoriesFn(
+      { eventId: EVENT, registrationId: "r1" },
+      w.dependencies as never,
+    ).then((list) => list.map((c) => c.name));
+  const extra = (fields: Partial<Category> & { id: string; name: string }) =>
+    category({ additionalOnly: true, ...fields });
+
+  test("only „само допълнителна“ categories the person does not have yet", async () => {
+    const w = world({
+      registrations: [student("r1", "recital", [{ id: "p", categoryId: "held" }])],
+      categories: [
+        category({ id: "recital", name: "Рецитал" }),
+        category({ id: "regular", name: "Обикновена" }),
+        extra({ id: "held", name: "Вече има" }),
+        extra({ id: "free", name: "Свободна" }),
+      ],
+    });
+    expect(await offered(w)).toEqual(["Свободна"]);
+  });
+
+  test("not one closed to the role, or requiring a category the person lacks", async () => {
+    const w = world({
+      registrations: [student("r1", "recital")],
+      categories: [
+        category({ id: "recital", name: "Рецитал" }),
+        category({ id: "poetry", name: "Поезия" }),
+        extra({ id: "teachers", name: "За учители", allowedRoles: ["teacher"] }),
+        extra({ id: "students", name: "За ученици", allowedRoles: ["student"] }),
+        extra({ id: "needs-poetry", name: "Иска поезия", requiresCategoryId: "poetry" }),
+        extra({ id: "needs-recital", name: "Иска рецитал", requiresCategoryId: "recital" }),
+      ],
+    });
+    expect(await offered(w)).toEqual(["За ученици", "Иска рецитал"]);
+  });
+
+  test("not one whose grade brackets do not fit the student", async () => {
+    const w = world({
+      registrations: [student("r1", "recital", [], { grade: 5 })],
+      categories: [
+        category({ id: "recital", name: "Рецитал" }),
+        extra({ id: "fits", name: "Подходяща" }),
+        extra({ id: "older", name: "За големи" }),
+      ],
+      subcategories: [
+        bracket("s1", "fits", 4, 7),
+        bracket("s2", "older", 8, 12),
+      ],
+    });
+    expect(await offered(w)).toEqual(["Подходяща"]);
   });
 });
 

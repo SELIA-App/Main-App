@@ -89,6 +89,8 @@ export function world(opts: {
     categoryLabelRepository: fakeCategoryLabelRepository(opts.labels ?? []),
     categoryRepository: {
       get: async (id: string) => opts.categories.find((c) => c.id === id) ?? null,
+      listByEvent: async (eventId: string) =>
+        opts.categories.filter((c) => c.eventId === eventId),
     },
     subcategoryRepository: {
       get: async (id: string) =>

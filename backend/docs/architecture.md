@@ -678,10 +678,14 @@ on ranking** and appears in no ranking, results, awards or export response.
   the new name at its next full load.
 
 **Additional participations** (`app/participation/participationFns.ts`, routes in
-`participation-routes.ts`; `scoring:admin`, `scoring:coordinator` or `events:admin`):
+`participation-routes.ts`; `scoring:admin`, `scoring:coordinator` or `events:admin`,
+and for listing and adding also `accommodation:arrivals` or `accommodation:admin`):
 
 - `GET /events/:eventId/participants/:registrationId/participations` lists them,
-  main first, with `categoryName` and `subcategoryName`.
+  main first, with `categoryName` and `subcategoryName`, and `offeredCategories`:
+  the „само допълнителна“ categories the person passes the add rules of below, the
+  only ones the add control offers (`POST` itself still takes any category of the
+  event that passes those rules).
 - `POST …/participations` `{ categoryId }` (serializable unit of work) refuses a
   cancelled registration (409); a category that is not the event's (400); a
   category the person already has, main included, a role not in `allowed_roles`,

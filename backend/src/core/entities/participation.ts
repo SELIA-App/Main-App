@@ -34,6 +34,13 @@ export const participationViewSchema = participationSchema.extend({
 });
 export type ParticipationView = z.infer<typeof participationViewSchema>;
 
+/** A category that can be added to a person: named for the add control. */
+export const offeredCategorySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+});
+export type OfferedCategory = z.infer<typeof offeredCategorySchema>;
+
 /** Body of `POST /events/:eventId/participants/:registrationId/participations`. */
 export const addParticipationBodySchema = z.object({ categoryId: z.uuid() });
 export type AddParticipationBody = z.infer<typeof addParticipationBodySchema>;

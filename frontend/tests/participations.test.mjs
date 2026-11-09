@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canProceed,
-  categoriesToAdd,
   changeDialogRows,
   defaultRemovals,
   mainCategoryChangeIssues,
@@ -77,11 +76,6 @@ test("removal is blocked for the main and for turned-in ones", () => {
   assert.equal(removalBlockedReason({ isMain: false, turnedInAt: null }), null);
   assert.ok(removalBlockedReason({ isMain: true, turnedInAt: null }));
   assert.ok(removalBlockedReason({ isMain: false, turnedInAt: "x" }));
-});
-
-test("categories already held are not offered again", () => {
-  const cats = [{ id: "1" }, { id: "2" }, { id: "3" }];
-  assert.deepEqual(categoriesToAdd(cats, [{ categoryId: "2" }]), [{ id: "1" }, { id: "3" }]);
 });
 
 test("additional-only categories are no main choice unless current", () => {

@@ -8,13 +8,11 @@ export function createParticipationsGateway(api: ApiClient): ParticipationsGatew
   });
   return {
     async list(eventId, registrationId) {
-      return (
-        await unwrap(
-          api.events[":eventId"].participants[":registrationId"].participations.$get({
-            param: at(eventId, registrationId),
-          }),
-        )
-      ).participations;
+      return unwrap(
+        api.events[":eventId"].participants[":registrationId"].participations.$get({
+          param: at(eventId, registrationId),
+        }),
+      );
     },
     async add(eventId, registrationId, categoryId) {
       return (
