@@ -121,8 +121,8 @@ export function useSetCategoryGrouping(eventId: string) {
       input: CategoryGroupingInput;
     }) => gateways.scoringAdmin.setCategoryGrouping(eventId, categoryId, input),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: qk.categories(eventId) });
       void qc.invalidateQueries({ queryKey: qk.scoringBoards });
+      return qc.invalidateQueries({ queryKey: qk.categories(eventId) });
     },
   });
 }

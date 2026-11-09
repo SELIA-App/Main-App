@@ -21,6 +21,7 @@ import type {
   CategoryDto,
   CategoryGroupingInput,
   EventScoringConfigDto,
+  PhaseDto,
   ScoreCriterion,
 } from "@/core/entities";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/datetime";
@@ -48,15 +49,161 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { runSaves, type SaveTask } from "@/ui/lib/runSaves";
 
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
 const ALL_PHASES = "__all_phases__";
 
 export function SetupPage() {
-  const { eventId, event, isLoading: eventLoading } = useScopedEvent();
+  const { eventId, event, isLoading } = useScopedEvent();
+  // Unsaved changes belong to one event: switching event starts afresh.
+  return (
+    <SetupForm
+      key={eventId}
+      eventId={eventId}
+      currentPhaseId={event?.currentPhaseId ?? null}
+      eventLoading={isLoading}
+    />
+  );
+}
+
+/**
+ * All the page's settings are edited as drafts and saved by the one button at
+ * the bottom. A draft is compared with what is saved, so a change undone by hand
+ * no longer counts, and one that was refused stays for another try. Adding or
+ * deleting a phase, copying and importing are actions, done at once.
+ */
+function SetupForm({
+  eventId,
+  currentPhaseId,
+  eventLoading,
+}: {
+  eventId: string;
+  currentPhaseId: string | null;
+  eventLoading: boolean;
+}) {
   const categories = useCategories(eventId || undefined);
+  const configs = useScoringConfigs(eventId || undefined);
+  const phases = usePhases(eventId || undefined);
+  const upsert = useUpsertScoringConfig(eventId);
+  const setCriteria = useSetCategoryCriteria(eventId);
+  const setGrouping = useSetCategoryGrouping(eventId);
+  const setCurrentPhase = useSetCurrentPhase(eventId);
+  const updatePhase = useUpdatePhase(eventId);
   const [importOpen, setImportOpen] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, CategoryDraft>>({});
+  const [openRows, setOpenRows] = useState<ReadonlySet<string>>(() => new Set());
+  /** `undefined`: left as saved; `null`: „Без етап“. */
+  const [phaseChoice, setPhaseChoice] = useState<string | null | undefined>();
+  const [topNOnlyDraft, setTopNOnlyDraft] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState(false);
+
+  const phaseList = phases.data ?? [];
+  const rows = (categories.data ?? []).map((category) => {
+    const config = (configs.data ?? []).find(
+      (cfg) => cfg.categoryId === category.id && cfg.subcategoryId === null,
+    );
+    const saved = () => toCategoryDraft(category, config);
+    const draft = drafts[category.id] ?? saved();
+    return {
+      category,
+      saved,
+      draft,
+      changes: categoryChanges(category, config, draft),
+    };
+  });
+  const changedRows = rows.filter((r) => r.changes.dirty);
+  const changedPhases = phaseList.filter(
+    (p) => p.id in topNOnlyDraft && topNOnlyDraft[p.id] !== p.topNOnly,
+  );
+  // A chosen phase that has since been deleted is no longer a choice.
+  const chosenPhase =
+    phaseChoice === undefined ||
+    (phaseChoice !== null && !phaseList.some((p) => p.id === phaseChoice))
+      ? currentPhaseId
+      : phaseChoice;
+  const currentPhaseChanged = chosenPhase !== currentPhaseId;
+  const changeCount =
+    changedRows.length + changedPhases.length + (currentPhaseChanged ? 1 : 0);
+
+  const toggleRow = (id: string, open: boolean) =>
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const dropDraft = (id: string) =>
+    setDrafts(({ [id]: _dropped, ...rest }) => rest);
+
+  const onSave = async () => {
+    const invalid = changedRows.filter((r) => r.changes.problem);
+    if (invalid.length > 0) {
+      for (const r of invalid) toggleRow(r.category.id, true);
+      toast.error(`„${invalid[0]!.category.name}“: ${invalid[0]!.changes.problem}`);
+      return;
+    }
+    const tasks: SaveTask[] = [
+      ...changedPhases.map((phase) => ({
+        label: `Етап „${phase.name}“`,
+        run: () =>
+          updatePhase.mutateAsync({
+            id: phase.id,
+            input: { topNOnly: topNOnlyDraft[phase.id]! },
+          }),
+      })),
+      ...changedRows.map(({ category, changes }) => ({
+        label: `„${category.name}“`,
+        run: async () => {
+          if (changes.groupingDirty) {
+            await setGrouping.mutateAsync({
+              categoryId: category.id,
+              input: changes.grouping,
+            });
+          }
+          if (changes.configDirty) {
+            await upsert.mutateAsync({
+              categoryId: category.id,
+              subcategoryId: null,
+              ...changes.config,
+            });
+          }
+          if (changes.criteriaDirty) {
+            await setCriteria.mutateAsync({
+              categoryId: category.id,
+              criteria: changes.criteria,
+            });
+          }
+          dropDraft(category.id);
+        },
+      })),
+      // Last: it locks the other phases' criteria for the jury.
+      ...(currentPhaseChanged
+        ? [
+            {
+              label: "Текущ етап",
+              run: async () => {
+                await setCurrentPhase.mutateAsync(chosenPhase);
+                setPhaseChoice(undefined);
+              },
+            },
+          ]
+        : []),
+    ];
+    setSaving(true);
+    const failures = await runSaves(tasks);
+    setSaving(false);
+    if (failures.length === 0) {
+      toast.success("Промените са запазени");
+    } else {
+      toast.error("Част от промените не са запазени", {
+        description: failures
+          .map((f) => `${f.label}: ${errMessage(f.error)}`)
+          .join(" "),
+      });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -83,25 +230,107 @@ export function SetupPage() {
         categories={categories.data ?? []}
       />
 
-      <ConfigCard
-        eventId={eventId}
-        categories={categories.data ?? []}
-        loading={categories.isLoading}
-      />
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Настройки на категориите</CardTitle>
+          <CardDescription>
+            „Оценители на участник“ е колко членове на журито оценяват всеки
+            участник. След като толкова приключат оценяването му, участникът се
+            заключва за останалите. 0 означава без ограничение. Разгънете
+            категорията, за да редактирате критериите ѝ.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {categories.isLoading || configs.isLoading ? (
+            <Skeleton className="m-6 h-24" />
+          ) : rows.length === 0 ? (
+            <p className="px-6 py-10 text-center text-sm text-muted-foreground">
+              Все още няма категории в това събитие.
+            </p>
+          ) : (
+            <div className="divide-y">
+              <div
+                className={cn(
+                  ROW_GRID,
+                  "px-6 py-2 text-xs font-medium text-muted-foreground",
+                )}
+              >
+                <span />
+                <span>Категория</span>
+                <span className="text-right">Оценители на участник</span>
+                <span className="text-right">Топ класирани</span>
+                <span />
+              </div>
+              {rows.map(({ category, saved, draft, changes }) => (
+                <CategoryConfigRow
+                  key={category.id}
+                  category={category}
+                  phases={phaseList}
+                  draft={draft}
+                  changes={changes}
+                  open={openRows.has(category.id)}
+                  onOpenChange={(open) => toggleRow(category.id, open)}
+                  onChange={(update) =>
+                    setDrafts((prev) => ({
+                      ...prev,
+                      [category.id]: update(prev[category.id] ?? saved()),
+                    }))
+                  }
+                  onReset={() => dropDraft(category.id)}
+                  disabled={saving}
+                />
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <CurrentPhaseCard
-        eventId={eventId}
-        currentPhaseId={event?.currentPhaseId ?? null}
-        loading={eventLoading}
+        phases={phaseList}
+        value={chosenPhase}
+        onChange={setPhaseChoice}
+        loading={eventLoading || phases.isLoading}
+        disabled={!eventId || saving}
       />
-      <PhasesCard eventId={eventId} />
-      <CopyCard eventId={eventId} />
+      <PhasesCard
+        eventId={eventId}
+        topNOnly={topNOnlyDraft}
+        onTopNOnlyChange={(id, value) =>
+          setTopNOnlyDraft((prev) => ({ ...prev, [id]: value }))
+        }
+        disabled={saving}
+      />
+      <CopyCard eventId={eventId} onCopied={() => setDrafts({})} />
+
+      <div className="sticky bottom-0 z-10 flex items-center justify-end gap-3 rounded-lg border bg-card px-4 py-3 shadow-sm">
+        <span className="text-sm text-muted-foreground">
+          {changeCount > 0
+            ? `Незапазени промени: ${changeCount}`
+            : "Няма незапазени промени"}
+        </span>
+        <Button
+          type="button"
+          disabled={changeCount === 0 || saving}
+          onClick={() => void onSave()}
+        >
+          <Save className="size-4" />
+          {saving ? "Запазване…" : "Запази"}
+        </Button>
+      </div>
     </div>
   );
 }
 
 // ---- Copy the setup of another event ----
 
-function CopyCard({ eventId }: { eventId: string }) {
+function CopyCard({
+  eventId,
+  onCopied,
+}: {
+  eventId: string;
+  /** The copy replaces what the unsaved changes were made on. */
+  onCopied: () => void;
+}) {
   const events = useAdminEvents();
   const copy = useCopyScoringSetup(eventId);
   const [sourceId, setSourceId] = useState("");
@@ -113,6 +342,7 @@ function CopyCard({ eventId }: { eventId: string }) {
     copy.mutate(sourceId, {
       onSuccess: (copied) => {
         setConfirming(false);
+        onCopied();
         const skippedNotes = [
           copied.skippedCategories.length
             ? `Пропуснати категории без съвпадение: ${copied.skippedCategories.join(", ")}`
@@ -168,7 +398,7 @@ function CopyCard({ eventId }: { eventId: string }) {
         open={confirming}
         onOpenChange={setConfirming}
         title={`Копиране от „${sourceName ?? ""}“?`}
-        description="Критериите и настройките на съвпадащите категории ще бъдат заменени с тези от избраното събитие."
+        description="Критериите и настройките на съвпадащите категории ще бъдат заменени с тези от избраното събитие. Незапазените промени в категориите се губят."
         confirmLabel="Копирай"
         loading={copy.isPending}
         onConfirm={onCopy}
@@ -180,44 +410,38 @@ function CopyCard({ eventId }: { eventId: string }) {
 // ---- Current scoring phase ----
 
 function CurrentPhaseCard({
-  eventId,
-  currentPhaseId,
+  phases,
+  value,
+  onChange,
   loading,
+  disabled,
 }: {
-  eventId: string;
-  currentPhaseId: string | null;
+  phases: PhaseDto[];
+  value: string | null;
+  onChange: (phaseId: string | null) => void;
   loading: boolean;
+  disabled: boolean;
 }) {
-  const phases = usePhases(eventId || undefined);
-  const setCurrentPhase = useSetCurrentPhase(eventId);
-
-  const onChange = (value: string) => {
-    setCurrentPhase.mutate(value === ALL_PHASES ? null : value, {
-      onSuccess: () => toast.success("Текущият етап е запазен"),
-      onError: (e) => toast.error(errMessage(e)),
-    });
-  };
-
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Текущ етап на оценяване</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        {loading || phases.isLoading ? (
+        {loading ? (
           <Skeleton className="h-9 w-72" />
         ) : (
           <Select
-            value={currentPhaseId ?? ALL_PHASES}
-            onValueChange={onChange}
-            disabled={!eventId || setCurrentPhase.isPending}
+            value={value ?? ALL_PHASES}
+            onValueChange={(next) => onChange(next === ALL_PHASES ? null : next)}
+            disabled={disabled}
           >
             <SelectTrigger className="w-full max-w-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL_PHASES}>Без етап</SelectItem>
-              {(phases.data ?? []).map((phase) => (
+              {phases.map((phase) => (
                 <SelectItem key={phase.id} value={phase.id}>
                   {phase.name}
                 </SelectItem>
@@ -237,68 +461,7 @@ function CurrentPhaseCard({
 // ---- Per-category settings and criteria ----
 
 const ROW_GRID =
-  "grid grid-cols-[1.75rem_minmax(0,1fr)_8rem_7rem_4.5rem] items-center gap-3";
-
-function ConfigCard({
-  eventId,
-  categories,
-  loading,
-}: {
-  eventId: string;
-  categories: CategoryDto[];
-  loading: boolean;
-}) {
-  const configs = useScoringConfigs(eventId || undefined);
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Настройки на категориите</CardTitle>
-        <CardDescription>
-          „Оценители на участник“ е колко членове на журито оценяват всеки
-          участник. След като толкова приключат оценяването му, участникът се
-          заключва за останалите. 0 означава без ограничение. Разгънете
-          категорията, за да редактирате критериите ѝ.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
-        {loading || configs.isLoading ? (
-          <Skeleton className="m-6 h-24" />
-        ) : categories.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-            Все още няма категории в това събитие.
-          </p>
-        ) : (
-          <div className="divide-y">
-            <div
-              className={cn(
-                ROW_GRID,
-                "px-6 py-2 text-xs font-medium text-muted-foreground",
-              )}
-            >
-              <span />
-              <span>Категория</span>
-              <span className="text-right">Оценители на участник</span>
-              <span className="text-right">Топ класирани</span>
-              <span />
-            </div>
-            {categories.map((c) => (
-              <CategoryConfigRow
-                key={c.id}
-                eventId={eventId}
-                category={c}
-                config={(configs.data ?? []).find(
-                  (cfg) =>
-                    cfg.categoryId === c.id && cfg.subcategoryId === null,
-                )}
-              />
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
+  "grid grid-cols-[1.75rem_minmax(0,1fr)_8rem_7rem_2rem] items-center gap-3";
 
 interface ConfigDraft {
   /** Still stored, no longer shown: jury values take any one decimal. */
@@ -308,7 +471,7 @@ interface ConfigDraft {
 }
 
 interface CriterionDraft {
-  /** Stable React key; criteria have no id on the wire. */
+  /** Stable React key: the position when loaded, negative for a new one. */
   key: number;
   label: string;
   maxPoints: string;
@@ -316,7 +479,7 @@ interface CriterionDraft {
   phaseId: string | null;
 }
 
-let criterionKey = 0;
+let newCriterionKey = 0;
 
 function toConfigDraft(config: EventScoringConfigDto | undefined): ConfigDraft {
   return {
@@ -327,8 +490,8 @@ function toConfigDraft(config: EventScoringConfigDto | undefined): ConfigDraft {
 }
 
 function toCriteriaDraft(criteria: ScoreCriterion[]): CriterionDraft[] {
-  return criteria.map((c) => ({
-    key: ++criterionKey,
+  return criteria.map((c, index) => ({
+    key: index,
     label: c.label,
     maxPoints: String(c.maxPoints),
     computed: c.computed,
@@ -408,112 +571,94 @@ function criteriaProblem(criteria: ScoreCriterion[]): string | null {
   return null;
 }
 
-function CategoryConfigRow({
-  eventId,
-  category,
-  config,
-}: {
-  eventId: string;
-  category: CategoryDto;
-  config: EventScoringConfigDto | undefined;
-}) {
-  const upsert = useUpsertScoringConfig(eventId);
-  const setCriteria = useSetCategoryCriteria(eventId);
-  const setGrouping = useSetCategoryGrouping(eventId);
-  const phases = usePhases(eventId || undefined).data ?? [];
-  const [open, setOpen] = useState(false);
-  const [configDraft, setConfigDraft] = useState(() => toConfigDraft(config));
-  const [groupingDraft, setGroupingDraft] = useState(() =>
-    toGroupingDraft(category),
-  );
-  const [criteriaDraft, setCriteriaDraft] = useState(() =>
-    toCriteriaDraft(category.criteria ?? []),
-  );
+interface CategoryDraft {
+  config: ConfigDraft;
+  grouping: GroupingDraft;
+  criteria: CriterionDraft[];
+}
 
-  const savedConfig = parseConfig(toConfigDraft(config));
-  const draftConfig = parseConfig(configDraft);
-  const savedCriteria = category.criteria ?? [];
-  const draftCriteria = parseCriteria(criteriaDraft);
-  const configDirty = !sameJson(savedConfig, draftConfig);
-  const criteriaDirty = !sameJson(
-    parseCriteria(toCriteriaDraft(savedCriteria)),
-    draftCriteria,
-  );
-  const draftGrouping = parseGrouping(groupingDraft);
-  const groupingDirty = !sameJson(
-    parseGrouping(toGroupingDraft(category)),
-    draftGrouping,
-  );
-  const dirty = configDirty || criteriaDirty;
-  const problem = criteriaProblem(draftCriteria);
-  const pending = upsert.isPending || setCriteria.isPending;
-  const patchGrouping = (patch: Partial<GroupingDraft>) =>
-    setGroupingDraft((d) => ({ ...d, ...patch }));
+function toCategoryDraft(
+  category: CategoryDto,
+  config: EventScoringConfigDto | undefined,
+): CategoryDraft {
+  return {
+    config: toConfigDraft(config),
+    grouping: toGroupingDraft(category),
+    criteria: toCriteriaDraft(category.criteria ?? []),
+  };
+}
+
+/** What a category's draft would save, and whether it may. */
+function categoryChanges(
+  category: CategoryDto,
+  config: EventScoringConfigDto | undefined,
+  draft: CategoryDraft,
+) {
+  const saved = toCategoryDraft(category, config);
+  const parsedConfig = parseConfig(draft.config);
+  const grouping = parseGrouping(draft.grouping);
+  const criteria = parseCriteria(draft.criteria);
+  const configDirty = !sameJson(parseConfig(saved.config), parsedConfig);
+  const groupingDirty = !sameJson(parseGrouping(saved.grouping), grouping);
+  const criteriaDirty = !sameJson(parseCriteria(saved.criteria), criteria);
+  return {
+    config: parsedConfig,
+    grouping,
+    criteria,
+    configDirty,
+    groupingDirty,
+    criteriaDirty,
+    dirty: configDirty || groupingDirty || criteriaDirty,
+    problem:
+      (criteriaDirty ? criteriaProblem(criteria) : null) ??
+      (groupingDirty ? groupingProblem(grouping) : null),
+  };
+}
+
+function CategoryConfigRow({
+  category,
+  phases,
+  draft,
+  changes,
+  open,
+  onOpenChange,
+  onChange,
+  onReset,
+  disabled,
+}: {
+  category: CategoryDto;
+  phases: PhaseDto[];
+  draft: CategoryDraft;
+  changes: ReturnType<typeof categoryChanges>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onChange: (update: (draft: CategoryDraft) => CategoryDraft) => void;
+  onReset: () => void;
+  disabled: boolean;
+}) {
+  const { config: configDraft, grouping: groupingDraft, criteria: criteriaDraft } = draft;
+  const draftCriteria = changes.criteria;
+  const { dirty, problem } = changes;
   const totalPoints = draftCriteria.reduce(
     (sum, c) => sum + (Number.isFinite(c.maxPoints) ? c.maxPoints : 0),
     0,
   );
 
   const patchConfig = (patch: Partial<ConfigDraft>) =>
-    setConfigDraft((d) => ({ ...d, ...patch }));
+    onChange((d) => ({ ...d, config: { ...d.config, ...patch } }));
+  const patchGrouping = (patch: Partial<GroupingDraft>) =>
+    onChange((d) => ({ ...d, grouping: { ...d.grouping, ...patch } }));
+  const updateCriteria = (update: (list: CriterionDraft[]) => CriterionDraft[]) =>
+    onChange((d) => ({ ...d, criteria: update(d.criteria) }));
   const patchCriterion = (key: number, patch: Partial<CriterionDraft>) =>
-    setCriteriaDraft((list) =>
+    updateCriteria((list) =>
       list.map((c) => (c.key === key ? { ...c, ...patch } : c)),
     );
-
-  const onReset = () => {
-    setConfigDraft(toConfigDraft(config));
-    setCriteriaDraft(toCriteriaDraft(savedCriteria));
-    setGroupingDraft(toGroupingDraft(category));
-  };
-
-  const onSaveGrouping = async () => {
-    const groupingError = groupingProblem(draftGrouping);
-    if (groupingError) {
-      toast.error(groupingError);
-      return;
-    }
-    try {
-      await setGrouping.mutateAsync({
-        categoryId: category.id,
-        input: draftGrouping,
-      });
-      toast.success(`Съставът на „${category.name}“ е запазен`);
-    } catch (e) {
-      toast.error(errMessage(e));
-    }
-  };
-
-  const onSave = async () => {
-    if (problem) {
-      setOpen(true);
-      return;
-    }
-    try {
-      if (configDirty) {
-        await upsert.mutateAsync({
-          categoryId: category.id,
-          subcategoryId: null,
-          ...draftConfig,
-        });
-      }
-      if (criteriaDirty) {
-        const saved = await setCriteria.mutateAsync({
-          categoryId: category.id,
-          criteria: draftCriteria,
-        });
-        setCriteriaDraft(toCriteriaDraft(saved));
-      }
-      toast.success(`Настройките за „${category.name}“ са запазени`);
-    } catch (e) {
-      toast.error(errMessage(e));
-    }
-  };
 
   return (
     <div
       className={cn(
-        (dirty || groupingDirty) &&
+        dirty &&
           "bg-[color-mix(in_oklab,var(--warning)_8%,transparent)]",
       )}
     >
@@ -525,7 +670,7 @@ function CategoryConfigRow({
           className="size-7"
           aria-expanded={open}
           aria-label={open ? "Скрий критериите" : "Покажи критериите"}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => onOpenChange(!open)}
         >
           <ChevronRight
             className={cn("size-4 transition-transform", open && "rotate-90")}
@@ -534,7 +679,7 @@ function CategoryConfigRow({
         <button
           type="button"
           className="flex min-w-0 items-center gap-2 text-left"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => onOpenChange(!open)}
         >
           <span className="truncate font-medium">{category.name}</span>
           {groupingDraft.isGroup ? (
@@ -573,31 +718,18 @@ function CategoryConfigRow({
           value={configDraft.topN}
           onChange={(e) => patchConfig({ topN: e.target.value })}
         />
-        <div className="flex justify-end gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            title="Отмени незапазените промени"
-            aria-label="Отмени незапазените промени"
-            disabled={(!dirty && !groupingDirty) || pending || setGrouping.isPending}
-            onClick={onReset}
-          >
-            <Undo2 className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            className="size-8"
-            title={problem ?? "Запази"}
-            aria-label="Запази"
-            disabled={!dirty || pending}
-            onClick={() => void onSave()}
-          >
-            <Save className="size-4" />
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          title="Отмени незапазените промени"
+          aria-label="Отмени незапазените промени"
+          disabled={!dirty || disabled}
+          onClick={onReset}
+        >
+          <Undo2 className="size-4" />
+        </Button>
       </div>
 
       {open ? (
@@ -646,15 +778,6 @@ function CategoryConfigRow({
                 </label>
               </>
             ) : null}
-            <Button
-              type="button"
-              className="ml-auto"
-              disabled={!groupingDirty || setGrouping.isPending}
-              onClick={() => void onSaveGrouping()}
-            >
-              <Save className="size-4" />
-              Запази
-            </Button>
             <p className="basis-full text-xs text-muted-foreground">
               {groupingDraft.isGroup
                 ? "Всяка група предава и се оценява като едно: всеки член на журито я оценява веднъж и всички членове получават тези оценки. До крайния срок групите се съставят и променят от Админ оценяване и Координатор, след него — само от Админ оценяване. Видът на категорията не може да се смени, след като в нея има предадена работа."
@@ -734,7 +857,7 @@ function CategoryConfigRow({
                     className="size-8"
                     aria-label={`Премахни „${c.label || "критерия"}“`}
                     onClick={() =>
-                      setCriteriaDraft((list) => list.filter((x) => x.key !== c.key))
+                      updateCriteria((list) => list.filter((x) => x.key !== c.key))
                     }
                   >
                     <Trash2 className="size-4 text-destructive" />
@@ -749,10 +872,10 @@ function CategoryConfigRow({
               size="sm"
               variant="outline"
               onClick={() =>
-                setCriteriaDraft((list) => [
+                updateCriteria((list) => [
                   ...list,
                   {
-                    key: ++criterionKey,
+                    key: --newCriterionKey,
                     label: "",
                     maxPoints: "0",
                     computed: false,
@@ -781,11 +904,21 @@ function CategoryConfigRow({
 
 // ---- Phases ----
 
-function PhasesCard({ eventId }: { eventId: string }) {
+function PhasesCard({
+  eventId,
+  topNOnly: topNOnlyDraft,
+  onTopNOnlyChange,
+  disabled,
+}: {
+  eventId: string;
+  /** Unsaved „Само Top-N“ marks, by phase. */
+  topNOnly: Record<string, boolean>;
+  onTopNOnlyChange: (phaseId: string, value: boolean) => void;
+  disabled: boolean;
+}) {
   const phases = usePhases(eventId || undefined);
   const create = useCreatePhase(eventId);
   const del = useDeletePhase(eventId);
-  const update = useUpdatePhase(eventId);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [topNOnly, setTopNOnly] = useState(false);
@@ -856,13 +989,10 @@ function PhasesCard({ eventId }: { eventId: string }) {
                 <div className="flex items-center gap-3">
                   <label className="flex items-center gap-2 text-sm">
                     <Checkbox
-                      checked={p.topNOnly}
-                      disabled={update.isPending}
+                      checked={topNOnlyDraft[p.id] ?? p.topNOnly}
+                      disabled={disabled}
                       onCheckedChange={(checked) =>
-                        update.mutate(
-                          { id: p.id, input: { topNOnly: checked === true } },
-                          { onError: (e) => toast.error(errMessage(e)) },
-                        )
+                        onTopNOnlyChange(p.id, checked === true)
                       }
                     />
                     Само Top-N
