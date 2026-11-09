@@ -57,11 +57,27 @@ test("registry and event staff can read the replacement guide", () => {
     assert.deepEqual(
       readableGuideArticles([scope]).map((article) => article.slug),
       scope === "events:admin"
-        ? ["participant-substitution", "personal-data", "expanded-participant-table", "event-team"]
-        : ["participant-substitution"],
+        ? ["participant-substitution", "categories", "personal-data", "expanded-participant-table", "event-team"]
+        : ["participant-substitution", "registry-additional-categories"],
     );
   }
   assert.equal(readableGuideArticles(["accommodation:rooms"]).length, 0);
+});
+
+test("each category guide reaches those who can do what it describes", () => {
+  const reads = (scope, slug) =>
+    readableGuideArticles([scope]).some((article) => article.slug === slug);
+  for (const scope of ["events:admin", "scoring:admin", "scoring:coordinator"]) {
+    assert.equal(reads(scope, "categories"), true, scope);
+  }
+  for (const scope of ["accommodation:arrivals", "accommodation:admin"]) {
+    assert.equal(reads(scope, "registry-additional-categories"), true, scope);
+    assert.equal(reads(scope, "categories"), false, scope);
+  }
+  for (const scope of ["accommodation:rooms", "scoring:turn-in", "scoring:jury"]) {
+    assert.equal(reads(scope, "categories"), false, scope);
+    assert.equal(reads(scope, "registry-additional-categories"), false, scope);
+  }
 });
 
 test("personal-data guidance is available only to event administrators", () => {
