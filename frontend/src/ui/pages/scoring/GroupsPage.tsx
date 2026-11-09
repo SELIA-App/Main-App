@@ -50,8 +50,8 @@ const NOT_COMING_IN_GROUP =
   "Член на групата е отбелязан „Няма да дойде“. Махнете го от групата, за да може тя да предава и да се оценява.";
 
 /**
- * Participant groups per category, one tab each for the categories the viewer
- * works in: create and delete them and put participants in them. Membership
+ * Participant groups per category, one tab each for the group categories the
+ * viewer works in: create and delete them and put participants in them. Membership
  * comes with the groups list, because the participant list shows it only to
  * `events:admin`. The server's rules show here too: no one marked „Няма да
  * дойде“ into a group, none into a full one, a group that has turned in keeps
@@ -66,7 +66,7 @@ export function GroupsPage() {
   const [search, setSearch] = useState("");
   // Narrows the people by label while forming groups; never changes the groups.
   const [labelFilter, setLabelFilter] = useState(ALL_LABELS);
-  const tabs = categories.data ?? [];
+  const tabs = (categories.data ?? []).filter((c) => c.isGroup);
   const categoryId =
     tabs.find((c) => c.id === selectedId)?.id ?? tabs[0]?.id ?? "";
 
@@ -145,7 +145,7 @@ export function GroupsPage() {
       <PageHeader
         eyebrow="Оценяване"
         title="Групи участници"
-        description="Създайте групи по категории и разпределете участниците в тях."
+        description="Създайте групи в груповите категории и разпределете участниците в тях."
       />
 
       {categories.isLoading ? (
@@ -153,7 +153,7 @@ export function GroupsPage() {
       ) : tabs.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Няма категории в това състезание.
+            Няма групови категории в това състезание.
           </CardContent>
         </Card>
       ) : tabs.length > 1 ? (
@@ -185,10 +185,9 @@ export function GroupsPage() {
             <CardHeader>
               <CardTitle className="text-base">Групи</CardTitle>
               <CardDescription>
-                {category?.isGroup
-                  ? "Груповата категория предава и се оценява по групи: всички членове получават оценките на групата."
-                  : "Категорията е индивидуална: групите тук не променят оценяването."}{" "}
-                Група с участници не може да бъде изтрита.
+                Груповата категория предава и се оценява по групи: всички членове
+                получават оценките на групата. Група с участници не може да бъде
+                изтрита.
                 {maxSize !== null ? ` Най-много ${maxSize} членове в група.` : ""}
               </CardDescription>
               {deadline ? (
