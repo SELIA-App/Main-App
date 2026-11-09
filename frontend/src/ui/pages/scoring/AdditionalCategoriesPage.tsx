@@ -6,10 +6,14 @@ import { useParticipantRows } from "@/application/registrations";
 import type { ParticipantRowDto } from "@/core/entities";
 import { PARTICIPATION_ROLE_LABELS } from "@/core/entities/registration";
 import { AdditionalCategories } from "@/ui/components/accommodation/AdditionalCategories";
-import { OpsTable } from "@/ui/components/accommodation/OpsTable";
+import {
+  OpsTable,
+  type OpsTableGroups,
+} from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterSelect } from "@/ui/components/filters/ListFilters";
+import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import {
   Sheet,
@@ -22,9 +26,14 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { matchesParticipant } from "@/ui/lib/participations";
 
+const NO_SCHOOL = "__no_school__";
+
+const schoolLabel = (school: NonNullable<ParticipantRowDto["basics"]["school"]>) =>
+  school.settlement ? `${school.name}, ${school.settlement}` : school.name;
+
 /**
- * „Допълнителни категории“: find a participant and add or remove the
- * categories they take part in besides the main one.
+ * „Допълнителни категории“: find a participant, listed under their school, and
+ * add or remove the categories they take part in besides the main one.
  */
 export function AdditionalCategoriesPage() {
   const me = useMe();
@@ -52,6 +61,26 @@ export function AdditionalCategoriesPage() {
   );
   const rows = all.filter((row) => matchesParticipant(row, search, categoryId));
   const open = all.find((row) => row.id === openId) ?? null;
+
+  // Schools by name; those without one last.
+  const schools = new Map(
+    rows.flatMap((row) =>
+      row.basics.school
+        ? [[row.basics.school.id, schoolLabel(row.basics.school)] as const]
+        : [],
+    ),
+  );
+  const groups: OpsTableGroups<ParticipantRowDto> = {
+    keyOf: (row) => row.basics.school?.id ?? NO_SCHOOL,
+    order: [
+      ...[...schools.keys()].sort((a, b) =>
+        schools.get(a)!.localeCompare(schools.get(b)!, "bg"),
+      ),
+      NO_SCHOOL,
+    ],
+    label: (key) => schools.get(key) ?? "Без училище",
+    extra: (_key, groupRows) => <Badge variant="neutral">{groupRows.length}</Badge>,
+  };
 
   const columns: ColumnDef<ParticipantRowDto>[] = [
     {
@@ -121,7 +150,7 @@ export function AdditionalCategoriesPage() {
       <PageHeader
         eyebrow="Оценяване"
         title="Допълнителни категории"
-        description="Намерете участник и добавете категориите, в които участва освен основната."
+        description="Намерете участник по училище, код или име и добавете категориите, в които участва освен основната."
       />
 
       <FilterBar
@@ -155,6 +184,7 @@ export function AdditionalCategoriesPage() {
           rows={rows}
           rowKey={(r) => r.id}
           primaryColumnId="name"
+          groups={groups}
           emptyLabel="Няма участници по тези филтри."
         />
       )}
