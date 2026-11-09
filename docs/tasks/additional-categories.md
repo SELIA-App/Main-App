@@ -83,7 +83,8 @@ described in [selia-scoring-phases.md](../selia-scoring-phases.md).
   - Groups are shown expanded, with names underneath.
   - Shuffle keeps groups together.
   - Each group is one place for "first 10" and Top.
-  - Awards are per division.
+  - Awards are per division, picked from a dropdown: a division has its own
+    ranking, so there is no list for the whole category.
   - Additional categories are announced after the main ones.
   - A person awarded in two categories comes up for both.
 - **Ranking:** an additional category has no effect on the main one. A category

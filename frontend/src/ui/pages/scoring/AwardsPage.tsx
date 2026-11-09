@@ -57,7 +57,8 @@ function personOf(row: ParticipantRowDto): Person {
 
 /**
  * The awards on the last day, built for a phone: per category (main ones, then
- * the additional ones), a category with divisions per division, the Top-N or
+ * the additional ones), a category with divisions one division at a time from
+ * a dropdown, the Top-N or
  * the first 10 places, with place, name, grade, school and city. A group is one
  * awardee with its members listed under its name. „Разбъркай“ hides the places
  * and lists the same awardees in a random order, for calling them up on stage.
@@ -159,9 +160,9 @@ export function AwardsPage() {
 }
 
 /**
- * One category. With divisions (subcategories) each division is awarded on its
- * own, as a division is ranked on its own; a group category has none, so it is
- * awarded as a whole.
+ * One category. A division (subcategory) has its own ranking, so with divisions
+ * one is picked from the dropdown and there is no list for the whole category;
+ * a group category has none and is awarded as a whole.
  */
 function CategoryAwards({
   picker,
@@ -182,23 +183,39 @@ function CategoryAwards({
 }) {
   const subcategories = useSubcategories(isGroup ? undefined : categoryId);
   const divisions = isGroup ? [] : (subcategories.data ?? []);
+  const [divisionId, setDivisionId] = useState<string>();
+  const division = divisions.find((s) => s.id === divisionId) ?? divisions[0];
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row">{picker}</div>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {picker}
+        {division && (
+          <Select value={division.id} onValueChange={setDivisionId}>
+            <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Подкатегория">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {divisions.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
       {!isGroup && subcategories.isLoading ? (
         <Skeleton className="h-40 w-full" />
-      ) : divisions.length > 0 ? (
-        divisions.map((s) => (
-          <ScopeAwards
-            key={s.id}
-            eventId={eventId}
-            subcategoryId={s.id}
-            title={`${categoryName} · ${s.name}`}
-            people={people}
-            seed={seed}
-          />
-        ))
+      ) : division ? (
+        <ScopeAwards
+          key={division.id}
+          eventId={eventId}
+          subcategoryId={division.id}
+          title={`${categoryName} · ${division.name}`}
+          people={people}
+          seed={seed}
+        />
       ) : (
         <ScopeAwards
           eventId={eventId}
