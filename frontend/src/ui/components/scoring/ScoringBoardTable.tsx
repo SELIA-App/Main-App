@@ -447,7 +447,7 @@ export function ScoringBoardTable({
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5">
-                          {p.firstName ?? "—"}
+                          {p.name ?? "—"}
                           {p.scoringBlocked === "no_group" && (
                             <>
                               <Badge variant="warning">Без група</Badge>

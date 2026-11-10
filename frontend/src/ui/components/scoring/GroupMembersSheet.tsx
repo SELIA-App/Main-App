@@ -41,7 +41,7 @@ export function GroupMembersSheet({
                 #{member.code}
               </span>
               <span className="min-w-0 flex-1 truncate">
-                {member.firstName ?? "—"}
+                {member.name ?? "—"}
               </span>
               {member.subcategoryName ? (
                 <span className="text-xs text-muted-foreground">

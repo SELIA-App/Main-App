@@ -5936,7 +5936,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 participants: {
                     registrationId: string;
                     code: string;
-                    firstName: string | null;
+                    name: string | null;
                     subcategoryId: string | null;
                     subcategoryName: string | null;
                     categoryLabelName: string | null;
@@ -5974,7 +5974,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         members: {
                             registrationId: string;
                             code: string;
-                            firstName: string | null;
+                            name: string | null;
                             subcategoryName: string | null;
                             categoryLabelName: string | null;
                             attended: boolean;
@@ -6007,7 +6007,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 changes: {
                     registrationId: string;
                     code: string;
-                    firstName: string | null;
+                    name: string | null;
                     subcategoryId: string | null;
                     subcategoryName: string | null;
                     categoryLabelName: string | null;
@@ -6045,7 +6045,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         members: {
                             registrationId: string;
                             code: string;
-                            firstName: string | null;
+                            name: string | null;
                             subcategoryName: string | null;
                             categoryLabelName: string | null;
                             attended: boolean;

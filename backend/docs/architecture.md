@@ -110,7 +110,7 @@ state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and th
 tabs (a juror's assignments; every category with criteria for `scoring:admin` /
 `scoring:coordinator`). `GET /events/:eventId/scoring-board?categoryId=
 [&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
-code and first name (Logto `givenName`), whether their work is turned in,
+code and name (Logto given name, father's initial, family name — „Иван П. Петров“), whether their work is turned in,
 whether the Registry recorded their arrival (`attended`; turned in without it
 is flagged so the desk can check for a mix-up or a Substitution), the
 caller's own scores, the jury average total and the overall total; in a

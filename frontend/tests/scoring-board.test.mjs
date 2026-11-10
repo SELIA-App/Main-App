@@ -14,7 +14,7 @@ import {
 
 const row = (code, total, extra = {}) => ({
   code,
-  firstName: `Име${code}`,
+  name: `Име${code}`,
   total,
   myState: "todo",
   capacityReached: false,
@@ -37,7 +37,7 @@ test("ties group totals > 0 shared by two or more, highest first", () => {
   ]);
 });
 
-test("searches by code or first name, then sorts by total with code as tiebreak", () => {
+test("searches by code or name, then sorts by total with code as tiebreak", () => {
   const rows = [row("10", 5), row("2", 7), row("3", 5)];
   assert.deepEqual(
     visibleBoardRows(rows, { query: "", mineOnly: false, sort: "total", direction: "desc" }).map((r) => r.code),
@@ -104,8 +104,8 @@ test("search params keep only known values", () => {
   );
   assert.equal(validateScoringSearch({ expanded: "true" }).expanded, true);
   assert.equal(validateScoringSearch({ expanded: "1" }).expanded, undefined);
-  assert.equal(participantLabel({ code: "7", firstName: null }), "#7");
-  assert.equal(participantLabel({ code: "7", firstName: "Ана" }), "#7 · Ана");
+  assert.equal(participantLabel({ code: "7", name: null }), "#7");
+  assert.equal(participantLabel({ code: "7", name: "Ана" }), "#7 · Ана");
 });
 
 test("polled rows replace the board's rows; only the differing ones count as changed", () => {

@@ -36,7 +36,7 @@ export interface ScoringBoardJuror {
 export interface ScoringBoardGroupMemberDto {
   registrationId: string;
   code: string;
-  firstName: string | null;
+  name: string | null;
   subcategoryName: string | null;
   /** The member's label in this category; null when none. */
   categoryLabelName: string | null;
@@ -54,7 +54,7 @@ export interface ScoringBoardGroupDto {
 export interface ScoringBoardParticipant {
   registrationId: string;
   code: string;
-  firstName: string | null;
+  name: string | null;
   subcategoryId: string | null;
   subcategoryName: string | null;
   /** The participation's label in this category (a person's row; null on a group row, whose members carry theirs). */

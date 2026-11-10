@@ -31,14 +31,14 @@ export function validateScoringSearch(
 }
 
 export const participantLabel = (
-  p: Pick<ScoringBoardParticipant, "code" | "firstName"> & {
+  p: Pick<ScoringBoardParticipant, "code" | "name"> & {
     group?: { name: string } | null;
   },
 ) =>
   p.group
     ? `групата „${p.group.name}“`
-    : p.firstName
-      ? `#${p.code} · ${p.firstName}`
+    : p.name
+      ? `#${p.code} · ${p.name}`
       : `#${p.code}`;
 
 /** Tints for Duplicates: participants sharing a total (see `tieGroups`). */
@@ -102,7 +102,7 @@ export function visibleBoardRows<
   T extends Pick<
     ScoringBoardParticipant,
     | "code"
-    | "firstName"
+    | "name"
     | "total"
     | "myState"
     | "capacityReached"
@@ -139,9 +139,9 @@ export function visibleBoardRows<
       // A group by its name or any member's code or name.
       const searched = [
         p.code,
-        p.firstName ?? "",
+        p.name ?? "",
         p.group?.name ?? "",
-        ...(p.group?.members.flatMap((m) => [m.code, m.firstName ?? ""]) ?? []),
+        ...(p.group?.members.flatMap((m) => [m.code, m.name ?? ""]) ?? []),
       ];
       if (q && !searched.some((text) => text.toLowerCase().includes(q))) {
         return false;

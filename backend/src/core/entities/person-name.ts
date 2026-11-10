@@ -47,3 +47,22 @@ export const participantRegistrationProfileSchema =
     gender: z.enum(["male", "female"]),
     customData: z.record(z.string(), z.unknown()),
   });
+
+/**
+ * A person's name for staff lists: given name, the father's name shortened to
+ * its initial, family name — „Иван П. Петров“. Missing parts are skipped; null
+ * when there is no name at all.
+ */
+export function abbreviatedFullName(name: {
+  givenName?: string | null;
+  middleName?: string | null;
+  familyName?: string | null;
+}): string | null {
+  const middle = name.middleName?.trim();
+  const parts = [
+    name.givenName?.trim(),
+    middle ? `${middle.charAt(0)}.` : null,
+    name.familyName?.trim(),
+  ].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(" ") : null;
+}

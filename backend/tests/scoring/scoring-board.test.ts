@@ -212,6 +212,10 @@ function makeDeps(opts: {
       ensureAllIds: async () => {},
       findById: async (subject: string) => ({
         givenName: `Name of ${subject}`,
+        // Participants have all three names; staff are looked up by given name only.
+        ...(subject.startsWith("user-")
+          ? { middleName: "Петров", familyName: "Иванов" }
+          : {}),
       }),
     },
   };
@@ -319,7 +323,7 @@ describe("getScoringBoardFn", () => {
       "r2",
     ]);
     const [r1, r2] = board.participants;
-    expect(r1.firstName).toBe("Name of user-r1");
+    expect(r1.name).toBe("Name of user-r1 П. Иванов");
     expect(r1.myScores).toEqual({ c1: 7, c2: 5 });
     expect(r1.myState).toBe("draft");
     expect(r1.myTotal).toBe(12);

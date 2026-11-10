@@ -22,6 +22,7 @@ import type {
   SubcategoryRepository,
 } from "../../core";
 import {
+  abbreviatedFullName,
   labelNameOf,
   mainParticipation,
   participationIn,
@@ -212,7 +213,7 @@ export interface ScoringBoardJuror {
 export interface ScoringBoardParticipant {
   registrationId: string;
   code: string;
-  firstName: string | null;
+  name: string | null;
   subcategoryId: string | null;
   subcategoryName: string | null;
   /**
@@ -259,7 +260,7 @@ export interface ScoringBoardParticipant {
 export interface ScoringBoardGroupMember {
   registrationId: string;
   code: string;
-  firstName: string | null;
+  name: string | null;
   subcategoryName: string | null;
   categoryLabelName: string | null;
   attended: boolean;
@@ -523,7 +524,7 @@ async function buildScoringBoard(
     ]);
   }
 
-  const shown: { registration: Registration; row: Omit<ScoringBoardParticipant, "code" | "firstName" | "subcategoryName" | "categoryLabelName" | "registrationId"> }[] = [];
+  const shown: { registration: Registration; row: Omit<ScoringBoardParticipant, "code" | "name" | "subcategoryName" | "categoryLabelName" | "registrationId"> }[] = [];
   const usedCriterionIds = new Set<string>();
   let hasAutomatic = false;
   let topNRestricted = false;
@@ -677,15 +678,15 @@ async function buildScoringBoard(
     }
   }
 
-  // First names come from the identity provider (Logto).
+  // Names come from the identity provider (Logto).
   const subjects = [...new Set(shown.map((s) => s.registration.logtoSubject))];
   await deps.participantDirectory.ensureAllIds(subjects);
-  const givenNames = new Map(
+  const personNames = new Map(
     await mapConcurrent(subjects, 10, async (subject) => {
       const profile = await deps.participantDirectory
         .findById(subject)
         .catch(() => null);
-      return [subject, profile?.givenName ?? null] as const;
+      return [subject, profile ? abbreviatedFullName(profile) : null] as const;
     }),
   );
   const subcategoryNames = new Map<string, string | null>();
@@ -708,7 +709,7 @@ async function buildScoringBoard(
     return {
       registrationId: registration.id,
       code: registration.code,
-      firstName: givenNames.get(registration.logtoSubject) ?? null,
+      name: personNames.get(registration.logtoSubject) ?? null,
       subcategoryName: subcategoryId
         ? (subcategoryNames.get(subcategoryId) ?? null)
         : null,
@@ -802,7 +803,7 @@ async function collapseIntoGroups(
         members: members.map((m) => ({
           registrationId: m.registrationId,
           code: m.code,
-          firstName: m.firstName,
+          name: m.name,
           subcategoryName: m.subcategoryName,
           categoryLabelName: m.categoryLabelName,
           attended: m.attended,

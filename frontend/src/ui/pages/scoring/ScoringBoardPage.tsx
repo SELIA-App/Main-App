@@ -334,7 +334,7 @@ export function ScoringBoardPage() {
             const row = board.data?.participants.find(
               (p) => p.registrationId === registrationId,
             );
-            return row?.group?.name ?? row?.firstName ?? null;
+            return row?.group?.name ?? row?.name ?? null;
           }
           }
         />
@@ -344,13 +344,13 @@ export function ScoringBoardPage() {
         registrationId={scoring?.registrationId ?? null}
         categoryId={selected?.categoryId}
         participantCode={scoring?.code}
-        participantName={scoring?.firstName}
+        participantName={scoring?.name}
         group={
           scoring?.group
             ? {
                 name: scoring.group.name,
                 members: scoring.group.members.map((m) =>
-                  m.firstName ? `#${m.code} · ${m.firstName}` : `#${m.code}`,
+                  m.name ? `#${m.code} · ${m.name}` : `#${m.code}`,
                 ),
               }
             : null

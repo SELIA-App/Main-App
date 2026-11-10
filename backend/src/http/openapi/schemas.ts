@@ -208,7 +208,7 @@ export const scoringOverviewSchema = z.object({
 const scoringBoardParticipantSchema = z.object({
   registrationId: z.string(),
   code: z.string(),
-  firstName: z.string().nullable(),
+  name: z.string().nullable(),
   subcategoryId: z.string().nullable(),
   subcategoryName: z.string().nullable(),
   categoryLabelName: z.string().nullable(),
@@ -246,7 +246,7 @@ const scoringBoardParticipantSchema = z.object({
         z.object({
           registrationId: z.string(),
           code: z.string(),
-          firstName: z.string().nullable(),
+          name: z.string().nullable(),
           subcategoryName: z.string().nullable(),
           categoryLabelName: z.string().nullable(),
           attended: z.boolean(),
