@@ -17,11 +17,13 @@ export const ACTION_LABELS: Record<string, string> = {
   "PATCH /registrations/:id/profile":
     "Корекция на лични данни от администратор",
   "POST /registrations/:id/cancel": "Отказ на регистрация от администратор",
+  "PATCH /registrations/:id/status": "Промяна на статус на регистрация",
   "POST /events/:eventId/export/participants": "Експорт на участници в Excel",
   "POST /events/:eventId/export/participant-table":
     "Експорт на разширената таблица с участници в Excel",
 
   // --- Оперативно бюро и присъствие (Accommodation Ops) ---
+  "POST /events/:eventId/participants": "Добавяне на участник",
   "POST /events/:eventId/participants/:registrationId/arrival":
     "Маркиране на присъствие",
   "POST /events/:eventId/participants/:registrationId/substitute":
@@ -48,6 +50,14 @@ export const ACTION_LABELS: Record<string, string> = {
   // --- Логистика, автобуси и настаняване (Accommodation & Transport) ---
   "PATCH /events/:eventId/participants/:registrationId/bus":
     "Разпределяне в автобус",
+  "PATCH /events/:eventId/bus-assignments":
+    "Разпределяне на участници в автобус",
+  "POST /events/:eventId/boarding/not-boarded":
+    "Отбелязване като некачени в автобус",
+  "POST /events/:eventId/participants/:registrationId/not-coming":
+    "Отбелязване „Няма да дойде“",
+  "PATCH /events/:eventId/participants/:registrationId/logistics-call-status":
+    "Статус на телефонно обаждане (логистика)",
   "PATCH /events/:eventId/participants/:registrationId/travel-group":
     "Промяна на група за пътуване",
   "POST /events/:eventId/accommodation/placement-runs":
@@ -105,6 +115,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /events/:eventId/phases": "Създаване на етап",
   "PATCH /phases/:id": "Редактиране на етап",
   "DELETE /phases/:id": "Изтриване на етап",
+  "PUT /events/:eventId/current-phase": "Промяна на текущия етап",
   "POST /events/:eventId/criteria": "Създаване на критерий за оценяване",
   "PATCH /criteria/:id": "Редактиране на критерий за оценяване",
   "PUT /events/:eventId/categories/:categoryId/criteria": "Промяна на критериите за оценяване на категория",
@@ -246,14 +257,11 @@ export function actionLabel(entry: AuditEntryDto): string {
   }
 
   // Graceful fallback for unexpected or future routes
-  const methodLabel =
-    entry.method === "POST"
-      ? "Създаване"
-      : entry.method === "PATCH" || entry.method === "PUT"
-        ? "Редакция"
-        : entry.method === "DELETE"
-          ? "Изтриване"
-          : entry.method;
-
-  return `${methodLabel} (${entry.route})`;
+  return entry.method === "POST"
+    ? "Създаване"
+    : entry.method === "PATCH" || entry.method === "PUT"
+      ? "Редакция"
+      : entry.method === "DELETE"
+        ? "Изтриване"
+        : entry.method;
 }
