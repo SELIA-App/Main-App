@@ -24,6 +24,7 @@ import type {
   SubcategoryDto,
   TransportOptionGroupDto,
 } from "@/core/entities";
+import { CategoryWithExtras } from "@/ui/components/accommodation/CategoryWithExtras";
 import type { AdminParticipantProfileUpdate, RegistrationUpdate } from "@/core/ports";
 import type {
   ArrivalStatus,
@@ -100,6 +101,12 @@ export type ScoreState = "assignable" | "unassigned" | "no-category";
 
 type RosterSort = "code" | "name" | "category" | "school";
 const ROSTER_COLUMNS = "grid-cols-[minmax(10rem,1.8fr)_minmax(6rem,0.85fr)_minmax(6.5rem,0.9fr)_minmax(3.5rem,0.4fr)_minmax(8rem,1.15fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(6rem,0.85fr)_minmax(4.5rem,0.65fr)_minmax(4.5rem,0.65fr)_minmax(5rem,0.7fr)]";
+
+/** The main category, then any additional ones, as one readable line. */
+function categoriesLabel(p: AdminParticipant): string {
+  const extras = (p.registration?.additionalCategories ?? []).map((c) => c.name);
+  return [p.category, ...extras].join(", ");
+}
 
 function gradeLabel(grade: number | null | undefined): string {
   return grade != null ? `${grade} клас` : "—";
@@ -404,6 +411,7 @@ export function AdminParticipantsView({
                 const accommodation = p.operational
                   ? placementLabel(accommodationType, p.operational.hotel)
                   : accommodationType ? ACCOMMODATION_KIND_LABELS[accommodationType] : "—";
+                const allCategories = categoriesLabel(p);
                 return <li key={p.id} className="odd:bg-muted/15">
                   <button
                     type="button"
@@ -411,7 +419,7 @@ export function AdminParticipantsView({
                       selectedRowRef.current = event.currentTarget;
                       onSelect(p.id);
                     }}
-                    aria-label={`Отвори ${p.name}, код ${p.code}, ${REGISTRATION_STATUS_LABELS[p.status]}, роля ${p.role}, категория ${p.category}, клас ${grade}, училище ${p.schoolName ?? "не е посочено"}, град ${city ?? "не е посочен"}, транспорт ${bus}, настаняване ${accommodation}, качен в автобуса: ${factLabel(boarding)}, дошъл на място: ${factLabel(arrival)}, предал работа: ${factLabel(work)}`}
+                    aria-label={`Отвори ${p.name}, код ${p.code}, ${REGISTRATION_STATUS_LABELS[p.status]}, роля ${p.role}, категория ${allCategories}, клас ${grade}, училище ${p.schoolName ?? "не е посочено"}, град ${city ?? "не е посочен"}, транспорт ${bus}, настаняване ${accommodation}, качен в автобуса: ${factLabel(boarding)}, дошъл на място: ${factLabel(arrival)}, предал работа: ${factLabel(work)}`}
                     className={cn(
                       "w-full border-b px-4 py-3 text-left transition-colors last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       p.id === selectedId ? "bg-accent" : "hover:bg-accent/50",
@@ -424,7 +432,14 @@ export function AdminParticipantsView({
                         <Badge variant={registrationStatusBadgeVariant(p.status)} className="mt-1 text-xs">{REGISTRATION_STATUS_LABELS[p.status]}</Badge>
                       </div>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.role}>{p.role}</span>
-                      <span className="min-w-0 break-words text-sm leading-snug" title={p.category}>{p.category}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug" title={allCategories}>
+                        <CategoryWithExtras
+                          main={p.category}
+                          mainName={p.registration?.categoryId ? p.category : null}
+                          additional={p.registration?.additionalCategories}
+                          inInteractive
+                        />
+                      </span>
                       <span className="min-w-0 break-words text-sm leading-snug">{grade}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={p.schoolName ?? undefined} data-ph-mask>{p.schoolShortName ?? p.schoolName ?? "—"}</span>
                       <span className="min-w-0 break-words text-sm leading-snug" title={city ?? undefined} data-ph-mask>{city ?? "—"}</span>
