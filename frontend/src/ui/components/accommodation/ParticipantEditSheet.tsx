@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { qk } from "@/application/queryKeys";
 import { useCategories } from "@/application/events";
+import { useAddParticipation, useRemoveParticipation } from "@/application/participations";
 import { useAdminUpdateRegistration } from "@/application/registrations";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
 import { schoolOption } from "@/ui/lib/schoolOption";
@@ -64,7 +65,10 @@ import {
 import { NON_STUDENT_CATEGORY_HINT, offersMainCategory } from "@/ui/lib/mainCategories";
 import { mainCategoryChangeIssues, mainCategoryChoices } from "@/ui/lib/participations";
 import { MainCategoryChangeDialog } from "./MainCategoryChangeDialog";
-import { AdditionalCategories } from "./AdditionalCategories";
+import {
+  AdditionalCategoriesEditor,
+  type AdditionalCategoriesDraft,
+} from "./AdditionalCategories";
 import { LogisticsCallField } from "./LogisticsCallField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
 import {
@@ -78,6 +82,11 @@ import {
 // Radix Select can't use "" as an item value; this sentinel represents
 // "field cleared / not set" for every nullable Select below.
 const NONE = "__none__";
+
+const EMPTY_ADDITIONAL_CATEGORIES_DRAFT: AdditionalCategoriesDraft = {
+  add: [],
+  remove: [],
+};
 
 const editSchema = z.object({
   participationRole: z.string().min(1, "Изберете роля"),
@@ -163,6 +172,9 @@ const errMessage = (e: unknown) =>
  * Names, phone, email, gender and birthdate live in Logto, not this
  * database — they render read-only with a note, never as form fields.
  *
+ * „Допълнителни категории“ are only picked in the sheet: „Запази“ applies them
+ * after the registration is saved, „Отказ“ drops them.
+ *
  * Sends the full derived payload on every submit (not a diff), matching
  * `registrationForm.ts`'s `buildPayload` convention for this same PATCH
  * family (self-registration's `updateMine` does the same).
@@ -186,6 +198,14 @@ export function ParticipantEditSheet({
   const open = row !== null;
   const queryClient = useQueryClient();
   const update = useAdminUpdateRegistration(eventId);
+  const registrationId = row?.registration.id ?? "";
+  const addParticipation = useAddParticipation(eventId, registrationId);
+  const removeParticipation = useRemoveParticipation(eventId, registrationId);
+  const [draft, setDraft] = useState<AdditionalCategoriesDraft>(
+    EMPTY_ADDITIONAL_CATEGORIES_DRAFT,
+  );
+  const [applyingDraft, setApplyingDraft] = useState(false);
+  const saving = update.isPending || applyingDraft;
   const categories = useCategories(eventId);
   const cities = useSchoolCities();
 
@@ -197,6 +217,50 @@ export function ParticipantEditSheet({
   useEffect(() => {
     if (open) form.reset(toDefaults(full));
   }, [open, full, form]);
+
+  // A new opening starts without picked category changes.
+  useEffect(() => {
+    if (open) setDraft(EMPTY_ADDITIONAL_CATEGORIES_DRAFT);
+  }, [open, registrationId]);
+
+  /**
+   * Applies the picked category changes one by one; what fails stays picked,
+   * so the sheet stays open to show it. True when all went through.
+   */
+  async function applyDraft(alreadyRemoved: readonly string[]): Promise<boolean> {
+    const left: AdditionalCategoriesDraft = { add: [], remove: [] };
+    let failure: unknown = null;
+    setApplyingDraft(true);
+    try {
+      for (const id of draft.remove) {
+        if (alreadyRemoved.includes(id)) continue;
+        try {
+          await removeParticipation.mutateAsync(id);
+        } catch (e) {
+          failure ??= e;
+          left.remove.push(id);
+        }
+      }
+      for (const id of draft.add) {
+        try {
+          await addParticipation.mutateAsync(id);
+        } catch (e) {
+          failure ??= e;
+          left.add.push(id);
+        }
+      }
+    } finally {
+      setApplyingDraft(false);
+    }
+    setDraft(left);
+    if (failure) {
+      toast.error(
+        `Регистрацията е запазена, но част от допълнителните категории не бяха променени: ${errMessage(failure)}`,
+      );
+      return false;
+    }
+    return true;
+  }
 
   const settlement = form.watch("settlement");
   // Keep the participant's current school selectable even if it has been closed.
@@ -220,7 +284,7 @@ export function ParticipantEditSheet({
     update.mutate(
       { id: row.registration.id, input },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
           setPendingChange(null);
           queryClient.invalidateQueries({
             queryKey: ["events", eventId, "participations"],
@@ -234,6 +298,7 @@ export function ParticipantEditSheet({
           queryClient.invalidateQueries({
             queryKey: qk.accommodationParticipants(eventId),
           });
+          if (!(await applyDraft(removeParticipationIds ?? []))) return;
           toast.success("Регистрацията е обновена");
           onOpenChange(false);
         },
@@ -450,10 +515,13 @@ export function ParticipantEditSheet({
 
                   {showAdditionalCategories && row ? (
                     <div className="sm:col-span-2">
-                      <AdditionalCategories
+                      <AdditionalCategoriesEditor
                         eventId={eventId}
                         registrationId={row.registration.id}
                         current={row.registration.additionalCategories}
+                        draft={draft}
+                        onDraftChange={setDraft}
+                        disabled={saving}
                       />
                     </div>
                   ) : null}
@@ -661,16 +729,16 @@ export function ParticipantEditSheet({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            disabled={update.isPending}
+            disabled={saving}
           >
             Отказ
           </Button>
           <Button
             type="submit"
             form="participant-edit-form"
-            disabled={update.isPending || !full}
+            disabled={saving || !full}
           >
-            {update.isPending ? "Запазване…" : "Запази"}
+            {saving ? "Запазване…" : "Запази"}
           </Button>
         </SheetFooter>
       </SheetContent>

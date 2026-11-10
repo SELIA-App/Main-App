@@ -29,7 +29,7 @@ import {
 import { PhoneCell } from "./PhoneCell";
 import { Button } from "@/ui/components/ui/button";
 import { Pencil } from "lucide-react";
-import { AdditionalCategories } from "./AdditionalCategories";
+import { AdditionalCategoriesList } from "./AdditionalCategories";
 
 function DefItem({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -69,7 +69,6 @@ function CallStatusValue({ status }: { status: CallStatus }) {
  * carries everything the card needs.
  */
 export function ParticipantCardSheet({
-  eventId,
   row,
   full,
   categoryName,
@@ -78,7 +77,6 @@ export function ParticipantCardSheet({
   showAccommodationCall,
   showAdditionalCategories = false,
 }: {
-  eventId: string;
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
   categoryName: (id: string | null) => string;
@@ -88,8 +86,9 @@ export function ParticipantCardSheet({
   /** The desks' call status reaches only those with the Accommodation fields. */
   showAccommodationCall: boolean;
   /**
-   * Shows „Допълнителни категории“. Only the Registry turns it on; the
-   * participant list, rooms, hotels and coach screens never show them.
+   * Shows „Допълнителни категории“ (read-only; they change in the edit
+   * sheet). Only the Registry turns it on; the participant list, rooms,
+   * hotels and coach screens never show them.
    */
   showAdditionalCategories?: boolean;
 }) {
@@ -205,11 +204,8 @@ export function ParticipantCardSheet({
               </div>
 
               {showAdditionalCategories ? (
-                <AdditionalCategories
-                  eventId={eventId}
-                  registrationId={row.registration.id}
-                  current={row.registration.additionalCategories}
-                />
+                // Read-only here: they change only in „Редактирай“.
+                <AdditionalCategoriesList current={row.registration.additionalCategories} />
               ) : null}
 
               <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
