@@ -1129,7 +1129,10 @@ a change.
 client last saw (`expectedUpdatedAt`; a query parameter on the two `DELETE`s); a
 stale one is refused with `ScheduleEntryConflictError` (409). Entry writes run
 in `unitOfWork.run(…, { isolationLevel: "serializable" })`. A withdrawn entry is
-read-only until restored (409).
+read-only until restored (409). The two `DELETE`s also carry the entry's
+`date`, `startTime`, `endTime` and `title` as their body, unused by the write:
+it is there only so the audit trail keeps what was withdrawn or purged, since a
+purged entry can no longer be looked up.
 
 **Cache and ETag.** The stored Schedule (schedule row, Locations, entries,
 Owners) is cached per event in memory: `ScheduleCache` (port in

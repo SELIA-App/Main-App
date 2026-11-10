@@ -1,3 +1,4 @@
+import type { ScheduleEntryView } from "@/core/entities";
 import type { ScheduleGateway } from "@/core/ports";
 import { ApiError, type ApiClient, unwrap } from "../apiClient";
 
@@ -5,6 +6,18 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
   const schedule = (eventId: string) => ({ param: { eventId } });
   const entry = (eventId: string, entryId: string) => ({
     param: { eventId, entryId },
+  });
+  // Withdraw and purge: the entry's date, times and title go in the body only
+  // so the history keeps what was removed.
+  const removal = (eventId: string, target: ScheduleEntryView) => ({
+    ...entry(eventId, target.id),
+    query: { expectedUpdatedAt: target.updatedAt },
+    json: {
+      date: target.date,
+      startTime: target.startTime,
+      endTime: target.endTime,
+      title: target.title,
+    },
   });
   return {
     async get(eventId) {
@@ -54,12 +67,11 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
       );
       return updated;
     },
-    async withdrawEntry(eventId, entryId, expectedUpdatedAt) {
+    async withdrawEntry(eventId, target) {
       const { entry: updated } = await unwrap(
-        api.events[":eventId"].schedule.entries[":entryId"].$delete({
-          ...entry(eventId, entryId),
-          query: { expectedUpdatedAt },
-        }),
+        api.events[":eventId"].schedule.entries[":entryId"].$delete(
+          removal(eventId, target),
+        ),
       );
       return updated;
     },
@@ -72,12 +84,11 @@ export function createScheduleGateway(api: ApiClient): ScheduleGateway {
       );
       return updated;
     },
-    async purgeEntry(eventId, entryId, expectedUpdatedAt) {
+    async purgeEntry(eventId, target) {
       await unwrap(
-        api.events[":eventId"].schedule.entries[":entryId"].purge.$delete({
-          ...entry(eventId, entryId),
-          query: { expectedUpdatedAt },
-        }),
+        api.events[":eventId"].schedule.entries[":entryId"].purge.$delete(
+          removal(eventId, target),
+        ),
       );
     },
     async moveEntry(eventId, entryId, expectedUpdatedAt, input) {

@@ -35,21 +35,17 @@ export interface ScheduleGateway {
     hidden: boolean,
   ): Promise<ScheduleEntryView>;
   setDayHidden(eventId: string, date: string, hidden: boolean): Promise<number>;
-  withdrawEntry(
-    eventId: string,
-    entryId: string,
-    expectedUpdatedAt: string,
-  ): Promise<ScheduleEntryView>;
+  /**
+   * The entry is sent whole: its date, times and title go in the body so the
+   * history keeps what was withdrawn (or purged, below).
+   */
+  withdrawEntry(eventId: string, entry: ScheduleEntryView): Promise<ScheduleEntryView>;
   restoreEntry(
     eventId: string,
     entryId: string,
     expectedUpdatedAt: string,
   ): Promise<ScheduleEntryView>;
-  purgeEntry(
-    eventId: string,
-    entryId: string,
-    expectedUpdatedAt: string,
-  ): Promise<void>;
+  purgeEntry(eventId: string, entry: ScheduleEntryView): Promise<void>;
   /** `POST …/entries/:entryId/move`: a timeline drag; refused while locked. */
   moveEntry(
     eventId: string,

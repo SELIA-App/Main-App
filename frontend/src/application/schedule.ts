@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type {
   ScheduleCopyInput,
   ScheduleEntryInput,
+  ScheduleEntryView,
   ScheduleMoveInput,
 } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
@@ -191,8 +192,8 @@ export function useSetDayHidden(eventId: string) {
 }
 
 export function useWithdrawEntry(eventId: string) {
-  return useEntryAction(eventId, (a: EntryTarget) =>
-    gateways.schedule.withdrawEntry(eventId, a.entryId, a.expectedUpdatedAt),
+  return useEntryAction(eventId, (entry: ScheduleEntryView) =>
+    gateways.schedule.withdrawEntry(eventId, entry),
   );
 }
 
@@ -203,8 +204,8 @@ export function useRestoreEntry(eventId: string) {
 }
 
 export function usePurgeEntry(eventId: string) {
-  return useEntryAction(eventId, (a: EntryTarget) =>
-    gateways.schedule.purgeEntry(eventId, a.entryId, a.expectedUpdatedAt),
+  return useEntryAction(eventId, (entry: ScheduleEntryView) =>
+    gateways.schedule.purgeEntry(eventId, entry),
   );
 }
 

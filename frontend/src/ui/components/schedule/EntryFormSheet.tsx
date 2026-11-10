@@ -565,7 +565,7 @@ export function EntryFormSheet({
             loading={withdraw.isPending}
             onConfirm={() =>
               withdraw.mutate(
-                { entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+                entry,
                 {
                   onSuccess: () => {
                     toast.success("Записът отпада");
@@ -587,7 +587,7 @@ export function EntryFormSheet({
             loading={purge.isPending}
             onConfirm={() =>
               purge.mutate(
-                { entryId: entry.id, expectedUpdatedAt: entry.updatedAt },
+                entry,
                 {
                   onSuccess: () => {
                     toast.success("Записът е махнат");

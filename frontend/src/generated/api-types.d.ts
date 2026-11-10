@@ -10813,6 +10813,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 query: {
                     expectedUpdatedAt: string | string[];
                 };
+            } & {
+                json: {
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
+                };
             };
             output: {
                 entry: {
@@ -10904,6 +10911,13 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             } & {
                 query: {
                     expectedUpdatedAt: string | string[];
+                };
+            } & {
+                json: {
+                    date: string;
+                    startTime: string | null;
+                    endTime: string | null;
+                    title: string;
                 };
             };
             output: null;

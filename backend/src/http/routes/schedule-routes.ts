@@ -36,6 +36,7 @@ import {
   restoreScheduleEntryBodySchema,
   scheduleDateSchema,
   scheduleEntryGuardQuerySchema,
+  scheduleEntryRemovalBodySchema,
   scheduleEntryHistoryItemSchema,
   scheduleEntryViewSchema,
   scheduleLocationSchema,
@@ -443,7 +444,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Withdraw an entry (\"отпада\")",
-        description: `The entry stays, struck through, until its date has passed. Carries \`expectedUpdatedAt\` as a query parameter. ${adminScope}`,
+        description: `The entry stays, struck through, until its date has passed. Carries \`expectedUpdatedAt\` as a query parameter, and the entry's date, times and title in the body for the audit trail. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam, entryIdParam],
         responses: {
@@ -454,6 +455,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       admin,
       validateParam(entryParams),
       validateQuery(scheduleEntryGuardQuerySchema),
+      validateJson(scheduleEntryRemovalBodySchema, "Невалидна заявка"),
       async (c) => {
         const { eventId, entryId } = c.req.valid("param");
         const { expectedUpdatedAt } = c.req.valid("query");
@@ -505,7 +507,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Delete a withdrawn entry for good (\"махни окончателно\")",
-        description: `Only a withdrawn entry can be purged. Carries \`expectedUpdatedAt\` as a query parameter. ${adminScope}`,
+        description: `Only a withdrawn entry can be purged. Carries \`expectedUpdatedAt\` as a query parameter, and the entry's date, times and title in the body, so the audit trail still says what was deleted. ${adminScope}`,
         security: bearer,
         parameters: [eventIdParam, entryIdParam],
         responses: {
@@ -516,6 +518,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       admin,
       validateParam(entryParams),
       validateQuery(scheduleEntryGuardQuerySchema),
+      validateJson(scheduleEntryRemovalBodySchema, "Невалидна заявка"),
       async (c) => {
         const { eventId, entryId } = c.req.valid("param");
         const { expectedUpdatedAt } = c.req.valid("query");

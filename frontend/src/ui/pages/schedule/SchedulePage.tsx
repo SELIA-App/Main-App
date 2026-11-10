@@ -573,7 +573,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             loading={withdraw.isPending}
             onConfirm={() => {
               if (!toWithdraw) return;
-              withdraw.mutate(target(toWithdraw), {
+              withdraw.mutate(toWithdraw, {
                 onSettled: () => setToWithdraw(null),
               });
             }}
@@ -617,7 +617,7 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             loading={purge.isPending}
             onConfirm={() => {
               if (!toPurge) return;
-              purge.mutate(target(toPurge), {
+              purge.mutate(toPurge, {
                 onSettled: () => setToPurge(null),
               });
             }}

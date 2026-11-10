@@ -287,10 +287,23 @@ export type SetScheduleDayHiddenBody = z.infer<
   typeof setScheduleDayHiddenBodySchema
 >;
 
-/** Withdraw and purge carry the `updatedAt` in the query (DELETE has no body). */
+/** Withdraw and purge carry the `updatedAt` in the query. */
 export const scheduleEntryGuardQuerySchema = z.object({
   expectedUpdatedAt: expectedUpdatedAtSchema,
 });
+
+/**
+ * The body of a withdraw or purge: the entry as the caller sees it, only so the
+ * audit trail keeps what was removed (a purged entry can't be looked up later).
+ * Not used by the write itself.
+ */
+export const scheduleEntryRemovalBodySchema = z.object({
+  date: scheduleDateSchema,
+  startTime: scheduleClockSchema.nullable(),
+  endTime: scheduleClockSchema.nullable(),
+  title: z.string().max(SCHEDULE_LIMITS.title),
+});
+export type ScheduleEntryRemovalBody = z.infer<typeof scheduleEntryRemovalBodySchema>;
 export const restoreScheduleEntryBodySchema = scheduleEntryGuardQuerySchema;
 
 export const updateScheduleBodySchema = z
