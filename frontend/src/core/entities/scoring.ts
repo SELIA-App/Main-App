@@ -28,6 +28,8 @@ export interface ScoringOverview {
 
 export interface ScoringBoardJuror {
   subject: string;
+  /** Display name from the server; null when it could not be looked up. */
+  name: string | null;
   state: ScoringState;
   scores: Record<string, number>;
   total: number | null;

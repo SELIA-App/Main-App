@@ -115,7 +115,7 @@ whether the Registry recorded their arrival (`attended`; turned in without it
 is flagged so the desk can check for a mix-up or a Substitution), the
 caller's own scores, the jury average total and the overall total; in a
 Top-N-only phase only the qualifiers. Admins and coordinators additionally get
-per-criterion averages and every assigned or scoring juror's values; a
+per-criterion averages and every assigned or scoring juror's values, with the juror's display name (looked up per juror, so it shows even for someone who no longer holds the jury role); a
 coordinator's board is read-only. A juror reads the board of their assigned
 scopes at any time (`window` and `canScore` tell the SPA whether it is
 read-only; a jury assignment counts only with `scoring:jury`, so someone

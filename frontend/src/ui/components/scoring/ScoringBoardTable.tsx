@@ -72,11 +72,13 @@ export const GROUP_NOT_COMING_HINT =
 const NO_GROUP_HINT =
   "Участникът няма група. В груповата категория се оценява само цялата група — първо го сложете в група в „Групи участници“.";
 
+/** A juror whose name could not be looked up; never their account ID. */
+export const UNKNOWN_JUROR = "Неизвестен член на журито";
+
 export function ScoringBoardTable({
   board,
   isHighlighted,
   fill = false,
-  judgeNames,
   sort,
   direction,
   onSortChange,
@@ -92,7 +94,6 @@ export function ScoringBoardTable({
   isHighlighted: (registrationId: string) => boolean;
   /** The expanded view: the table fills the remaining height and scrolls inside it. */
   fill?: boolean;
-  judgeNames: Map<string, string>;
   sort: BoardSort;
   direction: SortDirection;
   onSortChange: (sort: BoardSort, direction: SortDirection) => void;
@@ -619,7 +620,7 @@ export function ScoringBoardTable({
                             colSpan={2 + (showSubcategory ? 1 : 0) + (showLabel ? 1 : 0)}
                             className="pl-6"
                           >
-                            {judgeNames.get(juror.subject) ?? juror.subject}
+                            {juror.name ?? UNKNOWN_JUROR}
                           </TableCell>
                           {board.criteria.map((c) => (
                             <TableCell

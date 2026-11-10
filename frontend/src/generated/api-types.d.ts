@@ -5964,6 +5964,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     capacityReached: boolean;
                     jurors: {
                         subject: string;
+                        name: string | null;
                         state: ScoringState;
                         scores: {
                             [x: string]: number;
@@ -6035,6 +6036,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     capacityReached: boolean;
                     jurors: {
                         subject: string;
+                        name: string | null;
                         state: ScoringState;
                         scores: {
                             [x: string]: number;

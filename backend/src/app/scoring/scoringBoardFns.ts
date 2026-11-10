@@ -204,6 +204,8 @@ export interface ScoringBoardCriterion {
 
 export interface ScoringBoardJuror {
   subject: string;
+  /** The juror's display name from Logto; null when the lookup fails. */
+  name: string | null;
   state: ScoringState;
   /** criterionId -> value (drafts included). */
   scores: Record<string, number>;
@@ -637,6 +639,7 @@ async function buildScoringBoard(
           );
           return {
             subject,
+            name: null, // filled in below, one lookup per juror for the whole board
             state: stateOf(rows, allJuryIds),
             scores: Object.fromEntries(rows.map((s) => [s.criterionId, s.value])),
             total: rows.length > 0 ? sum(rows.map((s) => s.value)) : null,
@@ -680,7 +683,19 @@ async function buildScoringBoard(
 
   // Names come from the identity provider (Logto).
   const subjects = [...new Set(shown.map((s) => s.registration.logtoSubject))];
-  await deps.participantDirectory.ensureAllIds(subjects);
+  const jurorSubjects = shown.flatMap(
+    (s) => s.row.jurors?.map((j) => j.subject) ?? [],
+  );
+  await deps.participantDirectory.ensureAllIds([
+    ...new Set([...subjects, ...jurorSubjects]),
+  ]);
+  // Any assigned or scoring juror, whether or not they still hold the jury role.
+  const jurorNames = await displayNames(deps.participantDirectory, jurorSubjects);
+  for (const { row } of shown) {
+    for (const juror of row.jurors ?? []) {
+      juror.name = jurorNames.get(juror.subject) ?? null;
+    }
+  }
   const personNames = new Map(
     await mapConcurrent(subjects, 10, async (subject) => {
       const profile = await deps.participantDirectory

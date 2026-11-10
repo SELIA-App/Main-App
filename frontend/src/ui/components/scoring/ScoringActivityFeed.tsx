@@ -14,6 +14,9 @@ const KIND_LABEL: Record<ScoringChangeKind, string> = {
   corrected: "коригира оценка за",
 };
 
+/** Someone whose name could not be looked up; never their account ID. */
+const UNKNOWN_USER = "Неизвестен потребител";
+
 const time = new Intl.DateTimeFormat("bg-BG", {
   hour: "2-digit",
   minute: "2-digit",
@@ -23,11 +26,9 @@ const time = new Intl.DateTimeFormat("bg-BG", {
 /** Organizers' live feed of who changed what on the boards (newest first). */
 export function ScoringActivityFeed({
   activity,
-  nameOf,
   participantNameOf,
 }: {
   activity: ScoringActivity[];
-  nameOf: (subject: string) => string;
   participantNameOf: (registrationId: string) => string | null;
 }) {
   return (
@@ -51,13 +52,13 @@ export function ScoringActivityFeed({
                     {time.format(item.at)}
                   </span>
                   <span className="font-medium">
-                    {item.actorName ?? nameOf(item.actorSubject)}
+                    {item.actorName ?? UNKNOWN_USER}
                   </span>{" "}
                   {KIND_LABEL[item.kind]}{" "}
                   <span className="font-mono">#{item.code}</span>
                   {participant ? ` · ${participant}` : ""}
                   {item.kind === "corrected" && item.jurySubject
-                    ? ` (жури: ${item.juryName ?? nameOf(item.jurySubject)})`
+                    ? ` (жури: ${item.juryName ?? UNKNOWN_USER})`
                     : ""}
                 </li>
               );

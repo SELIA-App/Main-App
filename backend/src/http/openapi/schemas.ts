@@ -232,6 +232,7 @@ const scoringBoardParticipantSchema = z.object({
     .array(
       z.object({
         subject: z.string(),
+        name: z.string().nullable(),
         state: scoringStateSchema,
         scores: z.record(z.string(), z.number()),
         total: z.number().nullable(),

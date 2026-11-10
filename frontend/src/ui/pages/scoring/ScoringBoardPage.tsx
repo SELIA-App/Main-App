@@ -1,11 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   canViewScoringBoard,
   canWatchAllScoring,
-  isScoringAdmin,
   useMe,
 } from "@/application/me";
 import {
@@ -14,7 +13,6 @@ import {
   useScoringBoardLiveChanges,
   useScoringOverview,
 } from "@/application/scoring";
-import { useJudges } from "@/application/scoringAdmin";
 import type {
   ScoringBoardParticipant,
   ScoringBoardScope,
@@ -27,7 +25,7 @@ import {
   type JurorCorrectionTarget,
 } from "@/ui/components/scoring/CorrectJurorScoresSheet";
 import { ScoringActivityFeed } from "@/ui/components/scoring/ScoringActivityFeed";
-import { ScoringBoardTable } from "@/ui/components/scoring/ScoringBoardTable";
+import { ScoringBoardTable, UNKNOWN_JUROR } from "@/ui/components/scoring/ScoringBoardTable";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { Button } from "@/ui/components/ui/button";
 import { PageTitle } from "@/ui/components/ui/typography";
@@ -87,7 +85,6 @@ export function ScoringBoardPage() {
   const allowed = canViewScoringBoard(me.data);
   const watchesAll = canWatchAllScoring(me.data);
   const overview = useScoringOverview(eventId || undefined, allowed);
-  const judges = useJudges(isScoringAdmin(me.data));
   const markTurnedIn = useMarkTurnedIn();
 
   const search = useSearch({ strict: false }) as ScoringSearch;
@@ -124,16 +121,6 @@ export function ScoringBoardPage() {
   );
   const expanded = search.expanded === true;
 
-  const judgeNames = useMemo(
-    () =>
-      new Map(
-        (judges.data ?? []).map((judge) => [
-          judge.subject,
-          judge.name ?? judge.username ?? judge.email ?? judge.subject,
-        ]),
-      ),
-    [judges.data],
-  );
 
   const [scoring, setScoring] = useState<ScoringBoardParticipant | null>(null);
   // The juror opened their finished scores to correct them.
@@ -294,7 +281,6 @@ export function ScoringBoardPage() {
               board={board.data}
               isHighlighted={live.isHighlighted}
               fill={expanded}
-              judgeNames={judgeNames}
               sort={search.sort ?? "code"}
               direction={
                 search.dir ?? (search.sort === "total" ? "desc" : "asc")
@@ -315,7 +301,7 @@ export function ScoringBoardPage() {
                   registrationId: participant.registrationId,
                   participantLabel: participantLabel(participant),
                   juror,
-                  jurorName: judgeNames.get(juror.subject) ?? juror.subject,
+                  jurorName: juror.name ?? UNKNOWN_JUROR,
                   criteria: board.data!.criteria.filter((c) =>
                     participant.criterionIds.includes(c.id),
                   ),
@@ -329,7 +315,6 @@ export function ScoringBoardPage() {
       {watchesAll && !expanded && (
         <ScoringActivityFeed
           activity={liveChanges.activity}
-          nameOf={(subject) => judgeNames.get(subject) ?? subject}
           participantNameOf={(registrationId) => {
             const row = board.data?.participants.find(
               (p) => p.registrationId === registrationId,

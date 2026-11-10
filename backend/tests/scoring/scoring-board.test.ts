@@ -477,9 +477,9 @@ describe("getScoringBoardFn", () => {
     expect(r1.criteriaAverages).toEqual({ c1: 7, c2: 6 });
     expect(r1.total).toBe(13);
     expect(r1.jurors).toEqual([
-      { subject: "j1", state: "finished", scores: { c1: 6, c2: 8 }, total: 14 },
-      { subject: "j2", state: "finished", scores: { c1: 8, c2: 4 }, total: 12 },
-      { subject: "j3", state: "draft", scores: { c1: 1 }, total: 1 },
+      { subject: "j1", name: "Name of j1", state: "finished", scores: { c1: 6, c2: 8 }, total: 14 },
+      { subject: "j2", name: "Name of j2", state: "finished", scores: { c1: 8, c2: 4 }, total: 12 },
+      { subject: "j3", name: "Name of j3", state: "draft", scores: { c1: 1 }, total: 1 },
     ]);
   });
 });
