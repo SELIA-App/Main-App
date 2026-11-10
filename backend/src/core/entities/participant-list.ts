@@ -100,6 +100,11 @@ export const participantBasicsSchema = z.object({
   givenName: z.string().nullable(),
   middleName: z.string().nullable(),
   familyName: z.string().nullable(),
+  /**
+   * The three names for staff lists, the father's name as an initial
+   * („Иван П. Петров“); null when the profile has none.
+   */
+  shortName: z.string().nullable(),
   participationRole: participationRoleSchema,
   school: named.extend({ settlement: z.string() }).nullable(),
   /** The city given on the form. */

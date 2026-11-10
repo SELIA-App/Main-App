@@ -64,6 +64,8 @@ export interface ParticipantRowDto {
     givenName: string | null;
     middleName: string | null;
     familyName: string | null;
+    /** The three names, the father's name as an initial („Иван П. Петров“). */
+    shortName: string | null;
     participationRole: ParticipationRole;
     school: { id: string; name: string; settlement: string } | null;
     settlement: string | null;

@@ -333,7 +333,9 @@ malformed answer → 502.
 
 Every screen that lists an event's participants reads one endpoint,
 `GET /events/:eventId/participants` (`listParticipantsFn`). It returns Basics
-plus the field groups the caller's permissions unlock — Travel, Accommodation,
+(with `shortName`, the three names with the father's name as an initial —
+„Иван П. Петров“ — that the scoring screens show, built by the same
+`abbreviatedFullName` as the scoring board) plus the field groups the caller's permissions unlock — Travel, Accommodation,
 Personal, Certificates (with rank and laureate computed server-side from the
 category results, and attendance from the Registry's arrival), Turn-in, Admin — as defined in
 `core/entities/participant-list.ts` and

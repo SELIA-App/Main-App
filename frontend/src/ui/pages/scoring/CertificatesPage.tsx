@@ -123,17 +123,6 @@ const STUDENT_COLUMNS = ["grade", "category", "rank"];
 
 const byBg = (a: string, b: string) => a.localeCompare(b, "bg");
 
-/** The full name only — never the participant code standing in for it. */
-function fullName(basics: ParticipantRowDto["basics"]): string {
-  return (
-    [basics.givenName, basics.middleName, basics.familyName]
-      .filter(Boolean)
-      .join(" ") ||
-    basics.name ||
-    ""
-  );
-}
-
 /**
  * Worklist for the people writing certificates: one line per participation in
  * a category, with the person's school, city and that participation's own rank,
@@ -167,7 +156,8 @@ export function CertificatesPage() {
     return {
       p,
       line,
-      name: fullName(basics),
+      // The name only — never the participant code standing in for it.
+      name: basics.shortName ?? "",
       role: PARTICIPATION_ROLE_LABELS[basics.participationRole],
       grade: basics.grade,
       city: basics.settlement ?? basics.school?.settlement ?? "",

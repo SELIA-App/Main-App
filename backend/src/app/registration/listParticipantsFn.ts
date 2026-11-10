@@ -1,4 +1,5 @@
 import {
+  abbreviatedFullName,
   DomainError,
   fieldGroupsFor,
   isIncompleteRegistration,
@@ -178,6 +179,7 @@ export async function listParticipantsFn(
         givenName: profile?.givenName ?? null,
         middleName: profile?.middleName ?? null,
         familyName: profile?.familyName ?? null,
+        shortName: profile ? abbreviatedFullName(profile) : null,
         participationRole: registration.participationRole,
         school: school ?? null,
         settlement: registration.settlement,

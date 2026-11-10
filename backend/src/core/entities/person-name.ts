@@ -58,10 +58,10 @@ export function abbreviatedFullName(name: {
   middleName?: string | null;
   familyName?: string | null;
 }): string | null {
-  const middle = name.middleName?.trim();
+  const initial = Array.from(name.middleName?.trim() ?? "")[0];
   const parts = [
     name.givenName?.trim(),
-    middle ? `${middle.charAt(0)}.` : null,
+    initial ? `${initial}.` : null,
     name.familyName?.trim(),
   ].filter((part): part is string => Boolean(part));
   return parts.length > 0 ? parts.join(" ") : null;

@@ -43,12 +43,7 @@ interface Person {
 function personOf(row: ParticipantRowDto): Person {
   const { basics } = row;
   return {
-    name:
-      [basics.givenName, basics.middleName, basics.familyName]
-        .filter(Boolean)
-        .join(" ") ||
-      basics.name ||
-      `#${basics.code}`,
+    name: basics.shortName || `#${basics.code}`,
     grade: basics.grade,
     school: basics.school?.name ?? "",
     city: basics.settlement ?? basics.school?.settlement ?? "",

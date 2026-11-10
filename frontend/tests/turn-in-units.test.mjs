@@ -69,7 +69,7 @@ test("in an individual category „Няма да дойде“ goes last", () =>
 // One person in Рецитал (main) and Анекдот, each with its own turn-in and group.
 const person = (extra = {}) => ({
   id: "r1",
-  basics: { code: "1", givenName: "Иван", middleName: null, familyName: "Петров" },
+  basics: { code: "1", givenName: "Иван", middleName: null, familyName: "Петров", shortName: "Иван Петров" },
   turnIn: {
     turnedInAt: "2026-01-01T10:00:00Z",
     attended: true,

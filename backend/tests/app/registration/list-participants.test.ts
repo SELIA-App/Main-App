@@ -14,7 +14,11 @@ import { makeAccommodationDeps, registration } from "../../accommodation/fakes";
 
 const EVENT = "event-1";
 
-const profile = (id: string, name: string): ParticipantProfile => ({
+const profile = (
+  id: string,
+  name: string,
+  names: Partial<Pick<ParticipantProfile, "middleName" | "familyName">> = {},
+): ParticipantProfile => ({
   id,
   username: null,
   email: `${id}@example.com`,
@@ -29,6 +33,7 @@ const profile = (id: string, name: string): ParticipantProfile => ({
   discordId: null,
   avatar: null,
   customData: {},
+  ...names,
 });
 
 function setup(categoryLabels: ({ id: string } & Record<string, unknown>)[] = []) {
@@ -70,7 +75,7 @@ function setup(categoryLabels: ({ id: string } & Record<string, unknown>)[] = []
   });
   const profiles = new Map([
     ["sub-r1", profile("sub-r1", "Мария")],
-    ["sub-r2", profile("sub-r2", "Иван")],
+    ["sub-r2", profile("sub-r2", "Иван", { middleName: "Петров", familyName: "Иванов" })],
     ["sub-r4", profile("sub-r4", "Стар Ученик")],
   ]);
   const score = (registrationId: string, value: number) => ({
@@ -167,6 +172,15 @@ describe("listParticipantsFn", () => {
       school: { id: "s1", name: "S1", settlement: "Sofia" },
     });
     expect(participants[0]!.travel?.phone).toBe("0888123456");
+  });
+
+  test("Basics carry the three names with the father's name as an initial", async () => {
+    const { participants } = await list(["scoring:coordinator"]);
+    const shortNames = Object.fromEntries(
+      participants.map((p) => [p.basics.code, p.basics.shortName]),
+    );
+    expect(shortNames.r1).toBe("Мария");
+    expect(shortNames.r2).toBe("Иван П. Иванов");
   });
 
   test("Basics never carry personal data", async () => {

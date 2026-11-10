@@ -11,9 +11,7 @@ import type {
  * gives no line, so such a person stays off the desk.
  */
 export function turnInLines(row: ParticipantRowDto): TurnInParticipantDto[] {
-  const fullName = [row.basics.givenName, row.basics.middleName, row.basics.familyName]
-    .filter((part): part is string => Boolean(part))
-    .join(" ");
+  const fullName = row.basics.shortName ?? "";
   return (row.turnIn?.participations ?? [])
     .filter((part) => part.categoryId !== null)
     .map((part) => ({

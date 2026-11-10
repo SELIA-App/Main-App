@@ -117,10 +117,10 @@ export function AdditionalCategoriesPage() {
     {
       id: "name",
       header: "ИМЕ",
-      accessorFn: (r) => r.basics.name ?? "",
+      accessorFn: (r) => r.basics.shortName ?? "",
       cell: ({ row }) => (
         <span className="inline-flex items-center gap-1.5 font-medium">
-          {row.original.basics.name ?? "—"}
+          {row.original.basics.shortName || "—"}
           {live.isKept(row.original.id) && !matches(row.original) ? (
             <LeavingRing startedAt={live.startedAt(row.original.id)} />
           ) : null}
@@ -224,7 +224,7 @@ export function AdditionalCategoriesPage() {
           {open ? (
             <>
               <SheetHeader>
-                <SheetTitle>{open.basics.name ?? open.basics.code}</SheetTitle>
+                <SheetTitle>{open.basics.shortName || open.basics.code}</SheetTitle>
                 <SheetDescription>
                   Код {open.basics.code} · Основна категория: {mainName(open)}
                 </SheetDescription>

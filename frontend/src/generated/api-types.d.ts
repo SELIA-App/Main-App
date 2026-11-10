@@ -5137,6 +5137,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         givenName: string | null;
                         middleName: string | null;
                         familyName: string | null;
+                        shortName: string | null;
                         participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                         school: {
                             id: string;
@@ -5316,6 +5317,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         givenName: string | null;
                         middleName: string | null;
                         familyName: string | null;
+                        shortName: string | null;
                         participationRole: "student" | "teacher" | "director" | "parent" | "chaperone" | "driver";
                         school: {
                             id: string;
