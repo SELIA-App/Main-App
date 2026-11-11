@@ -125,16 +125,62 @@ holding only a numeric marker becomes a number formatted `0.00`.
   index on `(event_id, category_id, subcategory_id, lower(btrim(name)))` with
   `NULLS NOT DISTINCT`. A check query on the existing data found no duplicates.
 
+## Recorded
+
+- Terms in `GLOSSARY.md`: Points, Pending result, Place, Top-N, Absent,
+  Protocol, Protocol template, Marker; Subcategory is „Възрастова група“ in the
+  UI.
+- ADR 0015 (template chosen on every export), ADR 0016 (places skip after a
+  tie; those not qualified are placed), ADR 0017 (points with two decimals).
+- The two-decimals and 1, 1, 3 rule in `CLAUDE.md`. It describes the target:
+  until step 2 and 4 land, the code still shows one decimal and dense places.
+
 ## Order of work
 
+Each step is its own commit; each updates the docs it makes stale.
+
 1. ~~Screens say „Възрастова група“, not „Подкатегория“; glossary.~~ Done.
-2. Two decimals for points; ADR; rule in `CLAUDE.md`.
-3. Unique criterion names (migration).
-4. Places 1, 1, 3 and ranking of those not qualified.
-5. Filling the template in the backend, tested on a made-up template (not a
-   real contest's logo).
-6. The route and its docs (`architecture.md`, `logto-setup.md`, OpenAPI).
-7. The dialog and the button on „Класиране“; the CSV goes.
-8. Guide article in Ръководство (template, markers, what is lost, warnings);
-   glossary („Протокол“, „Шаблон за протоколи“); ADRs for the per-export
-   template and for 1, 1, 3.
+2. **Two decimals for points.** `formatPoints` in
+   `frontend/src/ui/lib/scoringBoard.ts` (now one decimal) → two; the other
+   helper at the end of that file (`maximumFractionDigits: 2`) and every screen
+   that formats points itself go through it. Inputs (`ScoreParticipantSheet`,
+   `CorrectJurorScoresSheet`, `toFixed(1)`) stay as typed.
+3. **Unique criterion names.** A unique index on `criteria` over
+   `(event_id, category_id, subcategory_id, lower(btrim(name)))`,
+   `NULLS NOT DISTINCT` (Postgres 15+), in `backend/src/infrastructure/db/schema.ts`
+   and a drizzle migration. Saving a duplicate name gets a `DomainError` (409)
+   with a Bulgarian message instead of a 500.
+4. **Places and those not qualified.** In
+   `backend/src/app/scoring/computeCategoryResults.ts`: places skip after a tie,
+   counted per group (`groupOf`); a participant outside the frozen Top-N
+   (`rankingRegistrationIds`) needs only the criteria of the phases before the
+   Top-N phase and null-phase ones, and is placed after the qualified. Callers
+   to check: `getCategoryResultsFn.ts`, `topNQualification.ts`,
+   `listParticipantsFn.ts` (certificates), and in the SPA `awards.ts`
+   (`DEFAULT_AWARD_PLACES`), `certificateLines.ts`, `RankingPage.tsx`
+   (`orderParticipants`). Docs: the Top-N paragraph and results rules in
+   `backend/docs/architecture.md`; the rules comment at the top of
+   `computeCategoryResults.ts`.
+5. **Filling the template** in `backend/src/app/export/` with ExcelJS:
+   reading the three sheets, validating markers, copying sheets cell by cell
+   (values and rich text, styles, merges, heights, widths, pictures once per
+   workbook, page setup, print options), repeating the sample row, criterion
+   columns and signature rows, merging equal places and the „не се явил“ cells.
+   Data: results per scope (`getCategoryResultsFn`), each juror's finished
+   scores, profiles (names), schools (full and short name, settlement), juror
+   names (as `listJudgesFn`). Tests on a made-up template with a made-up logo —
+   never a real contest's.
+6. **The route**: `POST` with the template as multipart form data and the
+   selection, returning the file; `requireAnyScope("scoring:admin",
+   "scoring:coordinator")`; validation errors listed in the standard
+   `{ message, issues }`; `describeRoute(...)`; then `bun run gen:api-types`.
+   A read route for the dialog's warnings (pending results, unfinished drafts,
+   no current phase with a Top-N phase, scopes without participants) if they
+   are not already in the results. Docs: `backend/docs/architecture.md`, the
+   scope table and access tiers in `backend/docs/logto-setup.md`.
+7. **The dialog and the button** „Експорт на протоколи“ on „Класиране“; the CSV
+   export in `RankingPage.tsx` goes. A sample template to download
+   („Свали примерен шаблон“), with every marker and a placeholder logo.
+8. **Guide article** in `frontend/content/guides/scoring/`: preparing a
+   template, the markers and what each gives, what is lost on copy, the
+   warnings. Ordinary staff wording, labels as on screen.

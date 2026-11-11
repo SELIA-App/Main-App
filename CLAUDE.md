@@ -7,6 +7,13 @@ screen: labels, headings, descriptions, messages, page titles, guide articles.
 Technical identifiers that stay out of sight (storage keys, protocol names,
 env vars, code comments) may keep it.
 
+## Points are shown with two decimals
+
+Every point value people read — on screen, in awards, in protocols and other
+exports — has exactly two decimals („8,50“), through the one shared points
+formatter; in Excel, points stay numbers formatted `0.00`. Inputs keep what was
+typed. Places skip after a tie (1, 1, 3). See ADR 0016 and 0017.
+
 ## User-facing guide articles
 
 Articles in Ръководство are for ordinary staff. Write natural Bulgarian about
