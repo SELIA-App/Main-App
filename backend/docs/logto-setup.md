@@ -88,8 +88,8 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   `GET /events/:eventId/schedule` takes `requireUser()`, then the use-case decides: **Staff** (any backoffice
   permission other than only `scoring:jury`, see `isStaff` in
   `src/core/permissions.ts`) read everything; a **juror** (only `scoring:jury`)
-  reads the non-hidden entries for the jury or for everyone, and only while the
-  Schedule is visible; anyone else gets 403.
+  reads the non-hidden entries of the event's period for the jury or for
+  everyone, whether or not the Schedule is visible; anyone else gets 403.
   The Staff tools `GET /events/:eventId/schedule/my-tasks` and
   `GET /events/:eventId/schedule/entries/:entryId/history`, and the Excel export
   `GET /events/:eventId/schedule/export.xlsx` take `requireUser()` too, and the

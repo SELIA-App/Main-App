@@ -274,10 +274,10 @@ describe("projection per reader", () => {
     expect(view.locations).toEqual([]);
   });
 
-  test("while the Schedule is not visible a juror sees nothing and Staff everything", async () => {
+  test("while the Schedule is not visible a juror still sees their entries and Staff everything", async () => {
     const { titles, dependencies } = await populated();
     await updateScheduleFn({ eventId: EVENT_ID, input: { visible: false } }, dependencies);
-    expect(await titles(jurorPrincipal)).toEqual([]);
+    expect(await titles(jurorPrincipal)).toEqual(["За всички", "Само жури", "Без час", "Ранен", "Късен"]);
     expect((await titles()).length).toBe(7);
   });
 

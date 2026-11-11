@@ -412,7 +412,7 @@ export function ScheduleSettingsPage() {
       <div className="space-y-3">
         <Setting
           label="Видимост на програмата"
-          description="Скритата програма не се вижда в Портала и от журито. Екипът я вижда винаги."
+          description="Скритата програма не се вижда в Портала. Журито вижда винаги записите за жури и за всички, а екипът — цялата програма."
           state={visible ? VISIBLE : HIDDEN}
           disabled={disabled}
           onToggle={() => update.mutate({ visible: !visible })}

@@ -415,8 +415,8 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
 
       {staff && !schedule.visible ? (
         <div className="mb-4 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-sm">
-          Програмата е скрита: Порталът и журито не виждат нищо. Вие я виждате като
-          екип.
+          Програмата е скрита: Порталът не вижда нищо, а журито вижда само записите
+          за жури и за всички. Вие я виждате като екип.
         </div>
       ) : null}
 

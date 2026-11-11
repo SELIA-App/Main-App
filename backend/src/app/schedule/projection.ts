@@ -19,11 +19,16 @@ import { overlapsFor, placementsByOwner } from "./intervals";
  * the event's team or edit the Schedule, and Overlaps only when they edit it.
  * Any other reader (a juror, or a Portal participant with one or more
  * Audiences) sees the entries for their Audiences (or for everyone), and never
- * hidden ones or the staff-only fields.
+ * hidden ones or the staff-only fields. `seesWhileNotVisible`: the reader sees
+ * those entries even while the Schedule is not `visible` (a juror).
  */
 export type ScheduleReader =
   | { kind: "staff"; canEdit: boolean; seesNotes: boolean }
-  | { kind: "audience"; audiences: readonly ScheduleAudience[] };
+  | {
+      kind: "audience";
+      audiences: readonly ScheduleAudience[];
+      seesWhileNotVisible?: boolean;
+    };
 
 /** `HH:MM:SS` from Postgres -> `HH:MM`. */
 export const trimTime = (time: string | null): string | null =>
@@ -191,7 +196,7 @@ export interface ProjectionInput {
  * The reader's view of the Schedule: the entries they may see, grouped by
  * date with Day labels and marks. A date with no visible entries is not shown,
  * entries outside the period are Staff-only, and while the Schedule is not
- * `visible` only Staff see anything.
+ * `visible` only Staff and jurors see anything.
  */
 export function projectSchedule(input: ProjectionInput): ScheduleView {
   const { event, schedule, reader, now } = input;
@@ -200,7 +205,10 @@ export function projectSchedule(input: ProjectionInput): ScheduleView {
   const today = sofiaDateOf(now);
   const locationNames = new Map(input.locations.map((l) => [l.id, l.name]));
 
-  const open = staff || (schedule?.visible ?? false);
+  const open =
+    staff ||
+    (reader.kind === "audience" && reader.seesWhileNotVisible === true) ||
+    (schedule?.visible ?? false);
   // Entries outside the period are kept for Staff only (flagged); jurors and
   // the Portal never see them.
   const entries = open
