@@ -130,6 +130,36 @@ describe("protocol data", () => {
     expect(data.unfinishedDraftCount).toBe(1);
   });
 
+  test("every juror assigned to the category or the age group is listed, assignments to other age groups or categories are not", async () => {
+    const opts = {
+      registrations: [{ ...people[0], subcategoryId: "s1" }, people[1], people[2]],
+      criteria: [crit("a")],
+      subcategories: [
+        { id: "s1", categoryId: "cat", name: "Малки" },
+        { id: "s2", categoryId: "cat", name: "Големи" },
+      ],
+      jurors: {
+        j1: { name: "Анна" },
+        j2: { name: "Борис" },
+        j3: { name: "Васил" },
+        j4: { name: "Галя" },
+        j5: { name: "Дора" },
+      },
+      assignments: [
+        { juror: "j1" },
+        { juror: "j2", subcategoryId: "s1", phaseId: "p9" },
+        { juror: "j3", subcategoryId: "s2" },
+        { juror: "j4", categoryId: "other" },
+      ],
+      scores: [{ r: "r1", c: "a", juror: "j5", value: 7 }],
+    } satisfies WorldOptions;
+    const small = await load(opts, "s1");
+    expect(small.jurors.map((j) => j.subject)).toEqual(["j1", "j2", "j5"]);
+    expect(small.jurors.find((j) => j.subject === "j1")!.rows).toEqual([]);
+    const whole = await load(opts);
+    expect(whole.jurors.map((j) => j.subject)).toEqual(["j1", "j5"]);
+  });
+
   test("group category: every member on a row with the group's place; juror places count groups", async () => {
     const data = await load({
       categories: [{ id: "cat", name: "Отбори", isGroup: true }],

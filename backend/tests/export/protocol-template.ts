@@ -38,7 +38,12 @@ export async function buildTemplate(options: TemplateOptions = {}): Promise<Uint
         fitToHeight: 0,
         ...(name === "Жури" ? { paperSize: 5 as never } : {}),
       },
-      headerFooter: name === "Публичен" ? {} : { oddFooter: "&CЖури: {{ Име на журито }}" },
+      headerFooter:
+        name === "Публичен"
+          ? {}
+          : name === "Общ"
+            ? { oddFooter: "&C{{категория}}" }
+            : { oddFooter: "&CЖури: {{ Име на журито }}" },
     });
     ws.getColumn(1).width = 8;
     ws.getColumn(2).width = 30;

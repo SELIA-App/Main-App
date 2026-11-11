@@ -163,7 +163,11 @@ export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnaly
       const def = MARKERS[marker];
       const where = `${sheet}, колонтитул`;
       if (!def) issues.push(`${where}: непознат маркер „${braced(marker)}“.`);
-      else if (!HEADER_FOOTER_MARKERS.has(marker) || !def.sheets.includes(kind)) {
+      else if (kind === "overall" && marker === "име на журито") {
+        issues.push(
+          `${where}: „${braced(marker)}“ не може да е в колонтитул на листа „${SHEET_NAMES.overall}“, защото в него има много журита. Поставете го в редовете за подпис под таблицата или го използвайте в колонтитула на листа „${SHEET_NAMES.juror}“.`,
+        );
+      } else if (!HEADER_FOOTER_MARKERS.has(marker) || !def.sheets.includes(kind)) {
         issues.push(`${where}: маркерът „${braced(marker)}“ не може да е в колонтитул на този лист.`);
       }
     }

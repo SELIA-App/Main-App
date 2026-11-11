@@ -341,8 +341,8 @@ function renderSheet(
   const mapRowTop = (t: number) => topOf.get(t) ?? outRows.length + 1;
   const mapRowBottom = (t: number) => bottomOf.get(t) ?? outRows.length;
 
-  // Header facts; the footer shows the juror once, or all of them in „Общ“.
-  const jurorNames = jurors.map((j) => j.name);
+  // Header facts; the juror's name fills the signature rows of „Общ“ (per juror) and the „Жури“ footer
+  // (the template check allows it in no other header or footer).
   const baseHeader: Record<string, MarkerValue> = {
     "категория": data.scope.categoryName,
     "възрастова група": data.scope.subcategoryName ?? "",
@@ -351,7 +351,7 @@ function renderSheet(
     ...baseHeader,
     ...(kind === "public" ? {} : { "име на журито": name ?? "" }),
   });
-  const footerHeader = headerOf(kind === "juror" ? juror?.name : jurorNames.join(", "));
+  const footerHeader = headerOf(juror?.name);
 
   const replaceInFooter = (text: unknown) =>
     typeof text === "string"

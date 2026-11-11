@@ -99,6 +99,66 @@ describe("protocol export", () => {
     expect(issues).toContain("Липсва лист „Жури“.");
   });
 
+  test("„Жури“ is always required, even when no juror has anything finished", async () => {
+    const template = await buildTemplate({ skip: ["Жури"] });
+    const error = await run(world({ scores: [], jurors: {} }), template).catch((e) => e);
+    expect(error).toBeInstanceOf(ProtocolTemplateError);
+    expect(error.issues).toContain("Липсва лист „Жури“.");
+  });
+
+  test("the juror's name in the footer of „Общ“ is a template problem", async () => {
+    const template = await buildTemplate({
+      tweak: (wb) => {
+        wb.getWorksheet("Общ")!.headerFooter.oddFooter = "&CЖури: {{име на журито}}";
+        wb.getWorksheet("Публичен")!.getCell("H2").value = "{{резултат на журито}}";
+      },
+    });
+    const error = await run(world(), template).catch((e) => e);
+    expect(error).toBeInstanceOf(ProtocolTemplateError);
+    const issues = error.issues as string[];
+    expect(issues).toHaveLength(2);
+    expect(
+      issues.some(
+        (i) =>
+          i.includes("„Общ“, колонтитул") &&
+          i.includes("{{име на журито}}") &&
+          i.includes("много журита") &&
+          i.includes("редовете за подпис"),
+      ),
+    ).toBe(true);
+  });
+
+  test("a juror assigned to the category without scores gets an empty sheet and a signature", async () => {
+    const { wb } = await run(
+      world({
+        jurors: { ja: { name: "Борис Бояджиев" }, jb: { name: "Анна Андонова" }, jc: { name: "Васил Василев" } },
+        assignments: [{ juror: "jc" }, { juror: "ja" }],
+      }),
+      await buildTemplate(),
+    );
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      "Публичен Програмиране",
+      "Общ Програмиране",
+      "Жури Андонова Програмиране",
+      "Жури Бояджиев Програмиране",
+      "Жури Василев Програмиране",
+    ]);
+    const overall = wb.getWorksheet("Общ Програмиране")!;
+    expect(col(overall, "A", 10, 16)).toEqual([
+      "Оценил:",
+      "Анна Андонова",
+      "Оценил:",
+      "Борис Бояджиев",
+      "Оценил:",
+      "Васил Василев",
+      "Край на протокола",
+    ]);
+    const empty = wb.getWorksheet("Жури Василев Програмиране")!;
+    // No participant rows: the table is empty, the signature follows the header.
+    expect(col(empty, "A", 4, 6)).toEqual([null, "Оценил:", "Васил Василев"]);
+    expect(empty.headerFooter.oddFooter).toBe("&CЖури: Васил Василев");
+  });
+
   test("a file that is not an Excel file is a template problem", async () => {
     const error = await run(world(), new Uint8Array([1, 2, 3])).catch((e) => e);
     expect(error).toBeInstanceOf(ProtocolTemplateError);
@@ -288,7 +348,7 @@ describe("protocol export", () => {
     const juror = wb.getWorksheet("Жури Андонова Програмиране")!;
     expect(juror.headerFooter.oddFooter).toBe("&CЖури: Анна Андонова");
     const overall = wb.getWorksheet("Общ Програмиране")!;
-    expect(overall.headerFooter.oddFooter).toBe("&CЖури: Анна Андонова, Борис Бояджиев");
+    expect(overall.headerFooter.oddFooter).toBe("&CПрограмиране");
   });
 
   test("a marker split over several rich-text runs is replaced as one", async () => {

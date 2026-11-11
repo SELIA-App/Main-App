@@ -21,7 +21,7 @@ export class ProtocolTemplateError extends DomainError {
 export interface ProtocolSelection extends ProtocolScopeRef {
   /** „Публично“: the sheet „Публичен“. */
   public: boolean;
-  /** „Вътрешно“: „Общ“ and every juror's „Жури“. */
+  /** „Вътрешно“: „Общ“ and „Жури“ of every juror of the scope. */
   internal: boolean;
 }
 
@@ -108,7 +108,7 @@ export async function exportProtocolsFn(
   const { analyses, issues } = analyzeTemplate(template, {
     public: scopes.some((s) => s.public),
     overall: scopes.some((s) => s.internal),
-    juror: scopes.some((s) => s.internal && s.data.jurors.length > 0),
+    juror: scopes.some((s) => s.internal),
   });
   if (issues.length > 0) throw new ProtocolTemplateError(issues);
 

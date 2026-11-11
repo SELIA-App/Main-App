@@ -49,6 +49,8 @@ export interface WorldOptions {
   groups?: { id: string; categoryId: string; name: string }[];
   /** Juror subject → profile name / username. */
   jurors?: Record<string, { name?: string | null; username?: string | null }>;
+  /** Jury assignments: juror subject, category, optional subcategory. */
+  assignments?: { juror: string; categoryId?: string; subcategoryId?: string | null; phaseId?: string | null }[];
   schools?: Record<string, { fullName: string; shortName?: string | null; settlement: string }>;
 }
 
@@ -143,6 +145,16 @@ export function makeWorld(opts: WorldOptions): ProtocolDataDependencies {
             isFinished: s.finished ?? true,
             source: s.source ?? "jury",
           })),
+    },
+    juryAssignmentRepository: {
+      listByEvent: async () =>
+        (opts.assignments ?? []).map((a) => ({
+          eventId: EVENT_ID,
+          categoryId: a.categoryId ?? "cat",
+          subcategoryId: a.subcategoryId ?? null,
+          phaseId: a.phaseId ?? null,
+          jurySubject: a.juror,
+        })),
     },
     eventScoringConfigRepository: {
       findScope: async () => ({ maxExaminers: opts.maxExaminers ?? 1, topN: opts.topN ?? null }),

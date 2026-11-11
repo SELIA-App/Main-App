@@ -3,6 +3,8 @@ import {
   participationIn,
   type ParticipantDirectory,
   type ParticipantProfile,
+  type JuryAssignment,
+  type JuryAssignmentRepository,
   type Registration,
   type SchoolRepository,
 } from "../../../core";
@@ -25,6 +27,7 @@ type ResultsDeps = Parameters<typeof getCategoryResultsFn>[1];
 
 export type ProtocolDataDependencies = ResultsDeps & {
   schoolRepository: Pick<SchoolRepository, "get">;
+  juryAssignmentRepository: Pick<JuryAssignmentRepository, "listByEvent">;
   participantDirectory: Pick<ParticipantDirectory, "ensureAllIds" | "findById">;
 };
 
@@ -63,6 +66,7 @@ export function createProtocolDataSource(
 ) {
   let registrations: Promise<Registration[]> | undefined;
   let notComing: Promise<Set<string>> | undefined;
+  let assignments: Promise<JuryAssignment[]> | undefined;
   let phases: ReturnType<typeof deps.phaseRepository.listByEvent> | undefined;
   let event: ReturnType<typeof deps.eventRepository.get> | undefined;
   const profiles = new Map<string, Promise<ParticipantProfile | null>>();
@@ -76,6 +80,8 @@ export function createProtocolDataSource(
       .then(
         (rows) => new Set(rows.filter((r) => !r.willAttend).map((r) => r.registrationId)),
       ));
+  const loadAssignments = () =>
+    (assignments ??= deps.juryAssignmentRepository.listByEvent(eventId));
   const loadPhases = () => (phases ??= deps.phaseRepository.listByEvent(eventId));
   const loadEvent = () => (event ??= deps.eventRepository.get(eventId));
   const loadProfile = (subject: string) => {
@@ -185,8 +191,17 @@ export function createProtocolDataSource(
       : [];
     const juryScores = scores.filter((s) => s.source === "jury");
 
-    // Jurors are named from their profile (else username), also when they no longer hold the role.
-    const jurorSubjects = [...new Set(juryScores.map((s) => s.jurySubject))];
+    // Every juror assigned to the category (and this age group, if narrowed to one), any phase,
+    // plus anyone who scored here without an assignment. Named from their profile (else username),
+    // also when they no longer hold the role.
+    const assigned = (await loadAssignments())
+      .filter(
+        (a) =>
+          a.categoryId === ref.categoryId &&
+          (a.subcategoryId === null || a.subcategoryId === ref.subcategoryId),
+      )
+      .map((a) => a.jurySubject);
+    const jurorSubjects = [...new Set([...assigned, ...juryScores.map((s) => s.jurySubject)])];
     const jurorNames = new Map<string, string>();
     await deps.participantDirectory.ensureAllIds(jurorSubjects);
     await mapConcurrent(jurorSubjects, 10, async (subject) => {
@@ -224,6 +239,7 @@ export function createProtocolDataSource(
         notComing: notComingIds.has(r.id),
       })),
       juryScores,
+      jurorSubjects,
       jurorNames,
       topNWithoutCurrentPhase,
     });

@@ -24,7 +24,7 @@ CSV with participant codes and no names.
   |---|---|---|
   | „Публичен“ | category + age group | big header, small header, ranking |
   | „Общ“ | category + age group | averages of all jurors, every juror signs |
-  | „Жури“ | juror with finished scores in the category + age group | that juror's points only, only they sign |
+  | „Жури“ | juror of the category + age group (see below) | that juror's points only, only they sign |
 
 - Everything around the table is copied as it is: cell values and rich text,
   fills, merges, row heights and column widths, hyperlinks, pictures anchored
@@ -47,7 +47,8 @@ holding only a numeric marker becomes a number formatted `0.00`.
 | Where | Marker | Публичен | Общ | Жури |
 |---|---|---|---|---|
 | Header | `{{категория}}`, `{{възрастова група}}` | ✓ | ✓ | ✓ |
-| Header / signatures | `{{име на журито}}` | — | ✓ | ✓ |
+| Footer / header | `{{име на журито}}` | — | — | ✓ |
+| Signatures | `{{име на журито}}` | — | ✓ | ✓ |
 | Criterion column | `{{име на критерия}}`, `{{максимални точки на критерия}}` | ✓ | ✓ | ✓ |
 | Criterion column | `{{средни точки по критерия}}` | ✓ | ✓ | — |
 | Criterion column | `{{точки на журито по критерия}}` | — | — | ✓ |
@@ -65,8 +66,15 @@ holding only a numeric marker becomes a number formatted `0.00`.
   an empty row to sign on, a row with `{{име на журито}}`). In „Общ“ the row
   with `{{име на журито}}` and the row right above it repeat for every juror,
   alphabetically; in „Жури“ they are filled once. `{{име на журито}}` in the
-  page footer is filled too, never repeated.
+  page header or footer is allowed only on „Жури“ (filled with that juror);
+  on „Общ“ it is a template problem, as there are many jurors there.
 - The juror's name is their profile name, else their username.
+- **Every juror of the scope is listed**, even with nothing finished (an empty
+  table on „Жури“, a signature in „Общ“), to help debugging. The jurors of a
+  category + age group are those with a jury assignment for the category whose
+  age group is not set or is this one (any phase), plus anyone who has jury
+  scores there without such an assignment. For a group category: the category's
+  assignments. Alphabetical by name, else username.
 - **An unknown marker, a marker on the wrong sheet, or a missing sheet** that
   the selection needs stops the export with every problem listed at once; no
   partial file is downloaded.
@@ -87,7 +95,8 @@ holding only a numeric marker becomes a number formatted `0.00`.
   not turned in or are marked „Няма да дойде“. On „Публичен“ and „Общ“, under
   the ranked, empty place, the text in one merged cell across all point
   columns. The text defaults to „не се явил“ and is editable on every export.
-- **„Жури“ sheet**: only the participants that juror finished; place by that
+- **„Жури“ sheet**: always required in the template when „Вътрешно“ is
+  chosen. Only the participants that juror finished; place by that
   juror's own result (1, 1, 3); drafts not finished are left out and counted in
   the warning.
 - The export warns when the event has no current phase while the category has a

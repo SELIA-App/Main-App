@@ -860,9 +860,9 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
 - `exportProtocolsFn({ eventId, template, absentText, scopes }, deps)` returns
   `{ buffer, filename }` (`протоколи-<event short name>-YYYY-MM-DD_HH-mm.xlsx`,
   the time in Europe/Sofia). A scope is `{ categoryId, subcategoryId | null,
-  public, internal }`; „Вътрешно“ is „Общ“ plus a „Жури“ sheet per juror.
+  public, internal }`; „Вътрешно“ is „Общ“ plus a „Жури“ sheet per juror of the scope (the sheet is always required then).
   A template that cannot be filled (unreadable file, unknown marker, marker on
-  the wrong sheet, a missing sheet the selection needs, a stray row of
+  the wrong sheet, `{{име на журито}}` in the „Общ“ page header or footer, a missing sheet the selection needs, a stray row of
   participant markers, ...) throws `ProtocolTemplateError` (422, `message` plus
   `issues`: one Bulgarian sentence per problem, all of them at once).
 - `getProtocolWarningsFn({ eventId }, deps)` lists every category + age group the
@@ -876,7 +876,10 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   scores, Participant groups, phases and the scoring config (for the Top-N
   warning). `loadProtocolData.ts` does the I/O; `protocolData.ts` is the pure
   builder (ranked, pending, absent rows; per juror their finished participants,
-  own places 1, 1, 3). `markers.ts` holds the marker table (the contract with
+  own places 1, 1, 3). The jurors of a scope are everyone with a jury assignment
+  (`juryAssignmentRepository.listByEvent`) for the category whose subcategory is
+  null or the scope's, in any phase, plus anyone with jury scores in the scope;
+  each gets a „Жури“ sheet and a signature in „Общ“, with no rows if nothing is finished. `markers.ts` holds the marker table (the contract with
   organizers' files: change it together with the sample template and the guide),
   `templateSheet.ts` reads and checks a template sheet, `fillTemplate.ts` copies
   it cell by cell and repeats the sample row, the criterion column and the

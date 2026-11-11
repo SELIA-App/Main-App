@@ -75,7 +75,7 @@ export interface ScopeProtocolData {
   pending: ResultRow[];
   /** „Не се явил“. */
   absent: ParticipantInfo[];
-  /** Jurors with at least one finished participant, alphabetically. */
+  /** Every juror of the scope, alphabetically; one with nothing finished has no rows. */
   jurors: JurorProtocol[];
   /** (juror, participant) pairs with a score still in draft. */
   unfinishedDraftCount: number;
@@ -112,6 +112,8 @@ export interface BuildScopeProtocolInput {
   absentCandidates: AbsentCandidate[];
   /** Jury scores of the scope's participants (finished or draft). */
   juryScores: JuryScoreInput[];
+  /** Jurors assigned to the scope; those with jury scores in it are added. */
+  jurorSubjects: string[];
   /** Juror subject → display name (profile name, else username). */
   jurorNames: Map<string, string>;
   topNWithoutCurrentPhase: boolean;
@@ -257,8 +259,10 @@ export function buildScopeProtocolData(
     finished.set(s.jurySubject, byRegistration);
   }
 
+  const subjects = new Set([...input.jurorSubjects, ...scores.map((s) => s.jurySubject)]);
   const jurors: JurorProtocol[] = [];
-  for (const [subject, byRegistration] of finished) {
+  for (const subject of subjects) {
+    const byRegistration = finished.get(subject) ?? new Map<string, Map<string, number>>();
     const drafts: Omit<JurorRow, "place">[] = [];
     for (const [registrationId, values] of byRegistration) {
       const required = requiredOf.get(registrationId) ?? [];
@@ -269,7 +273,6 @@ export function buildScopeProtocolData(
         result: round2(required.reduce((sum, id) => sum + (values.get(id) ?? 0), 0)),
       });
     }
-    if (drafts.length === 0) continue;
     const places = placesWithSkips(
       drafts.map((d) => ({
         id: d.participant.registrationId,
