@@ -2,6 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { ActionsCell } from "./ActionsCell";
 import { useParticipantSheets } from "./useParticipantSheets";
+import type { CallModule } from "./CallStatusField";
 
 /**
  * The ДЕЙСТВИЯ column (Task 19) on the desk row screens (RegistryPage,
@@ -20,11 +21,19 @@ export function useParticipantActionsColumn(
     withNote?: boolean;
     editFromCard?: boolean;
     additionalCategories?: boolean;
+    callModule?: CallModule;
   } = {},
 ) {
-  const { withNote = false, editFromCard = false, additionalCategories = false } = options;
-  const { mayManage, mayWriteNote, view, edit, note, sheets } =
-    useParticipantSheets(eventId, { withNote, editFromCard, additionalCategories });
+  const {
+    withNote = false,
+    editFromCard = false,
+    additionalCategories = false,
+    callModule,
+  } = options;
+  const { mayManage, mayWriteNote, view, edit, note, sheets } = useParticipantSheets(
+    eventId,
+    { withNote, editFromCard, additionalCategories, callModule },
+  );
 
   // No `accessorFn`: this is a pure action column with nothing to sort by,
   // and `enableSorting: false` keeps it that way explicitly (TanStack already

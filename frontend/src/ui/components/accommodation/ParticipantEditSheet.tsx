@@ -8,6 +8,10 @@ import { qk } from "@/application/queryKeys";
 import { useCategories } from "@/application/events";
 import { useAddParticipation, useRemoveParticipation } from "@/application/participations";
 import { useAdminUpdateRegistration } from "@/application/registrations";
+import {
+  useSetCallStatus,
+  useSetLogisticsCallStatus,
+} from "@/application/accommodation";
 import { useSchoolCities, useSchoolsByCity } from "@/application/schools";
 import { schoolOption } from "@/ui/lib/schoolOption";
 import type {
@@ -20,7 +24,7 @@ import type {
   TshirtSize,
 } from "@/core/entities";
 import type { RegistrationUpdate } from "@/core/ports";
-import type { OperationalParticipantDto } from "@/core/entities/accommodation";
+import type { CallStatus, OperationalParticipantDto } from "@/core/entities/accommodation";
 import { Button } from "@/ui/components/ui/button";
 import { Combobox } from "@/ui/components/ui/combobox";
 import {
@@ -69,7 +73,7 @@ import {
   AdditionalCategoriesEditor,
   type AdditionalCategoriesDraft,
 } from "./AdditionalCategories";
-import { LogisticsCallField } from "./LogisticsCallField";
+import { CallStatusField, type CallModule } from "./CallStatusField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
 import {
   PAYMENT_SECTIONS,
@@ -172,8 +176,10 @@ const errMessage = (e: unknown) =>
  * Names, phone, email, gender and birthdate live in Logto, not this
  * database — they render read-only with a note, never as form fields.
  *
- * „Допълнителни категории“ are only picked in the sheet: „Запази“ applies them
- * after the registration is saved, „Отказ“ drops them.
+ * „Допълнителни категории“ and the call status are only picked in the sheet:
+ * „Запази“ applies them after the registration is saved, „Отказ“ drops them.
+ * `callModule` picks whose call it shows: the desks' (Accommodation) or
+ * Logistics' own (the coach screens).
  *
  * Sends the full derived payload on every submit (not a diff), matching
  * `registrationForm.ts`'s `buildPayload` convention for this same PATCH
@@ -183,14 +189,16 @@ export function ParticipantEditSheet({
   eventId,
   row,
   full,
-  mayWriteLogisticsCall,
+  callModule,
+  mayWriteCall,
   onOpenChange,
   showAdditionalCategories = false,
 }: {
   eventId: string;
   row: OperationalParticipantDto | null;
   full: EventParticipant | undefined;
-  mayWriteLogisticsCall: boolean;
+  callModule: CallModule;
+  mayWriteCall: boolean;
   onOpenChange: (open: boolean) => void;
   /** Shows „Допълнителни категории“; off on the screens that never show them. */
   showAdditionalCategories?: boolean;
@@ -205,7 +213,19 @@ export function ParticipantEditSheet({
     EMPTY_ADDITIONAL_CATEGORIES_DRAFT,
   );
   const [applyingDraft, setApplyingDraft] = useState(false);
-  const saving = update.isPending || applyingDraft;
+  const deskCall = useSetCallStatus(eventId);
+  const logisticsCall = useSetLogisticsCallStatus(eventId);
+  const setCall = callModule === "logistics" ? logisticsCall : deskCall;
+  const savedCall: CallStatus | undefined = row
+    ? callModule === "logistics"
+      ? row.logistics.logisticsCallStatus
+      : row.logistics.callStatus
+    : undefined;
+  const [callDraft, setCallDraft] = useState<CallStatus>("not_called");
+  // Logistics' call is locked while the person is marked „Няма да дойде“.
+  const mayChangeCall =
+    mayWriteCall && (callModule !== "logistics" || row?.logistics.willAttend === true);
+  const saving = update.isPending || applyingDraft || setCall.isPending;
   const categories = useCategories(eventId);
   const cities = useSchoolCities();
 
@@ -218,10 +238,30 @@ export function ParticipantEditSheet({
     if (open) form.reset(toDefaults(full));
   }, [open, full, form]);
 
-  // A new opening starts without picked category changes.
+  // A new opening starts without picked category changes, at the saved call.
   useEffect(() => {
     if (open) setDraft(EMPTY_ADDITIONAL_CATEGORIES_DRAFT);
   }, [open, registrationId]);
+  useEffect(() => {
+    if (open && savedCall) setCallDraft(savedCall);
+    // Only on opening: the draft must not follow the row while it is edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, registrationId]);
+
+  /** Writes the picked call status if it changed. True when nothing failed. */
+  async function applyCall(): Promise<boolean> {
+    if (!row || !mayChangeCall || callDraft === savedCall) return true;
+    try {
+      await setCall.mutateAsync({
+        registrationId: row.registration.id,
+        callStatus: callDraft,
+      });
+      return true;
+    } catch {
+      // The mutation already shows the error; the sheet stays open.
+      return false;
+    }
+  }
 
   /**
    * Applies the picked category changes one by one; what fails stays picked,
@@ -299,6 +339,7 @@ export function ParticipantEditSheet({
             queryKey: qk.accommodationParticipants(eventId),
           });
           if (!(await applyDraft(removeParticipationIds ?? []))) return;
+          if (!(await applyCall())) return;
           toast.success("Регистрацията е обновена");
           onOpenChange(false);
         },
@@ -372,10 +413,11 @@ export function ParticipantEditSheet({
                   </p>
                 </div>
 
-                <LogisticsCallField
-                  eventId={eventId}
-                  row={row}
-                  mayWrite={mayWriteLogisticsCall}
+                <CallStatusField
+                  module={callModule}
+                  value={callDraft}
+                  onChange={setCallDraft}
+                  disabled={!mayChangeCall || saving}
                 />
 
                 <div className="grid gap-4 sm:grid-cols-2">

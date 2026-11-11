@@ -5,10 +5,12 @@ import type { EventParticipant } from "@/core/entities";
 import type { OperationalParticipantDto } from "@/core/entities/accommodation";
 import { ParticipantCardSheet } from "./ParticipantCardSheet";
 import { ParticipantEditSheet } from "./ParticipantEditSheet";
+import type { CallModule } from "./CallStatusField";
 import { StaffNoteDialog } from "./StaffNoteDialog";
 import {
   canEditRegistrations,
   canReadAccommodationFields,
+  canWriteCallStatus,
   canWriteLogisticsCallStatus,
   canWriteStaffNote,
 } from "./scopes";
@@ -41,12 +43,18 @@ export function useParticipantSheets(
      * rooms, hotels or coach screens.
      */
     additionalCategories?: boolean;
+    /**
+     * Whose call the edit sheet changes: the desks' („Обаждане (настаняване)“)
+     * or Logistics' own (the default, as on the coach screens).
+     */
+    callModule?: CallModule;
   } = {},
 ) {
   const {
     withNote = false,
     editFromCard = false,
     additionalCategories = false,
+    callModule = "logistics",
   } = options;
   const me = useMe();
   const mayManage = canEditRegistrations(me.data);
@@ -102,7 +110,12 @@ export function useParticipantSheets(
         eventId={eventId}
         row={editingRow}
         full={fullOf(editingRow)}
-        mayWriteLogisticsCall={canWriteLogisticsCallStatus(me.data)}
+        callModule={callModule}
+        mayWriteCall={
+          callModule === "logistics"
+            ? canWriteLogisticsCallStatus(me.data)
+            : canWriteCallStatus(me.data)
+        }
         showAdditionalCategories={additionalCategories}
         onOpenChange={(open) => {
           if (!open) setEditingRow(null);

@@ -159,7 +159,7 @@ export function BoardingPage() {
 
   const { sheets: participantActionSheets, openCard } = useParticipantActionsColumn(
     eventId,
-    { editFromCard: true },
+    { editFromCard: true, callModule: "logistics" },
   );
 
   const substitutionByReplacementId = useMemo(() => {

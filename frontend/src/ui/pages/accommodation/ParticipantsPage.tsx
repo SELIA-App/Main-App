@@ -74,7 +74,7 @@ export function ParticipantsPage() {
   // `withNote`: legacy's Коментар button (staff-only rooming notes) lives on
   // this screen's ДЕЙСТВИЯ column.
   const { column: actionsColumn, sheets: participantActionSheets } =
-    useParticipantActionsColumn(eventId, { withNote: true });
+    useParticipantActionsColumn(eventId, { withNote: true, callModule: "accommodation" });
 
   // The nav's per-hotel entries arrive as ?hotel=; mirror them into the filter
   // on every change (not just mount), so navigating Beta -> Alpha ->
