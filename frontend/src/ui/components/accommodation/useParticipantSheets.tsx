@@ -45,8 +45,8 @@ export function useParticipantSheets(
     additionalCategories?: boolean;
     /**
      * Whose call the edit sheet changes: the desks' („Обаждане (настаняване)“,
-     * the default on the accommodation screens, which show Logistics' own
-     * read-only) or Logistics' own (the logistics screens).
+     * the default on the accommodation screens) or Logistics' own (the
+     * logistics screens). The other one is shown read-only.
      */
     callModule?: CallModule;
   } = {},
@@ -112,6 +112,7 @@ export function useParticipantSheets(
         row={editingRow}
         full={fullOf(editingRow)}
         callModule={callModule}
+        showAccommodationCall={canReadAccommodationFields(me.data)}
         mayWriteCall={
           callModule === "logistics"
             ? canWriteLogisticsCallStatus(me.data)

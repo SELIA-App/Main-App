@@ -30,14 +30,21 @@ function CallStatusLabel({ status }: { status: CallStatus }) {
   );
 }
 
-/** Logistics' call on the accommodation screens: shown, never changed there. */
-export function LogisticsCallReadOnly({ status }: { status: CallStatus }) {
+/**
+ * The other module's call in the edit sheet (Logistics' on the accommodation
+ * screens, the desks' on the logistics ones): words only, never changed there.
+ */
+export function CallStatusReadOnly({
+  module,
+  status,
+}: {
+  module: CallModule;
+  status: CallStatus;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
-      <span className="text-sm font-medium">{CALL_FIELD_LABELS.logistics}</span>
-      <span className="text-sm">
-        <CallStatusLabel status={status} />
-      </span>
+      <span className="text-sm font-medium">{CALL_FIELD_LABELS[module]}</span>
+      <span className="text-sm">{CALL_STATUS_LABELS[status]}</span>
     </div>
   );
 }

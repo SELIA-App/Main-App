@@ -75,7 +75,7 @@ import {
 } from "./AdditionalCategories";
 import {
   CallStatusField,
-  LogisticsCallReadOnly,
+  CallStatusReadOnly,
   type CallModule,
 } from "./CallStatusField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
@@ -182,8 +182,8 @@ const errMessage = (e: unknown) =>
  *
  * „Допълнителни категории“ and the call status are only picked in the sheet:
  * „Запази“ applies them after the registration is saved, „Отказ“ drops them.
- * `callModule` picks whose call it changes: the desks' (Accommodation, which
- * also shows Logistics' own read-only) or Logistics' own (Logistics).
+ * `callModule` picks whose call it changes: the desks' (Accommodation) or
+ * Logistics' own (Logistics); the other one is shown read-only.
  *
  * Sends the full derived payload on every submit (not a diff), matching
  * `registrationForm.ts`'s `buildPayload` convention for this same PATCH
@@ -195,6 +195,7 @@ export function ParticipantEditSheet({
   full,
   callModule,
   mayWriteCall,
+  showAccommodationCall,
   onOpenChange,
   showAdditionalCategories = false,
 }: {
@@ -203,6 +204,8 @@ export function ParticipantEditSheet({
   full: EventParticipant | undefined;
   callModule: CallModule;
   mayWriteCall: boolean;
+  /** On the logistics screens: whether the desks' call is shown, read-only. */
+  showAccommodationCall: boolean;
   onOpenChange: (open: boolean) => void;
   /** Shows „Допълнителни категории“; off on the screens that never show them. */
   showAdditionalCategories?: boolean;
@@ -424,7 +427,15 @@ export function ParticipantEditSheet({
                   disabled={!mayChangeCall || saving}
                 />
                 {callModule === "accommodation" ? (
-                  <LogisticsCallReadOnly status={row.logistics.logisticsCallStatus} />
+                  <CallStatusReadOnly
+                    module="logistics"
+                    status={row.logistics.logisticsCallStatus}
+                  />
+                ) : showAccommodationCall ? (
+                  <CallStatusReadOnly
+                    module="accommodation"
+                    status={row.logistics.callStatus}
+                  />
                 ) : null}
 
                 <div className="grid gap-4 sm:grid-cols-2">
