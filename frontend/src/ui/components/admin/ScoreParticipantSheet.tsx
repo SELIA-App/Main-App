@@ -258,7 +258,7 @@ export function ScoreParticipantSheet({
             ) : participantCode ? (
               <div>
                 <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                  #{participantCode}
+                  {participantCode}
                 </p>
                 {participantName ? (
                   <p className="text-sm">{participantName}</p>

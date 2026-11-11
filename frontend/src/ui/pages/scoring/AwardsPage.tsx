@@ -43,7 +43,7 @@ interface Person {
 function personOf(row: ParticipantRowDto): Person {
   const { basics } = row;
   return {
-    name: basics.shortName || `#${basics.code}`,
+    name: basics.shortName || String(basics.code),
     grade: basics.grade,
     school: basics.school?.name ?? "",
     city: basics.settlement ?? basics.school?.settlement ?? "",

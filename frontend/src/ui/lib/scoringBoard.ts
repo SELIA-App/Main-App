@@ -38,8 +38,8 @@ export const participantLabel = (
   p.group
     ? `групата „${p.group.name}“`
     : p.name
-      ? `#${p.code} · ${p.name}`
-      : `#${p.code}`;
+      ? `${p.code} · ${p.name}`
+      : String(p.code);
 
 /** Tints for Duplicates: participants sharing a total (see `tieGroups`). */
 export const TIE_COLORS = [

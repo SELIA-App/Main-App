@@ -104,8 +104,8 @@ test("search params keep only known values", () => {
   );
   assert.equal(validateScoringSearch({ expanded: "true" }).expanded, true);
   assert.equal(validateScoringSearch({ expanded: "1" }).expanded, undefined);
-  assert.equal(participantLabel({ code: "7", name: null }), "#7");
-  assert.equal(participantLabel({ code: "7", name: "Ана" }), "#7 · Ана");
+  assert.equal(participantLabel({ code: "7", name: null }), "7");
+  assert.equal(participantLabel({ code: "7", name: "Ана" }), "7 · Ана");
 });
 
 test("polled rows replace the board's rows; only the differing ones count as changed", () => {

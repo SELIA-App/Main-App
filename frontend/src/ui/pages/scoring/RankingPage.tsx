@@ -266,7 +266,7 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                 <WarningHint text={GROUP_NOT_COMING_HINT} />
                 <span className="font-medium">{g.name || "Група"}</span>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {g.codes.map((c) => `#${c}`).join(", ")}
+                  {g.codes.map(String).join(", ")}
                 </span>
               </li>
             ))}
@@ -285,12 +285,12 @@ function UnitLabel({ unit, code }: { unit: RankingRow | undefined; code: string 
       <span className="block leading-tight">
         <span className="font-medium">{unit.group.name || "Група"}</span>
         <span className="block font-mono text-xs text-muted-foreground tabular-nums">
-          {unit.group.codes.map((c) => `#${c}`).join(", ")}
+          {unit.group.codes.map(String).join(", ")}
         </span>
       </span>
     );
   }
-  return <span className="font-mono tabular-nums">#{code}</span>;
+  return <span className="font-mono tabular-nums">{code}</span>;
 }
 
 function StatusBadge({ participant }: { participant: ParticipantResultDto }) {

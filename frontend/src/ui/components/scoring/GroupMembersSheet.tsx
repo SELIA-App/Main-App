@@ -38,7 +38,7 @@ export function GroupMembersSheet({
               className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm"
             >
               <span className="font-mono font-medium tabular-nums">
-                #{member.code}
+                {member.code}
               </span>
               <span className="min-w-0 flex-1 truncate">
                 {member.name ?? "—"}
