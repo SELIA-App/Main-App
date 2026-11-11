@@ -26,6 +26,7 @@ import {
   payerSummary,
   paymentLabel,
 } from "./labels";
+import type { CallModule } from "./CallStatusField";
 import { PhoneCell } from "./PhoneCell";
 import { Button } from "@/ui/components/ui/button";
 import { Pencil } from "lucide-react";
@@ -42,7 +43,7 @@ function DefItem({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-/** Logistics' call in words, with the colour of the round toggle on boarding. */
+/** A call in words, with the colour of the screen's round toggle. */
 function CallStatusValue({ status }: { status: CallStatus }) {
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -75,6 +76,7 @@ export function ParticipantCardSheet({
   onOpenChange,
   onEdit,
   showAccommodationCall,
+  callModule,
   showAdditionalCategories = false,
 }: {
   row: OperationalParticipantDto | null;
@@ -85,6 +87,8 @@ export function ParticipantCardSheet({
   onEdit?: () => void;
   /** The desks' call status reaches only those with the Accommodation fields. */
   showAccommodationCall: boolean;
+  /** The screen's own call, shown with its colour; the other one in words only. */
+  callModule: CallModule;
   /**
    * Shows „Допълнителни категории“ (read-only; they change in the edit
    * sheet). Only the Registry turns it on; the participant list, rooms,
@@ -258,12 +262,24 @@ export function ParticipantCardSheet({
                   {showAccommodationCall ? (
                     <DefItem
                       label="Обаждане (настаняване)"
-                      value={CALL_STATUS_LABELS[row.logistics.callStatus]}
+                      value={
+                        callModule === "accommodation" ? (
+                          <CallStatusValue status={row.logistics.callStatus} />
+                        ) : (
+                          CALL_STATUS_LABELS[row.logistics.callStatus]
+                        )
+                      }
                     />
                   ) : null}
                   <DefItem
                     label="Обаждане (логистика)"
-                    value={<CallStatusValue status={row.logistics.logisticsCallStatus} />}
+                    value={
+                      callModule === "logistics" ? (
+                        <CallStatusValue status={row.logistics.logisticsCallStatus} />
+                      ) : (
+                        CALL_STATUS_LABELS[row.logistics.logisticsCallStatus]
+                      )
+                    }
                   />
                 </div>
                 {invoiceBlocks.map(([title, invoice]) => (

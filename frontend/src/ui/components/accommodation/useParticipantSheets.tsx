@@ -94,6 +94,7 @@ export function useParticipantSheets(
         full={fullOf(viewingRow)}
         categoryName={categoryName}
         showAccommodationCall={canReadAccommodationFields(me.data)}
+        callModule={callModule}
         showAdditionalCategories={additionalCategories}
         onOpenChange={(open) => {
           if (!open) setViewingRow(null);
