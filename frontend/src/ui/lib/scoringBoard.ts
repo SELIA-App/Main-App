@@ -261,13 +261,13 @@ export function headerLines(name: string): string[] {
   return best ?? [text];
 }
 
-/** Points on screen: always one decimal, as „7,5“ or „8,0“; „—“ for none. */
+/** Points on screen: always two decimals, as „7,50“ or „8,00“; „—“ for none. */
 export const formatPoints = (value: number | null | undefined) =>
   value === null || value === undefined || !Number.isFinite(value)
     ? "—"
     : value.toLocaleString("bg-BG", {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
       });
 
 /**
@@ -287,5 +287,6 @@ export function pointsError(raw: string, max: number): string | null {
   return null;
 }
 
+/** A limit in an input hint („Най-много 12 точки“), not a result: no forced decimals. */
 const formatPlain = (value: number) =>
   value.toLocaleString("bg-BG", { maximumFractionDigits: 2 });

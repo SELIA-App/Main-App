@@ -181,8 +181,8 @@ test("an invalid points value says why; the value itself is left as typed", () =
   assert.equal(pointsError("13", 12), "Най-много 12 точки за този критерий.");
   assert.equal(pointsError("-1", 12), "Точките не могат да са по-малко от 0.");
   assert.equal(pointsError("7.25", 12), "Най-много един знак след запетаята, например 7,3.");
-  assert.equal(formatPoints(7), "7,0");
-  assert.equal(formatPoints(7.25), "7,3");
+  assert.equal(formatPoints(7), "7,00");
+  assert.equal(formatPoints(7.25), "7,25");
   assert.equal(formatPoints(null), "—");
 });
 
