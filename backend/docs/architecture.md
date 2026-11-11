@@ -832,6 +832,39 @@ main participation, without the event's team and jury). A teacher in Анекд�
 therefore has a row in „Не ученици“ and another in Анекдот's tab, with two
 separate marks.
 
+### Protocols
+
+Protocols (GLOSSARY.md) are filled into an Excel template chosen on every export
+([ADR 0015](../../docs/adr/0015-protocols-from-a-template-chosen-on-every-export.md);
+places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
+(there is no HTTP route yet; see `docs/tasks/scoring-exports.md`, steps 6-7):
+
+- `exportProtocolsFn({ eventId, template, absentText, scopes }, deps)` returns
+  `{ buffer, filename }` (`протоколи-<event short name>-YYYY-MM-DD_HH-mm.xlsx`,
+  the time in Europe/Sofia). A scope is `{ categoryId, subcategoryId | null,
+  public, internal }`; „Вътрешно“ is „Общ“ plus a „Жури“ sheet per juror.
+  A template that cannot be filled (unreadable file, unknown marker, marker on
+  the wrong sheet, a missing sheet the selection needs, a stray row of
+  participant markers, ...) throws `ProtocolTemplateError` (422, `message` plus
+  `issues`: one Bulgarian sentence per problem, all of them at once).
+- `getProtocolWarningsFn({ eventId }, deps)` lists every category + age group the
+  dialog offers (a category directly when it is a group category or has no age
+  groups) with `participantCount`, `pendingCount`, `unfinishedDraftCount` and
+  `noCurrentPhaseWithTopN`.
+- Reads: the scope's results from `getCategoryResultsFn` /
+  `getSubcategoryResultsFn` (the engine is not repeated), the event's
+  registrations, the „Няма да дойде“ marks, profiles (names, juror names: profile
+  name, else username) and schools from the directory and repositories, jury
+  scores, Participant groups, phases and the scoring config (for the Top-N
+  warning). `loadProtocolData.ts` does the I/O; `protocolData.ts` is the pure
+  builder (ranked, pending, absent rows; per juror their finished participants,
+  own places 1, 1, 3). `markers.ts` holds the marker table (the contract with
+  organizers' files: change it together with the sample template and the guide),
+  `templateSheet.ts` reads and checks a template sheet, `fillTemplate.ts` copies
+  it cell by cell and repeats the sample row, the criterion column and the
+  signature rows. Absent = active registrations of the scope not turned in, or
+  marked „Няма да дойде“ and without a place; those with a place stay ranked.
+
 ## Adding a new internal module (e.g. scoring, accommodation)
 
 Mirror the registration module as a vertical slice:

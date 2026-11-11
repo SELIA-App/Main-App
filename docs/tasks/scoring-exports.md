@@ -161,7 +161,7 @@ Each step is its own commit; each updates the docs it makes stale.
    (`orderParticipants`). Docs: the Top-N paragraph and results rules in
    `backend/docs/architecture.md`; the rules comment at the top of
    `computeCategoryResults.ts`.
-5. **Filling the template** in `backend/src/app/export/` with ExcelJS:
+5. ~~**Filling the template** in `backend/src/app/export/` with ExcelJS:
    reading the three sheets, validating markers, copying sheets cell by cell
    (values and rich text, styles, merges, heights, widths, pictures once per
    workbook, page setup, print options), repeating the sample row, criterion
@@ -169,7 +169,7 @@ Each step is its own commit; each updates the docs it makes stale.
    Data: results per scope (`getCategoryResultsFn`), each juror's finished
    scores, profiles (names), schools (full and short name, settlement), juror
    names (as `listJudgesFn`). Tests on a made-up template with a made-up logo —
-   never a real contest's.
+   never a real contest's.~~ Done.
 6. **The route**: `POST` with the template as multipart form data and the
    selection, returning the file; `requireAnyScope("scoring:admin",
    "scoring:coordinator")`; validation errors listed in the standard
