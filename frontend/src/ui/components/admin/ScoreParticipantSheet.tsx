@@ -209,6 +209,7 @@ export function ScoreParticipantSheet({
         }
         toast.success("Оценката е коригирана");
         setCorrecting(false);
+        onOpenChange(false);
       },
       onError: (e) => toast.error(errMessage(e)),
     });
