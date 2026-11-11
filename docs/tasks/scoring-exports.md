@@ -170,14 +170,14 @@ Each step is its own commit; each updates the docs it makes stale.
    scores, profiles (names), schools (full and short name, settlement), juror
    names (as `listJudgesFn`). Tests on a made-up template with a made-up logo —
    never a real contest's.~~ Done.
-6. **The route**: `POST` with the template as multipart form data and the
+6. ~~**The route**: `POST` with the template as multipart form data and the
    selection, returning the file; `requireAnyScope("scoring:admin",
    "scoring:coordinator")`; validation errors listed in the standard
    `{ message, issues }`; `describeRoute(...)`; then `bun run gen:api-types`.
    A read route for the dialog's warnings (pending results, unfinished drafts,
    no current phase with a Top-N phase, scopes without participants) if they
    are not already in the results. Docs: `backend/docs/architecture.md`, the
-   scope table and access tiers in `backend/docs/logto-setup.md`.
+   scope table and access tiers in `backend/docs/logto-setup.md`.~~ Done.
 7. **The dialog and the button** „Експорт на протоколи“ on „Класиране“; the CSV
    export in `RankingPage.tsx` goes. A sample template to download
    („Свали примерен шаблон“), with every marker and a placeholder logo.

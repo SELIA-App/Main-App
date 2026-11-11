@@ -11198,6 +11198,46 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: 204;
         };
     };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/events/:eventId/protocols/warnings": {
+        $get: {
+            input: {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                categoryName: string;
+                subcategoryName: string | null;
+                participantCount: number;
+                pendingCount: number;
+                unfinishedDraftCount: number;
+                noCurrentPhaseWithTopN: boolean;
+                categoryId: string;
+                subcategoryId: string | null;
+            }[];
+            outputFormat: "json";
+            status: 200;
+        };
+    };
+} & {
+    "/events/:eventId/protocols": {
+        $post: {
+            input: {
+                form: {
+                    template: z.core.File;
+                    options: string;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: never;
+            outputFormat: "body";
+            status: 200;
+        };
+    };
 }, "/">, "/", "*">;
 /**
  * The end-to-end type of the `/api` sub-app, consumed by the frontend Hono RPC

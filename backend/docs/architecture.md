@@ -837,7 +837,21 @@ separate marks.
 Protocols (GLOSSARY.md) are filled into an Excel template chosen on every export
 ([ADR 0015](../../docs/adr/0015-protocols-from-a-template-chosen-on-every-export.md);
 places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
-(there is no HTTP route yet; see `docs/tasks/scoring-exports.md`, steps 6-7):
+(routes in `http/routes/protocol-routes.ts`, below; the dialog is step 7 of
+`docs/tasks/scoring-exports.md`):
+
+- `GET /events/:eventId/protocols/warnings` returns `getProtocolWarningsFn`'s
+  list as a JSON array; `POST /events/:eventId/protocols` is `multipart/form-data`
+  with `template` (the .xlsx, at most 10 MB: 413 over it, 400 when empty or not
+  `.xlsx`) and `options` (a JSON string: `{ absentText, scopes: [{ categoryId,
+  subcategoryId | null, public, internal }] }`, trimmed `absentText` 1-100
+  characters, at least one scope, each with „Публично“ or „Вътрешно“; else 400
+  `{ message, issues }`). It answers with the workbook
+  (`Content-Disposition: attachment; filename="<ASCII fallback>";
+  filename*=UTF-8''<percent-encoded name>`); 400 for a category or age group not
+  of the event, 404 unknown event, 409 an age group of a group category, 422 a
+  template that cannot be filled (`issues`). Both: `scoring:admin` or
+  `scoring:coordinator`. The audit log keeps the POST without its body.
 
 - `exportProtocolsFn({ eventId, template, absentText, scopes }, deps)` returns
   `{ buffer, filename }` (`протоколи-<event short name>-YYYY-MM-DD_HH-mm.xlsx`,

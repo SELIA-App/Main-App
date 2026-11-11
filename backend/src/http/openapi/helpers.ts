@@ -1,7 +1,7 @@
 import { resolver, type ResolverReturnType, validator } from "hono-openapi";
 import type { ZodType } from "zod";
 import { z } from "zod";
-import { errorSchema } from "./schemas";
+import { errorSchema, errorWithIssuesSchema } from "./schemas";
 
 /**
  * Small builders that keep the per-route `describeRoute(...)` annotations
@@ -33,6 +33,7 @@ export const Tags = {
   logtoNotifications: "Logto notifications",
   schedule: "Schedule",
   team: "Event team",
+  protocols: "Protocols (export)",
 } as const;
 
 /** Bearer (Logto access token) security requirement for protected routes. */
@@ -124,6 +125,22 @@ export function validateQuery<T extends ZodType>(
 }
 
 /**
+ * Validate a `multipart/form-data` (or urlencoded) body against `schema` AND
+ * document it in OpenAPI. The form counterpart of {@link validateJson}: read
+ * with `c.req.valid("form")`; a file field is `z.file()` (documented as a
+ * binary string). On failure: the standard 400 `{ message, issues }`.
+ */
+export function validateForm<T extends ZodType>(
+  schema: T,
+  message = "Невалидни данни в заявката",
+) {
+  return validator("form", schema, (result, c) => {
+    if (result.success) return undefined;
+    return c.json({ message, issues: result.error }, 400);
+  });
+}
+
+/**
  * Validate route parameters against `schema` AND document them in OpenAPI.
  *
  * The path-parameter counterpart of {@link validateJson} and {@link validateQuery}:
@@ -151,6 +168,9 @@ export const errors = {
   403: (why = "Insufficient scope or wrong principal type") =>
     jsonResponse(why, errorSchema),
   404: (what = "Resource") => jsonResponse(`${what} not found`, errorSchema),
+  413: (why = "Request body too large") => jsonResponse(why, errorSchema),
+  422: (why = "The file cannot be processed") =>
+    jsonResponse(why, errorWithIssuesSchema),
   409: (why = "Conflict") => jsonResponse(why, errorSchema),
   500: (why = "Server error") => jsonResponse(why, errorSchema),
   502: (why = "Upstream service failed") => jsonResponse(why, errorSchema),

@@ -43,6 +43,8 @@ const BODY_NOT_RETAINED: { method: string; path: RegExp }[] = [
   { method: "POST", path: /^\/events\/:eventId\/participants$/ },
   // The configured participant table carries the participants' data itself.
   { method: "POST", path: /^\/events\/:eventId\/export\/participant-table$/ },
+  // The protocol export's body is a multipart form with the template file.
+  { method: "POST", path: /^\/events\/:eventId\/protocols$/ },
 ];
 
 /**
