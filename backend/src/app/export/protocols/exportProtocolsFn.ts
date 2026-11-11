@@ -108,7 +108,7 @@ export async function exportProtocolsFn(
   const { analyses, issues } = analyzeTemplate(template, {
     public: scopes.some((s) => s.public),
     overall: scopes.some((s) => s.internal),
-    juror: scopes.some((s) => s.internal),
+    juror: true,
   });
   if (issues.length > 0) throw new ProtocolTemplateError(issues);
 

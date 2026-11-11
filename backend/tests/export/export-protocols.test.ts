@@ -164,8 +164,8 @@ describe("protocol export", () => {
     expect(error).toBeInstanceOf(ProtocolTemplateError);
   });
 
-  test("a sheet the selection does not need may be missing", async () => {
-    const template = await buildTemplate({ skip: ["Общ", "Жури"] });
+  test("„Общ“ may be missing for a public-only export", async () => {
+    const template = await buildTemplate({ skip: ["Общ"] });
     const { wb } = await run(world(), template, [{ ...both, internal: false }]);
     expect(wb.worksheets).toHaveLength(1);
   });

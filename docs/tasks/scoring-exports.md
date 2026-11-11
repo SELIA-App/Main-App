@@ -95,8 +95,8 @@ holding only a numeric marker becomes a number formatted `0.00`.
   not turned in or are marked „Няма да дойде“. On „Публичен“ and „Общ“, under
   the ranked, empty place, the text in one merged cell across all point
   columns. The text defaults to „не се явил“ and is editable on every export.
-- **„Жури“ sheet**: always required in the template when „Вътрешно“ is
-  chosen. Only the participants that juror finished; place by that
+- **„Жури“ sheet**: always required in the template, also for a
+  public-only export („Общ“ is only needed with „Вътрешно“). Only the participants that juror finished; place by that
   juror's own result (1, 1, 3); drafts not finished are left out and counted in
   the warning.
 - The export warns when the event has no current phase while the category has a
