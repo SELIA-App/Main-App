@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { useCategories } from "@/application/events";
+import { canWatchAllScoring, useMe } from "@/application/me";
 import { useSubcategories } from "@/application/categories";
 import { useScoringOverview } from "@/application/scoring";
 import {
@@ -30,11 +31,13 @@ import { awaitingFixGroups, rankingRows, type RankingRow } from "@/ui/lib/rankin
 
 
 /**
- * Ranking of the selected event, with the public CSV export. A juror sees only
- * the categories they are assigned to (the server refuses the rest).
+ * Ranking of the selected event, with the public CSV export for the scoring
+ * admin and coordinators. A juror sees only the categories they are assigned
+ * to (the server refuses the rest) and exports nothing.
  */
 export function RankingPage() {
   const { eventId } = useScopedEvent();
+  const mayExport = canWatchAllScoring(useMe().data);
   const categories = useCategories(eventId || undefined);
   const overview = useScoringOverview(eventId || undefined);
   const allowed = new Set((overview.data?.scopes ?? []).map((s) => s.categoryId));
@@ -77,6 +80,7 @@ export function RankingPage() {
             key={selected.id}
             eventId={eventId}
             category={selected}
+            mayExport={mayExport}
           />
         </>
       )}
@@ -88,9 +92,11 @@ export function RankingPage() {
 function CategoryRanking({
   eventId,
   category,
+  mayExport,
 }: {
   eventId: string;
   category: { id: string; name: string; isGroup?: boolean };
+  mayExport: boolean;
 }) {
   // A division has its own ranking; a group category has none and is ranked whole.
   const isGroup = category.isGroup === true;
@@ -124,7 +130,7 @@ function CategoryRanking({
             </SelectContent>
           </Select>
         ) : null}
-        {active.data ? (
+        {mayExport && active.data ? (
           <Button
             variant="outline"
             className="ml-auto"
