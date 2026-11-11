@@ -50,6 +50,7 @@ import {
 const errMessage = (e: unknown) =>
   e instanceof Error ? e.message : "Възникна неочаквана грешка";
 const NO_GROUP = "__none__";
+const NO_SCHOOL = "__none__";
 
 const NOT_COMING_IN_GROUP =
   "Член на групата е отбелязан „Няма да дойде“. Махнете го от групата, за да може тя да предава и да се оценява.";
@@ -71,6 +72,9 @@ export function GroupsPage() {
   const [search, setSearch] = useState("");
   // Narrows the people by label while forming groups; never changes the groups.
   const [labelFilter, setLabelFilter] = useState(ALL_LABELS);
+  const [schoolFilter, setSchoolFilter] = useState<string | undefined>();
+  // A group's id, NO_GROUP for the people in none, or undefined for everyone.
+  const [groupFilter, setGroupFilter] = useState<string | undefined>();
   const tabs = (categories.data ?? []).filter((c) => c.isGroup);
   const categoryId =
     tabs.find((c) => c.id === selectedId)?.id ?? tabs[0]?.id ?? "";
@@ -98,11 +102,17 @@ export function GroupsPage() {
   );
   // Everyone with a participation in this category; its turn-in is read from
   // that participation, not from the person's main one.
+  const personName = (p: ParticipantRowDto) =>
+    p.basics.shortName || p.basics.name || "";
+  // Those still without a group come first; within each part, by name.
   const memberEntries = categoryMembers(
     participants.data?.participants ?? [],
     categoryId,
-  ).sort((a, b) =>
-    a.row.basics.code.localeCompare(b.row.basics.code, "bg", { numeric: true }),
+  ).sort(
+    (a, b) =>
+      Number(groupOf.has(a.row.id)) - Number(groupOf.has(b.row.id)) ||
+      personName(a.row).localeCompare(personName(b.row), "bg") ||
+      a.row.basics.code.localeCompare(b.row.basics.code, "bg", { numeric: true }),
   );
   const members = memberEntries.map((m) => m.row);
   // Their label in this category helps the jury mix a group (e.g. design and concept).
@@ -122,6 +132,26 @@ export function GroupsPage() {
       ?.registrationIds.some((id) => turnedIn.has(id)) ?? false;
   const lockedGroup = (groupId: string | undefined) =>
     groupId !== undefined && groupTurnedIn(groupId) && !overridesTurnIn;
+  const schoolOptions = [
+    ...new Map(
+      members.flatMap((p) =>
+        p.basics.school ? [[p.basics.school.id, p.basics.school] as const] : [],
+      ),
+    ).values(),
+  ]
+    .sort((a, b) => a.name.localeCompare(b.name, "bg"))
+    .map((school) => ({
+      value: school.id,
+      label: school.settlement ? `${school.name}, ${school.settlement}` : school.name,
+    }));
+  if (members.some((p) => !p.basics.school)) {
+    schoolOptions.push({ value: NO_SCHOOL, label: "Без училище" });
+  }
+  const matchesSchool = (p: ParticipantRowDto) =>
+    schoolFilter === undefined ||
+    (p.basics.school?.id ?? NO_SCHOOL) === schoolFilter;
+  const matchesGroup = (p: ParticipantRowDto) =>
+    groupFilter === undefined || (groupOf.get(p.id) ?? NO_GROUP) === groupFilter;
   const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   // Every token must appear, so "иван 12" or "иван гимназия" narrows.
   const shown = members.filter((p) => {
@@ -137,6 +167,8 @@ export function GroupsPage() {
       .toLowerCase();
     return (
       tokens.every((token) => haystack.includes(token)) &&
+      matchesSchool(p) &&
+      matchesGroup(p) &&
       matchesLabelFilter(labelOf.get(p.id), labelFilter)
     );
   });
@@ -290,6 +322,7 @@ export function GroupsPage() {
             setSelectedId(id);
             setName("");
             setLabelFilter(ALL_LABELS);
+            setGroupFilter(undefined);
           }}
         >
           <ModuleTabsList>
@@ -406,7 +439,34 @@ export function GroupsPage() {
                 onChange: setSearch,
                 placeholder: "Търсене по код, име или училище…",
               }}
+              onClear={
+                search || schoolFilter || groupFilter || labelFilter !== ALL_LABELS
+                  ? () => {
+                      setSearch("");
+                      setSchoolFilter(undefined);
+                      setGroupFilter(undefined);
+                      setLabelFilter(ALL_LABELS);
+                    }
+                  : undefined
+              }
             >
+              <FilterSelect
+                label="Група"
+                allLabel="Всички групи"
+                value={groupFilter}
+                onChange={setGroupFilter}
+                options={[
+                  { value: NO_GROUP, label: "Без група" },
+                  ...(groups.data ?? []).map((g) => ({ value: g.id, label: g.name })),
+                ]}
+              />
+              <FilterSelect
+                label="Училище"
+                allLabel="Всички училища"
+                value={schoolFilter}
+                onChange={setSchoolFilter}
+                options={schoolOptions}
+              />
               {labelNames.length > 0 ? (
                 <FilterSelect
                   label="Етикет"
@@ -428,7 +488,7 @@ export function GroupsPage() {
               emptyLabel={
                 members.length === 0
                   ? "Няма участници в тази категория."
-                  : "Няма участници по това търсене или етикет."
+                  : "Няма участници по това търсене или филтри."
               }
             />
           </section>
