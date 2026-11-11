@@ -61,6 +61,17 @@ export class UniqueConstraintError extends DomainError {
   }
 }
 
+/** A criterion name is already used in the category + age group (any phase). */
+export class CriterionNameTakenError extends DomainError {
+  readonly status = 409 as const;
+
+  constructor(
+    message = "Вече има критерий с това име в тази категория и възрастова група",
+  ) {
+    super(message);
+  }
+}
+
 export class InvalidSubstitutionError extends DomainError {
   readonly status = 400 as const;
 }

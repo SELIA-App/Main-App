@@ -508,6 +508,12 @@ throw domain errors mapped to HTTP `409 Conflict`:
    value (a juror's own or an organizer's correction) is 0…`maxPoints` with at
    most one decimal (`app/scoring/pointsPrecision.ts`); the category's stored
    `pointStep` no longer bounds it and is not shown in Настройка.
+   A criterion name is unique within a category and age group, across phases,
+   ignoring case and surrounding spaces: the unique index `criteria_name_unique`
+   on `(event_id, category_id, subcategory_id, lower(btrim(name)))`, `NULLS NOT
+   DISTINCT` (Postgres 15+). A duplicate is a 409 (`CriterionNameTakenError`),
+   raised in one place, the criterion repository, from the index violation;
+   `syncCriteriaFn` also checks the template up front.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
    Jury assignments may target one phase; a null phase covers all phases.

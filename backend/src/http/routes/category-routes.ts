@@ -56,7 +56,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Category"),
-          409: errors[409]("Criterion has scores"),
+          409: errors[409]("Criterion has scores, or a criterion name is taken in the category"),
         },
       }),
       requireScopes("events:admin"),

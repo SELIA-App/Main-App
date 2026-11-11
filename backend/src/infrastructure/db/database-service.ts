@@ -300,12 +300,16 @@ export function createDatabaseService(db: Executor): DatabaseService {
         "updatedAt" in columns
           ? { ...clean(t, data), updatedAt: new Date() }
           : clean(t, data);
-      const [row] = await db
-        .update(t)
-        .set(payload as never)
-        .where(eq(primaryKeyColumn(t), id))
-        .returning();
-      return (row ?? null) as T | null;
+      try {
+        const [row] = await db
+          .update(t)
+          .set(payload as never)
+          .where(eq(primaryKeyColumn(t), id))
+          .returning();
+        return (row ?? null) as T | null;
+      } catch (error) {
+        throw translateWriteError(error);
+      }
     },
 
     async upsert<T>(

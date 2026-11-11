@@ -510,6 +510,16 @@ export const criteria = pgTable(
   },
   (table) => [
     index("criteria_event_category_idx").on(table.eventId, table.categoryId),
+    // A name is taken once per category + age group, across phases. The
+    // migration adds NULLS NOT DISTINCT (drizzle can't express it on an
+    // index), so a null event (template) or age group still collides. Keep
+    // the migration SQL and this declaration in step.
+    uniqueIndex("criteria_name_unique").on(
+      table.eventId,
+      table.categoryId,
+      table.subcategoryId,
+      sql`lower(btrim(${table.name}))`,
+    ),
   ],
 );
 

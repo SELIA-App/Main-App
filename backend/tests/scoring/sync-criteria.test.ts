@@ -3,12 +3,13 @@ import {
   CriterionInvalidError,
   syncCriteriaFn,
 } from "../../src/app/scoring/syncCriteria";
-import type {
-  CategoryRepository,
-  Criterion,
-  CriterionRepository,
-  Phase,
-  PhaseRepository,
+import {
+  CriterionNameTakenError,
+  type CategoryRepository,
+  type Criterion,
+  type CriterionRepository,
+  type Phase,
+  type PhaseRepository,
 } from "../../src/core";
 
 const ESSAY = "11111111-1111-4111-8111-111111111111";
@@ -47,23 +48,21 @@ function makeDeps(initial: Criterion[] = []) {
 }
 
 describe("syncCriteriaFn", () => {
-  test("the same label may appear once per phase", async () => {
+  test("rejects the same name in two phases of one category", async () => {
     const { rows, deps } = makeDeps();
-    await syncCriteriaFn(
+    const run = syncCriteriaFn(
       {
         eventId: "e1",
         categoryId: "cat",
         criteria: [
           { label: "Граматика", maxPoints: 10, computed: false, phaseId: ESSAY },
-          { label: "Граматика", maxPoints: 20, computed: false, phaseId: TEST },
+          { label: " граматика ", maxPoints: 20, computed: false, phaseId: TEST },
         ],
       },
       deps,
     );
-    expect(rows.map((r) => [r.name, r.phaseId, r.maxPoints])).toEqual([
-      ["Граматика", ESSAY, 10],
-      ["Граматика", TEST, 20],
-    ]);
+    await expect(run).rejects.toBeInstanceOf(CriterionNameTakenError);
+    expect(rows).toEqual([]);
   });
 
   test("moving a criterion to another phase replaces it", async () => {
@@ -105,7 +104,7 @@ describe("syncCriteriaFn", () => {
         },
         deps,
       ),
-    ).rejects.toBeInstanceOf(CriterionInvalidError);
+    ).rejects.toBeInstanceOf(CriterionNameTakenError);
   });
 
   test("rejects a phase from another event, and any phase on a template", async () => {
