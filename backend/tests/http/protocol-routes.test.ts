@@ -138,7 +138,7 @@ describe("POST /events/:eventId/protocols", () => {
       const disposition = response.headers.get("content-disposition")!;
       expect(disposition).toMatch(/^attachment; filename="[\x20-\x7e]+"; filename\*=UTF-8''/);
       const name = decodeURIComponent(disposition.split("filename*=UTF-8''")[1]!);
-      expect(name).toMatch(/^протоколи-ТЕСТ-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.xlsx$/);
+      expect(name).toMatch(/^protocols_test-2026_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.xlsx$/);
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(await response.arrayBuffer());
       expect(workbook.worksheets.map((s) => s.name.split(" ")[0])).toEqual(["Публичен"]);

@@ -115,7 +115,7 @@ holding only a numeric marker becomes a number formatted `0.00`.
   with „Няма участници“.
 - One file, sheets grouped by category + age group: „Публичен“, „Общ“, then the
   jurors alphabetically; sheet names shortened to Excel's 31 characters.
-- File name: `протоколи-<event short name>-2026-11-11_21-54.xlsx`, ISO date and
+- File name: `protocols_<event slug>_2026-11-11_21-54.xlsx`, ISO date and
   time in Bulgarian time, so the files sort by when they were made.
 
 ## Changes around it

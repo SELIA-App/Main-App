@@ -165,6 +165,7 @@ export function makeWorld(opts: WorldOptions): ProtocolDataDependencies {
       get: async () => ({
         id: EVENT_ID,
         shortName: "ТЕСТ",
+        slug: "test-2026",
         currentPhaseId: opts.currentPhaseId ?? null,
       }),
     },

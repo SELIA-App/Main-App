@@ -45,8 +45,8 @@ export interface ExportProtocolsResult {
 
 const TIME_ZONE = "Europe/Sofia";
 
-/** `протоколи-<event short name>-2026-11-11_21-54.xlsx`, the time in Bulgarian time. */
-export function protocolsFilename(shortName: string, now: Date): string {
+/** `protocols_<event slug>_2026-11-11_21-54.xlsx`, the time in Bulgarian time. */
+export function protocolsFilename(slug: string, now: Date): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-GB", {
       timeZone: TIME_ZONE,
@@ -60,8 +60,8 @@ export function protocolsFilename(shortName: string, now: Date): string {
       .formatToParts(now)
       .map((p) => [p.type, p.value]),
   );
-  const safe = shortName.replace(/[\\/:*?"<>|\s]+/g, "-");
-  return `протоколи-${safe}-${parts.year}-${parts.month}-${parts.day}_${parts.hour}-${parts.minute}.xlsx`;
+  const safe = slug.replace(/[\\/:*?"<>|\s]+/g, "-");
+  return `protocols_${safe}_${parts.year}-${parts.month}-${parts.day}_${parts.hour}-${parts.minute}.xlsx`;
 }
 
 /**
@@ -120,6 +120,6 @@ export async function exportProtocolsFn(
   const buffer = await workbook.xlsx.writeBuffer();
   return {
     buffer: new Uint8Array(buffer),
-    filename: protocolsFilename(event.shortName, now),
+    filename: protocolsFilename(event.slug || event.id, now),
   };
 }

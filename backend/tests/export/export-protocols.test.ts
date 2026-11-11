@@ -72,10 +72,10 @@ const col = (ws: ExcelJS.Worksheet, c: string, from: number, to: number) =>
 
 describe("protocol export", () => {
   test("names the file with the Sofia time", () => {
-    expect(protocolsFilename("ТЕСТ", NOW)).toBe("протоколи-ТЕСТ-2026-11-11_21-54.xlsx");
+    expect(protocolsFilename("test-2026", NOW)).toBe("protocols_test-2026_2026-11-11_21-54.xlsx");
     // Summer time (UTC+3) and a date that changes in Sofia.
-    expect(protocolsFilename("ТЕСТ", new Date("2026-07-01T22:30:00Z"))).toBe(
-      "протоколи-ТЕСТ-2026-07-02_01-30.xlsx",
+    expect(protocolsFilename("test-2026", new Date("2026-07-01T22:30:00Z"))).toBe(
+      "protocols_test-2026_2026-07-02_01-30.xlsx",
     );
   });
 
