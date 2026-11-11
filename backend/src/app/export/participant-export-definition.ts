@@ -307,7 +307,7 @@ export const participantExportColumns: ExportColumn<ParticipantExportRow>[] = [
   },
   {
     id: "subcategoryName",
-    label: "Възрастова група / Подкатегория",
+    label: "Възрастова група",
     group: "competition",
     width: 24,
     defaultSelected: true,
@@ -668,7 +668,7 @@ export const PARTICIPANT_EXPORT_PRESETS: ParticipantExportPreset[] = [
     id: "certificates",
     name: "Грамоти & Сертификати",
     description:
-      "Трите имена, училище, населено място, категория, подкатегория, клас и роля",
+      "Трите имена, училище, населено място, категория, възрастова група, клас и роля",
     columns: [
       "name",
       "schoolFullName",

@@ -89,8 +89,8 @@ One person on an Event team.
 _Avoid_: Staff member (unless they also are Staff), volunteer
 
 **Subcategory**:
-A grade bracket within a category (e.g. „8–9 клас“), configured together with the category. A student does not pick it: it is derived automatically from their grade.
-_Avoid_: Age group (as a separate concept)
+A grade bracket within a category (e.g. „8–9 клас“), configured together with the category. A student does not pick it: it is derived automatically from their grade. In the UI and in protocols: „Възрастова група“.
+_Avoid_: Age group (as a separate concept, in code and docs), „Подкатегория“ (on screen)
 
 ## On-site
 

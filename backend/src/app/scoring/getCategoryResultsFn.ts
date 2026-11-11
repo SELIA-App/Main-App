@@ -25,7 +25,7 @@ import { getTopNQualification, groupOfRegistrations } from "./topNQualification"
 
 export class SubcategoryNotFoundError extends DomainError {
   readonly status = 404 as const;
-  constructor(message = "Подкатегорията не е намерена") {
+  constructor(message = "Възрастовата група не е намерена") {
     super(message);
   }
 }
@@ -34,7 +34,7 @@ export class SubcategoryNotFoundError extends DomainError {
 export class GroupCategorySubcategoryResultsError extends DomainError {
   readonly status = 409 as const;
   constructor(
-    message = "Груповата категория се класира само като цяло, не по подкатегории.",
+    message = "Груповата категория се класира само като цяло, не по възрастови групи.",
   ) {
     super(message);
   }

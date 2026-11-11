@@ -187,7 +187,7 @@ function CategoryAwards({
         {picker}
         {division && (
           <Select value={division.id} onValueChange={setDivisionId}>
-            <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Подкатегория">
+            <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Възрастова група">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -25,7 +25,7 @@ export class CategoryKindLockedError extends DomainError {
 export class GroupCategorySubcategorySettingsError extends DomainError {
   readonly status = 409 as const;
   constructor(
-    message = "Груповата категория има само критерии и настройки за цялата категория, не за подкатегория.",
+    message = "Груповата категория има само критерии и настройки за цялата категория, не за възрастова група.",
   ) {
     super(message);
   }

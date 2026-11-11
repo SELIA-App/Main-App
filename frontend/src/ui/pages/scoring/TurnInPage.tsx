@@ -378,8 +378,8 @@ export function TurnInPage() {
         ) : null}
         {subcategoryOptions.length > 0 ? (
           <FilterSelect
-            label="Подкатегория"
-            allLabel="Всички подкатегории"
+            label="Възрастова група"
+            allLabel="Всички възрастови групи"
             value={filters.subcategoryId}
             onChange={(subcategoryId) => set({ subcategoryId })}
             options={subcategoryOptions}

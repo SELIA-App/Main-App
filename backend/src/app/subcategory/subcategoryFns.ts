@@ -12,7 +12,7 @@ export class SubcategoryHasRegistrationsError extends DomainError {
   readonly status = 409 as const;
 
   constructor(
-    message = "Подкатегорията има регистрирани участници и не може да бъде изтрита",
+    message = "Възрастовата група има регистрирани участници и не може да бъде изтрита",
   ) {
     super(message);
   }

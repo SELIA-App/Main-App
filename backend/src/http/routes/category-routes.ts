@@ -193,7 +193,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
         },
       }),
       requireScopes("events:admin"),
-      validateJson(createSubcategoryBodySchema, "Невалидни данни за подкатегория"),
+      validateJson(createSubcategoryBodySchema, "Невалидни данни за възрастова група"),
       async (c) => {
         const subcategory = await createSubcategoryFn(
           { categoryId: c.req.param("categoryId"), ...c.req.valid("json") },
@@ -221,11 +221,11 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           401: errors[401](),
           403: errors[403](),
           404: errors[404]("Subcategory"),
-          409: errors[409]("Подкатегорията има регистрирани участници"),
+          409: errors[409]("Възрастовата група има регистрирани участници"),
         },
       }),
       requireScopes("events:admin"),
-      validateJson(updateSubcategoryBodySchema, "Невалидни данни за подкатегория"),
+      validateJson(updateSubcategoryBodySchema, "Невалидни данни за възрастова група"),
       async (c) => {
         const subcategory = await updateSubcategoryFn(
           { id: c.req.param("id"), input: c.req.valid("json") },
@@ -236,7 +236,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           },
         );
         if (!subcategory) {
-          return c.json({ message: "Подкатегорията не е намерена" }, 404);
+          return c.json({ message: "Възрастовата група не е намерена" }, 404);
         }
         return c.json({ subcategory });
       },
@@ -254,7 +254,7 @@ export function categoryRoutes(dependencies: ServerDependencies) {
           204: noContent,
           401: errors[401](),
           403: errors[403](),
-          409: errors[409]("Подкатегорията има регистрирани участници"),
+          409: errors[409]("Възрастовата група има регистрирани участници"),
         },
       }),
       requireScopes("events:admin"),

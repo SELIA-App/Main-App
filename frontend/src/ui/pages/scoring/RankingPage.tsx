@@ -118,7 +118,7 @@ function CategoryRanking({
       <div className="flex flex-wrap items-center gap-3">
         {division ? (
           <Select value={division.id} onValueChange={setDivisionId}>
-            <SelectTrigger className="w-56 bg-card" aria-label="Подкатегория">
+            <SelectTrigger className="w-56 bg-card" aria-label="Възрастова група">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

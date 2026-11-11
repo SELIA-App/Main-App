@@ -315,7 +315,7 @@ export function ScoringBoardTable({
                 </button>
               </TableHead>
               <TableHead>Име</TableHead>
-              {showSubcategory && <TableHead>Подкатегория</TableHead>}
+              {showSubcategory && <TableHead>Възрастова група</TableHead>}
               {showLabel && <TableHead>Етикет</TableHead>}
               {board.criteria.map((c) => (
                 <TableHead

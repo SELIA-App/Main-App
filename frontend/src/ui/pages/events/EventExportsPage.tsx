@@ -207,7 +207,7 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "region", label: "Област", group: "academic", groupLabel: "Училище и клас", defaultSelected: false },
   { id: "grade", label: "Клас", group: "academic", groupLabel: "Училище и клас", defaultSelected: true },
   { id: "categoryName", label: "Категория", group: "competition", groupLabel: "Състезание", defaultSelected: true },
-  { id: "subcategoryName", label: "Възрастова група / Подкатегория", group: "competition", groupLabel: "Състезание", defaultSelected: true },
+  { id: "subcategoryName", label: "Възрастова група", group: "competition", groupLabel: "Състезание", defaultSelected: true },
   { id: "teacherSubject", label: "Учебен предмет", group: "competition", groupLabel: "Състезание", defaultSelected: false },
   { id: "diet", label: "Меню / Хранене", group: "preferences", groupLabel: "Предпочитания и логистика", defaultSelected: false },
   { id: "tshirtSize", label: "Размер тениска", group: "preferences", groupLabel: "Предпочитания и логистика", defaultSelected: false },
