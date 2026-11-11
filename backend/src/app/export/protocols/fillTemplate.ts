@@ -20,6 +20,7 @@ import {
   cellText,
   columnLetters,
   parseRange,
+  signatureLayout,
   type Rect,
   type SheetAnalysis,
 } from "./templateSheet";
@@ -184,13 +185,16 @@ interface OutRow {
   seg: number;
   rep: number;
   data?: DataRow;
-  juror?: JurorProtocol;
+  /** The jurors signing in this row, left to right (one, or none when the scope has no jurors). */
+  slots?: (JurorProtocol | undefined)[];
 }
 
 interface Segment {
   rows: number[];
   reps: number;
   role: "plain" | "data" | "block";
+  /** A block's jurors per repetition: 1 below each other, more side by side. */
+  perRow?: number;
 }
 
 interface RectPlan extends Rect {
@@ -294,14 +298,23 @@ function renderSheet(
   // Which template rows come out how many times.
   const maxRow = analysis.maxRow;
   const segments: Segment[] = [];
-  const push = (rows: number[], reps: number, role: Segment["role"]) => {
-    if (rows.length) segments.push({ rows, reps, role });
+  const push = (rows: number[], reps: number, role: Segment["role"], perRow?: number) => {
+    if (rows.length) segments.push({ rows, reps, role, perRow });
   };
+  // „Общ“ signatures: side by side as many as fit the table's width, else one below the other.
+  const layout = kind === "overall" && nameRow !== null ? signatureLayout(analysis) : null;
+  const blockLeft = layout ? colStart(layout.left) : 0;
+  const blockWidth = layout ? colEnd(layout.right) - blockLeft + 1 : 0;
+  const perRow =
+    layout?.horizontal
+      ? Math.max(1, Math.floor((colEnd(layout.tableRight) - blockLeft + 1) / blockWidth))
+      : 1;
+  const horizontal = layout?.horizontal === true;
   push(range(1, sampleRow - 1), 1, "plain");
   push([sampleRow], dataRows.length, "data");
   if (kind === "overall" && nameRow !== null) {
     push(range(sampleRow + 1, nameRow - 2), 1, "plain");
-    push([nameRow - 1, nameRow], Math.max(jurors.length, 1), "block");
+    push([nameRow - 1, nameRow], Math.max(Math.ceil(jurors.length / perRow), 1), "block", perRow);
     push(range(nameRow + 1, maxRow), 1, "plain");
   } else {
     push(range(sampleRow + 1, maxRow), 1, "plain");
@@ -329,7 +342,12 @@ function renderSheet(
           seg: si,
           rep,
           data: seg.role === "data" ? dataRows[rep] : undefined,
-          juror: seg.role === "block" ? jurors[rep] : undefined,
+          slots:
+            seg.role === "block"
+              ? Array.from({ length: Math.max(Math.min(perRow, jurors.length - rep * perRow), 1) }, (_, k) =>
+                  jurors[rep * perRow + k],
+                )
+              : undefined,
         });
         const index = outRows.length;
         occ.set(`${t}:${rep}`, index);
@@ -421,29 +439,40 @@ function renderSheet(
     const orow = ws.getRow(rowNumber);
     if (trow.height !== undefined) orow.height = trow.height;
     if (trow.hidden) orow.hidden = true;
-    const header = headerOf(spec.juror?.name ?? juror?.name);
     if (spec.data) dataOutRows.push(rowNumber);
     const absent = spec.data?.kind === "absent";
 
-    for (let c = 1; c <= maxCol; c++) {
-      const tcell = trow.findCell(c);
-      if (!tcell) continue;
-      const isSlave = tcell.type === ExcelJS.ValueType.Merge;
-      colTargets(c).forEach((target, k) => {
-        const ctx: Context = {
-          header,
-          row: spec.data,
-          criterion: critCol !== null && c === critCol ? criteria[k] : undefined,
-        };
-        const { value, numFmt } = isSlave
-          ? { value: null as ExcelJS.CellValue, numFmt: undefined }
-          : fillValue(tcell.value, (name) => resolveMarker(name, ctx));
-        const style = clone(tcell.style) as Partial<ExcelJS.Style>;
-        if (numFmt) style.numFmt = numFmt;
-        const ocell = orow.getCell(target);
-        ocell.style = style;
-        if (!isSlave) ocell.value = value;
-      });
+    // Side by side, the jurors after the first copy only the name block; what is left or right of it
+    // („Оценил:“) stays in the first row pair.
+    const onlyBlock = horizontal && spec.slots !== undefined && spec.rep > 0;
+    const copies = spec.slots ? spec.slots.length : 1;
+    for (let slot = 0; slot < copies; slot++) {
+      const shift = slot * blockWidth;
+      const header = headerOf(spec.slots ? spec.slots[slot]?.name : juror?.name);
+      for (let c = 1; c <= maxCol; c++) {
+        const inBlock = layout !== null && c >= layout.left && c <= layout.right;
+        if (slot > 0 || onlyBlock) {
+          if (!inBlock) continue;
+        }
+        const tcell = trow.findCell(c);
+        if (!tcell) continue;
+        const isSlave = tcell.type === ExcelJS.ValueType.Merge;
+        colTargets(c).forEach((target, k) => {
+          const ctx: Context = {
+            header,
+            row: spec.data,
+            criterion: critCol !== null && c === critCol ? criteria[k] : undefined,
+          };
+          const { value, numFmt } = isSlave
+            ? { value: null as ExcelJS.CellValue, numFmt: undefined }
+            : fillValue(tcell.value, (name) => resolveMarker(name, ctx));
+          const style = clone(tcell.style) as Partial<ExcelJS.Style>;
+          if (numFmt) style.numFmt = numFmt;
+          const ocell = orow.getCell(target + shift);
+          ocell.style = style;
+          if (!isSlave) ocell.value = value;
+        });
+      }
     }
 
     if (absent && pointLeft !== null && pointRight !== null && pointRight >= pointLeft) {
@@ -463,6 +492,27 @@ function renderSheet(
         ? range(critCol, critCol + n - 1).map((c) => [c, c])
         : [[colStart(m.left), colEnd(m.right)]];
     const first = segOf.get(m.top);
+    if (
+      horizontal &&
+      layout &&
+      first !== undefined &&
+      segments[first]!.role === "block" &&
+      range(m.top, m.bottom).every((t) => segOf.get(t) === first)
+    ) {
+      const [left, right] = columns[0]!;
+      const inBlock = m.left >= layout.left && m.right <= layout.right;
+      const reps = inBlock ? segments[first]!.reps : 1;
+      for (let rep = 0; rep < reps; rep++) {
+        const top = occ.get(`${m.top}:${rep}`)!;
+        const bottom = occ.get(`${m.bottom}:${rep}`)!;
+        const slots = outRows[top - 1]!.slots?.length ?? 1;
+        for (let slot = 0; slot < (inBlock ? slots : 1); slot++) {
+          const shift = slot * blockWidth;
+          rects.push({ top, bottom, left: left + shift, right: right + shift, priority: 1 });
+        }
+      }
+      continue;
+    }
     const sameSegment = first !== undefined && range(m.top, m.bottom).every((t) => segOf.get(t) === first);
     const rowSpans: [number, number][] = [];
     if (sameSegment) {

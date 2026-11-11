@@ -64,8 +64,17 @@ holding only a numeric marker becomes a number formatted `0.00`.
   {{максимални точки на критерия}})“).
 - **Signatures** are rows under the table written in the template („Оценил:“,
   an empty row to sign on, a row with `{{име на журито}}`). In „Общ“ the row
-  with `{{име на журито}}` and the row right above it repeat for every juror,
-  alphabetically; in „Жури“ they are filled once. `{{име на журито}}` in the
+  with `{{име на журито}}` and the row right above it (the sign-on line) are a
+  block repeated for every juror, alphabetically; in „Жури“ they are filled
+  once. The template chooses the direction: the table's columns are those of
+  the sample row that hold a value or a border; if the name cell (one cell or a
+  merge) does not cover all of them, jurors go side by side (juror 1 in the
+  name cell's place, the next one to its right, and so on; the sign-on cell
+  above is copied with it, style and merges), and when the next block would pass
+  the table's last column a new pair of rows starts below, from the name cell's
+  column. Text left of the name cell („Оценил:“) stays once, in the first pair.
+  If the name cell covers the whole table width, the block repeats downwards.
+  Column widths are never changed. `{{име на журито}}` in the
   page header or footer is allowed only on „Жури“ (filled with that juror);
   on „Общ“ it is a template problem, as there are many jurors there.
 - The juror's name is their profile name, else their username.

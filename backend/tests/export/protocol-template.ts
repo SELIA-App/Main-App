@@ -89,6 +89,8 @@ export async function buildTemplate(options: TemplateOptions = {}): Promise<Uint
     } else {
       ws.getCell("A6").value = "Оценил:";
       ws.getCell("A7").value = "{{име на журито}}";
+      // Across the whole table, so the jurors of „Общ“ go one below the other.
+      if (name === "Общ") ws.mergeCells("A7:F7");
       ws.getCell("A8").value = "Край на протокола";
       ws.addImage(logo, { tl: { col: 5, row: 8 } as never, ext: { width: 20, height: 20 } });
     }

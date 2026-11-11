@@ -883,7 +883,9 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   organizers' files: change it together with the sample template and the guide),
   `templateSheet.ts` reads and checks a template sheet, `fillTemplate.ts` copies
   it cell by cell and repeats the sample row, the criterion column and the
-  signature rows. Absent = active registrations of the scope not turned in, or
+  signature block (in „Общ“ side by side, wrapping onto new row pairs, when the
+  name cell is narrower than the table, else one below the other; `signatureLayout`
+  in `templateSheet.ts`). Absent = active registrations of the scope not turned in, or
   marked „Няма да дойде“ and without a place; those with a place stay ranked.
 
 ## Adding a new internal module (e.g. scoring, accommodation)

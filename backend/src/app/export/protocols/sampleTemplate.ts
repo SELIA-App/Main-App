@@ -173,11 +173,19 @@ export async function buildSampleTemplate(): Promise<Uint8Array> {
     });
     ws.getRow(4).height = 22;
 
-    // Signature block: „Оценил:“, an empty row to sign in, the juror's name.
+    // Signature block: „Оценил:“, then a narrow cell with a line to sign on and the juror's name under
+    // it. A name cell narrower than the table puts the jurors of „Общ“ side by side (and on a new row
+    // when they do not fit); across the whole table they would go one below the other.
     if (kind !== "public") {
       ws.getCell(6, 2).value = "Оценил:";
-      ws.getCell(8, 2).value = "{{име на журито}}";
-      ws.getCell(8, 2).font = { bold: true };
+      ws.mergeCells(7, 3, 7, 4);
+      ws.getCell(7, 3).border = { bottom: { style: "thin" } };
+      ws.getCell(7, 4).border = { bottom: { style: "thin" } };
+      ws.getRow(7).height = 36;
+      ws.mergeCells(8, 3, 8, 4);
+      ws.getCell(8, 3).value = "{{име на журито}}";
+      ws.getCell(8, 3).font = { bold: true };
+      ws.getCell(8, 3).alignment = { horizontal: "center" };
     }
   }
 

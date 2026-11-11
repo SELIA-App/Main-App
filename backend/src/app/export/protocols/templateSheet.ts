@@ -101,6 +101,8 @@ export interface SheetAnalysis {
   sampleRow: number | null;
   /** „Общ“: the row with the juror's name, whose block repeats per juror. */
   nameRow: number | null;
+  /** „Общ“: the column of the cell with the juror's name (the leftmost one in the name row). */
+  nameCol: number | null;
   /** The one column with criterion markers; null when the sheet has none. */
   criterionCol: number | null;
   /** Columns of the sample row that hold the place marker. */
@@ -223,6 +225,7 @@ export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnaly
 
   // „Общ“: the signature block repeats per juror, so it sits under the table.
   let nameRow: number | null = null;
+  let nameCol: number | null = null;
   if (kind === "overall") {
     const rows = [
       ...new Set(known.filter((o) => o.marker === "име на журито").map((o) => o.row)),
@@ -238,6 +241,11 @@ export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnaly
         `${sheet}: „${braced("име на журито")}“ трябва да е под таблицата, с поне един ред между него и реда с участниците.`,
       );
       nameRow = null;
+    }
+    if (nameRow !== null) {
+      nameCol = Math.min(
+        ...known.filter((o) => o.marker === "име на журито" && o.row === nameRow).map((o) => o.col),
+      );
     }
   }
 
@@ -264,6 +272,7 @@ export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnaly
     merges,
     sampleRow,
     nameRow,
+    nameCol,
     criterionCol,
     placeCols,
     pointCols,
@@ -301,4 +310,50 @@ export function analyzeTemplate(
     issues.push(...analysis.issues);
   }
   return { analyses, issues };
+}
+
+export interface SignatureLayout {
+  /** True: the jurors go side by side; false: one below the other. */
+  horizontal: boolean;
+  /** The columns of the name cell (a merge or one cell), in template columns. */
+  left: number;
+  right: number;
+  /** The first and last column of the table (the sample row), in template columns. */
+  tableLeft: number;
+  tableRight: number;
+}
+
+/**
+ * „Общ“: how the signature block repeats. The table's columns are those of the sample row that hold a
+ * value or a border. When the cell with the juror's name (one cell or a merge in the name row) does not
+ * cover all of them, jurors go side by side; when it covers them all, one below the other.
+ */
+export function signatureLayout(analysis: SheetAnalysis): SignatureLayout | null {
+  const { ws, sampleRow, nameRow, nameCol } = analysis;
+  if (sampleRow === null || nameRow === null || nameCol === null) return null;
+
+  let tableLeft = Infinity;
+  let tableRight = 0;
+  ws.getRow(sampleRow).eachCell({ includeEmpty: true }, (cell, col) => {
+    const border = cell.style?.border as Record<string, unknown> | undefined;
+    const filled = cell.type !== 1 && cell.value !== null && cell.value !== undefined && cell.value !== "";
+    if (filled || (border && Object.values(border).some(Boolean))) {
+      tableLeft = Math.min(tableLeft, col);
+      tableRight = Math.max(tableRight, col);
+    }
+  });
+  if (tableRight === 0) {
+    tableLeft = 1;
+    tableRight = analysis.maxCol;
+  }
+
+  const merge = analysis.merges.find(
+    (m) => m.top <= nameRow && nameRow <= m.bottom && m.left <= nameCol && nameCol <= m.right,
+  );
+  // A name cell spanning several rows does not fit the two-row block: keep the vertical layout.
+  const tall = merge !== undefined && (merge.top !== nameRow || merge.bottom !== nameRow);
+  const left = merge ? merge.left : nameCol;
+  const right = merge ? merge.right : nameCol;
+  const wholeWidth = left <= tableLeft && right >= tableRight;
+  return { horizontal: !wholeWidth && !tall, left, right, tableLeft, tableRight };
 }
