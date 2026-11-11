@@ -545,7 +545,8 @@ export function ScoringBoardTable({
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {canScore && !p.turnedIn && (
+                      {/* Only the scoring admin marks turn-in here; a juror waits for the desk. */}
+                      {isAdmin && !p.turnedIn && (
                         <Button
                           variant="outline"
                           size="sm"

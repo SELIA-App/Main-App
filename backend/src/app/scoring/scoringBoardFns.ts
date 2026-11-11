@@ -10,7 +10,6 @@ import type {
   ParticipantDirectory,
   ParticipantGroupRepository,
   ParticipantLogisticsRepository,
-  ParticipationRepository,
   PhaseRepository,
   Registration,
   RegistrationRepository,
@@ -24,29 +23,24 @@ import type {
 import {
   abbreviatedFullName,
   labelNameOf,
-  mainParticipation,
   participationIn,
   type Participation,
 } from "../../core";
 import { OVERLAP_MS } from "../shared/liveChangesFns";
 import { mapConcurrent } from "../shared/mapConcurrent";
 import { computeCategoryResults } from "./computeCategoryResults";
-import { CancelledRegistrationImmutableError } from "../registration/updateRegistrationFn";
 import { NOT_COMING_SCORING_MESSAGE } from "../accommodation/logisticsFns";
 import {
   assertUnitAttendance,
   scoringUnitOf,
-  unitParticipations,
 } from "./scoringUnit";
 import {
   RegistrationNotFoundError,
-  RegistrationNotScorableError,
   resolveScoredCategoryId,
   ScoreValidationError,
   ScoringAccessError,
 } from "./juryScoringFns";
 import {
-  assertScoringWindowOpen,
   scoringWindowState,
   type ScoringWindowState,
 } from "./scoringWindow";
@@ -953,78 +947,6 @@ async function displayNames(
 }
 
 // --- Board actions --------------------------------------------------------------
-
-/**
- * A juror marks a participant's work as turned in from the scoring table, so
- * they can score someone the submission desk missed. Only forward (clearing
- * stays with `scoring:turn-in`), only within the juror's assignment, and only
- * while the event runs. `changed` is false when it was already turned in. In a
- * group category it marks the whole group (run it in a unit of work).
- */
-export async function markTurnedInByJuryFn(
-  /** `categoryId`: the participation to turn in; absent, the main one. */
-  payload: { registrationId: string; categoryId?: string },
-  viewer: ScoringViewer,
-  deps: Pick<
-    Deps,
-    | "registrationRepository"
-    | "juryAssignmentRepository"
-    | "eventRepository"
-    | "participantLogisticsRepository"
-    | "categoryRepository"
-  > & { participationRepository: Pick<ParticipationRepository, "update"> },
-): Promise<{ registration: Registration; changed: boolean; memberIds: string[] }> {
-  const registration = await deps.registrationRepository.get(
-    payload.registrationId,
-  );
-  if (!registration) throw new RegistrationNotFoundError();
-  if (
-    registration.status === "cancelled_by_participant" ||
-    registration.status === "cancelled_by_admin"
-  ) {
-    throw new CancelledRegistrationImmutableError();
-  }
-  const categoryId =
-    payload.categoryId ?? mainParticipation(registration).categoryId;
-  if (!categoryId) throw new RegistrationNotScorableError();
-  const unit = await scoringUnitOf(registration, categoryId, deps);
-  const own = participationIn(registration, categoryId)!;
-  await assertUnitAttendance(unit, NOT_COMING_SCORING_MESSAGE, deps);
-  const assignments = await deps.juryAssignmentRepository.listByJury(
-    registration.eventId,
-    viewer.subject,
-  );
-  if (
-    !assignments.some((a) =>
-      unit.members.some((member) =>
-        covers(a, categoryId, participationIn(member, categoryId)?.subcategoryId ?? null),
-      ),
-    )
-  ) {
-    throw new ScoringAccessError();
-  }
-  assertScoringWindowOpen(
-    await deps.eventRepository.get(registration.eventId),
-    viewer.now,
-  );
-  const memberIds = unit.members.map((member) => member.id);
-  if (own.turnedInAt !== null) {
-    return { registration, changed: false, memberIds };
-  }
-  // The juror's own subject is recorded as who turned the work in.
-  for (const participation of unitParticipations(unit)) {
-    await deps.participationRepository.update(participation.id, {
-      turnedInAt: viewer.now,
-      turnedInBySubject: viewer.subject,
-    });
-  }
-  return {
-    registration:
-      (await deps.registrationRepository.get(registration.id)) ?? registration,
-    changed: true,
-    memberIds,
-  };
-}
 
 /**
  * An organizer corrects a juror's existing scores. Only values the juror has

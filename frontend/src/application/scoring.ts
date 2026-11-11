@@ -123,14 +123,22 @@ export function useScoringBoard(
   });
 }
 
-/** A juror marks a participant's work turned in. */
-export function useMarkTurnedIn() {
+/**
+ * The scoring admin marks a participant's work turned in from the board (the
+ * same marker as „Предадени работи“; jurors never mark it).
+ */
+export function useMarkTurnedIn(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { registrationId: string; categoryId?: string }) =>
-      gateways.scoring.markTurnedIn(input.registrationId, input.categoryId),
+      gateways.registrations.setTurnedIn(
+        input.registrationId,
+        true,
+        input.categoryId,
+      ),
     onSuccess: (_result, { registrationId }) => {
       qc.invalidateQueries({ queryKey: qk.scoringBoards });
+      qc.invalidateQueries({ queryKey: qk.turnIns(eventId) });
       qc.invalidateQueries({ queryKey: qk.scoringContext(registrationId) });
     },
   });

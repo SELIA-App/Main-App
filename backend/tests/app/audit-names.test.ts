@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
 import {
   AUDIT_ACTIONS,
+  RETIRED_AUDIT_ROUTES,
   auditActionsOfModule,
   auditModuleOf,
 } from "../../src/app/audit/auditActions";
@@ -455,7 +456,7 @@ describe("audit catalog", () => {
     }
     expect([...routes].filter((key) => !(key in AUDIT_ACTIONS))).toEqual([]);
     for (const key of Object.keys(AUDIT_ACTIONS)) {
-      expect(routes.has(key)).toBe(true);
+      expect(routes.has(key) !== RETIRED_AUDIT_ROUTES.has(key)).toBe(true);
       expect(auditModuleSchema.safeParse(AUDIT_ACTIONS[key]!.module).success).toBe(
         true,
       );

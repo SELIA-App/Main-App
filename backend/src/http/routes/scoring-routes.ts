@@ -13,7 +13,6 @@ import {
   getScoringBoardChangesFn,
   getScoringBoardFn,
   getScoringOverviewFn,
-  markTurnedInByJuryFn,
   type ScoringViewer,
 } from "../../app/scoring/scoringBoardFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
@@ -21,8 +20,6 @@ import {
   liveChangesQuerySchema,
   type Principal,
   principalHasScopes,
-  registrationResponseSchema,
-  toRegistrationResponse,
   scoreSchema,
   scoreSubmitSchema,
 } from "../../core";
@@ -218,58 +215,6 @@ export function scoringRoutes(dependencies: ServerDependencies) {
           },
         );
         return c.json(changes);
-      },
-    )
-
-    .post(
-      "/registrations/:registrationId/scoring/turn-in",
-      describeRoute({
-        tags: [Tags.scoring],
-        summary: "Mark a participant's work turned in (juror)",
-        description:
-          "Lets a juror record a submission the desk missed, so the participant " +
-          "can be scored. Only sets it (clearing stays with `scoring:turn-in`) and " +
-          "only while the event runs; in a group category for the whole Participant " +
-          `group. ${juryScope}`,
-        security: bearer,
-        parameters: [pathParam("registrationId", "Registration id.")],
-        responses: {
-          200: envelope("Updated registration", "registration", registrationResponseSchema),
-          401: errors[401](),
-          403: errors[403]("Not assigned to this scope"),
-          404: errors[404]("Registration"),
-          409: errors[409](
-            "Registration cancelled, not scorable, marked „Няма да дойде“ (or a group member is) or without a group in a group category, or the event is not running",
-          ),
-        },
-      }),
-      requireScopes("scoring:jury"),
-      validateQuery(participationQuerySchema, "Невалидни параметри"),
-      async (c) => {
-        // A group's members are marked together.
-        const { registration, changed, memberIds } =
-          await dependencies.unitOfWork.run((scope) =>
-            markTurnedInByJuryFn(
-              {
-                registrationId: c.req.param("registrationId"),
-                categoryId: c.req.valid("query").categoryId,
-              },
-              viewerOf(c.get("principal")),
-              scope,
-            ),
-          );
-        if (changed) {
-          for (const registrationId of memberIds) {
-            dependencies.scoringActivityLog.scoringChanged({
-              registrationId,
-              kind: "turned_in",
-              actorSubject: c.get("principal").subject,
-            });
-          }
-        } else {
-          c.set("auditSkip", true);
-        }
-        return c.json({ registration: toRegistrationResponse(registration) });
       },
     )
 

@@ -85,7 +85,7 @@ export function ScoringBoardPage() {
   const allowed = canViewScoringBoard(me.data);
   const watchesAll = canWatchAllScoring(me.data);
   const overview = useScoringOverview(eventId || undefined, allowed);
-  const markTurnedIn = useMarkTurnedIn();
+  const markTurnedIn = useMarkTurnedIn(eventId);
 
   const search = useSearch({ strict: false }) as ScoringSearch;
   const navigate = useNavigate();
@@ -152,11 +152,14 @@ export function ScoringBoardPage() {
             : `${participantLabel(participant)} е отбелязан като предал`,
         );
         setConfirmTurnIn(null);
-        openScoring({
-          ...participant,
-          turnedIn: true,
-          turnedInAt: new Date().toISOString(),
-        });
+        // An admin who also scores here goes straight on to scoring.
+        if (board.data?.canScore) {
+          openScoring({
+            ...participant,
+            turnedIn: true,
+            turnedInAt: new Date().toISOString(),
+          });
+        }
       },
       onError: (e) =>
         toast.error(e instanceof Error ? e.message : "Възникна грешка"),
@@ -370,7 +373,7 @@ export function ScoringBoardPage() {
                     confirmTurnIn.group
                       ? `групата „${confirmTurnIn.group.name}“ е предала работата си (за всички членове)`
                       : `${participantLabel(confirmTurnIn)} е предал работата си`
-                  }? Действието се записва в дневника и може да бъде отменено само от бюрото за предадени работи.`
+                  }? Действието се записва в историята и може да бъде отменено от „Предадени работи“.`
                 : null}
             </AlertDialogDescription>
             {confirmTurnIn && !confirmTurnIn.attended && (

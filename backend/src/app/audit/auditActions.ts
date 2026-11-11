@@ -80,6 +80,15 @@ const participant = param("participant", "registrationId");
 const registration = param("participant", "id");
 const scheduleEntry = param("scheduleEntry", "entryId");
 
+/**
+ * Routes that no longer exist but are kept in the catalog, so the history's
+ * past entries keep their module and object.
+ */
+export const RETIRED_AUDIT_ROUTES: ReadonlySet<string> = new Set([
+  // A juror's turn-in from the scoring board; jurors no longer mark turn-in.
+  "POST /registrations/:registrationId/scoring/turn-in",
+]);
+
 export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   // --- System ---
   "POST /schools": { module: "system", object: bodyName("fullName") },

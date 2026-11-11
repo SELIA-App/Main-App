@@ -5,13 +5,11 @@ import {
   getScoringBoardChangesFn,
   getScoringBoardFn,
   getScoringOverviewFn,
-  markTurnedInByJuryFn,
 } from "../../src/app/scoring/scoringBoardFns";
 import {
   ScoreValidationError,
   ScoringAccessError,
 } from "../../src/app/scoring/juryScoringFns";
-import { ScoringWindowClosedError } from "../../src/app/scoring/scoringWindow";
 import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import { createInMemoryScoringActivityLog } from "../../src/infrastructure/cache/scoring-activity-log";
 import {
@@ -498,54 +496,6 @@ describe("getScoringBoardFn without the juror's permission", () => {
     expect(board.canScore).toBe(false);
     expect(board.participants[0]!.myState).toBeNull();
     expect(board.jurorRoleMissing).toBe(true);
-  });
-});
-
-describe("markTurnedInByJuryFn", () => {
-  test("marks the work turned in, once", async () => {
-    const { deps, registrations } = makeDeps({
-      registrations: [registration("r1", { turnedInAt: null })],
-      assignments: [assignment("j1")],
-    });
-    const first = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
-    expect(first.changed).toBe(true);
-    expect(registrations[0].participations[0].turnedInAt).toEqual(NOW);
-
-    const again = await markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps);
-    expect(again.changed).toBe(false);
-  });
-
-  test("refuses a juror outside the participant's scope", async () => {
-    const { deps } = makeDeps({
-      registrations: [registration("r1", { turnedInAt: null })],
-      assignments: [assignment("j1", { categoryId: "other" })],
-    });
-    await expect(
-      markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
-    ).rejects.toBeInstanceOf(ScoringAccessError);
-  });
-
-  test("refuses someone marked „Няма да дойде“", async () => {
-    const { deps, registrations } = makeDeps({
-      registrations: [registration("r1", { turnedInAt: null })],
-      assignments: [assignment("j1")],
-      notComing: ["r1"],
-    });
-    await expect(
-      markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
-    ).rejects.toBeInstanceOf(NotComingLockedError);
-    expect(registrations[0].participations[0].turnedInAt).toBeNull();
-  });
-
-  test("refuses outside the event's run", async () => {
-    const { deps } = makeDeps({
-      events: [event("e1", 5, 9)],
-      registrations: [registration("r1", { turnedInAt: null })],
-      assignments: [assignment("j1")],
-    });
-    await expect(
-      markTurnedInByJuryFn({ registrationId: "r1" }, juror, deps),
-    ).rejects.toBeInstanceOf(ScoringWindowClosedError);
   });
 });
 

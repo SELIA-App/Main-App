@@ -122,9 +122,11 @@ read-only; a jury assignment counts only with `scoring:jury`, so someone
 assigned without it cannot score — while the event runs `jurorRoleMissing` lets
 the SPA show scoring as unavailable with the reason; `GET /events/:eventId/jury`
 lists, beside the assignments, every assigned person with their name and
-`isJuror`, so the Жури page can flag the ones without the role), but may write scores (`…/scores`, `…/scores/finish`) and mark work
-turned in (`POST /registrations/:registrationId/scoring/turn-in`) only while the
-event runs (`ScoringWindowClosedError`, 409); a juror's finished scores are locked
+`isJuror`, so the Жури page can flag the ones without the role), but may write scores (`…/scores`, `…/scores/finish`) only while the
+event runs (`ScoringWindowClosedError`, 409) and only for work turned in
+(`WorkNotTurnedInError`). A juror never marks work turned in: that stays with
+`PATCH /registrations/:id/turn-in` (turn-in desk, coordinators, `scoring:admin`;
+the board offers it to `scoring:admin`). A juror's finished scores are locked
 (`ScoresAlreadyFinishedError`) except for a correction: while the event runs, a
 juror changes their own finished values, which stay finished, with `PUT
 /registrations/:registrationId/my-scores` (`ScoresNotFinishedError` for a
@@ -154,8 +156,7 @@ subcategory criteria or scoring settings (`GroupCategorySubcategorySettingsError
 also on the criterion and config writes). The unit of turn-in and scoring is
 resolved once (`app/scoring/scoringUnit.ts`): in a group category it is every
 active member of the registration's group, and a registration without one is
-refused (`NoParticipantGroupError`). Turn-in (`PATCH …/turn-in`,
-`POST …/scoring/turn-in`) sets or clears the whole group, refuses while a member
+refused (`NoParticipantGroupError`). Turn-in (`PATCH …/turn-in`) sets or clears the whole group, refuses while a member
 is marked „Няма да дойде“, and does not clear a group with scores
 (`GroupScoredError`). Each score write (`…/scores`, `…/scores/finish`,
 `…/my-scores`, `…/scores/jurors/:jurySubject`) is written to every member alike,
@@ -195,8 +196,7 @@ nothing mixes. Consequences:
 - Turn-in is per participation: `PATCH /registrations/:id/turn-in` takes an
   optional `categoryId` in the body (absent: the main participation); a group
   turns in together within its category only, and clearing looks only at that
-  category's scores. A juror's `POST …/scoring/turn-in` takes the same as an
-  optional query `categoryId`.
+  category's scores.
 - Jury scoring takes the category from the scored criteria (all of one
   category, else 400): `POST …/scores`, `PUT …/my-scores` and the organizer's
   correction. The calls without criteria (`GET …/scoring`, `GET …/my-scores`,
@@ -884,8 +884,7 @@ the still-open questions are in
   boarding at once). While it is set the coach's own writes are refused with
   409 — boarding, Logistics' call status and transport paid on the bus — so
   only a substitution can be recorded for them there; the desks' fields stay
-  free. Scoring is locked too: turn-in (`setRegistrationTurnedInFn`,
-  `markTurnedInByJuryFn`) and every score write (`submitScoresFn`,
+  free. Scoring is locked too: turn-in (`setRegistrationTurnedInFn`) and every score write (`submitScoresFn`,
   `finishScoresFn`, `correctMyScoresFn`, `correctJurorScoresFn`) throw
   `NotComingLockedError` (409); scores already recorded stay and can still be
   read. The board's rows and the Turn-in group carry `willAttend`, and both

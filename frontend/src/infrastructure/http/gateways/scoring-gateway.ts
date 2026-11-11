@@ -58,14 +58,6 @@ export function createScoringGateway(api: ApiClient): ScoringGateway {
         }),
       );
     },
-    async markTurnedIn(registrationId, categoryId) {
-      await unwrap(
-        api.registrations[":registrationId"].scoring["turn-in"].$post({
-          param: { registrationId },
-          query: categoryId ? { categoryId } : {},
-        }),
-      );
-    },
     async correctJurorScores(registrationId, jurySubject, scores) {
       await unwrap(
         api.registrations[":registrationId"].scores.jurors[":jurySubject"].$put({

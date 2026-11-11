@@ -24,7 +24,6 @@ import {
 import {
   getScoringBoardChangesFn,
   getScoringBoardFn,
-  markTurnedInByJuryFn,
 } from "../../src/app/scoring/scoringBoardFns";
 import { NotInCategoryError } from "../../src/app/scoring/scoringUnit";
 import { getTopNQualification } from "../../src/app/scoring/topNQualification";
@@ -565,20 +564,6 @@ describe("turn-in per participation", () => {
     await expect(turnIn(deps, "r1", true, "gb")).rejects.toThrow(/няма група/);
     const board = await boardOf(deps, "gb");
     expect(board.participants[0]?.scoringBlocked).toBe("no_group");
-  });
-
-  test("a juror's turn-in marks the category being scored", async () => {
-    const { deps, registrations } = world({
-      registrations: [person("r1", { categoryId: "main" }, [{ categoryId: "extra" }])],
-    });
-    const result = await markTurnedInByJuryFn(
-      { registrationId: "r1", categoryId: "extra" },
-      viewer,
-      deps,
-    );
-    expect(result.changed).toBe(true);
-    expect(turnedInOf(registrations[0]!, "extra")).not.toBeNull();
-    expect(turnedInOf(registrations[0]!, "main")).toBeNull();
   });
 });
 

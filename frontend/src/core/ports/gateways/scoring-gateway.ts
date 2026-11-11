@@ -33,8 +33,6 @@ export interface ScoringGateway {
     subcategoryId: string | null,
     since?: string,
   ): Promise<ScoringBoardChangesDto>;
-  /** A juror marks a participant's work turned in. */
-  markTurnedIn(registrationId: string, categoryId?: string): Promise<void>;
   /** An organizer corrects a juror's existing scores. */
   correctJurorScores(
     registrationId: string,
