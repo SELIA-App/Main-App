@@ -59,6 +59,7 @@ export const qk = {
   phases: (eventId: string) => ["events", eventId, "phases"] as const,
   categoryResults: (eventId: string, categoryId: string) =>
     ["events", eventId, "results", "category", categoryId] as const,
+  protocolWarnings: (eventId: string) => ["events", eventId, "protocol-warnings"] as const,
   subcategoryResults: (eventId: string, subcategoryId: string) =>
     ["events", eventId, "results", "subcategory", subcategoryId] as const,
   schedule: (eventId: string) => ["events", eventId, "schedule"] as const,

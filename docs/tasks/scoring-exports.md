@@ -178,9 +178,9 @@ Each step is its own commit; each updates the docs it makes stale.
    no current phase with a Top-N phase, scopes without participants) if they
    are not already in the results. Docs: `backend/docs/architecture.md`, the
    scope table and access tiers in `backend/docs/logto-setup.md`.~~ Done.
-7. **The dialog and the button** „Експорт на протоколи“ on „Класиране“; the CSV
+7. ~~**The dialog and the button** „Експорт на протоколи“ on „Класиране“; the CSV
    export in `RankingPage.tsx` goes. A sample template to download
-   („Свали примерен шаблон“), with every marker and a placeholder logo.
+   („Свали примерен шаблон“), with every marker and a placeholder logo.~~ Done.
 8. **Guide article** in `frontend/content/guides/scoring/`: preparing a
    template, the markers and what each gives, what is lost on copy, the
    warnings. Ordinary staff wording, labels as on screen.

@@ -6,6 +6,7 @@ export * from "./registration-gateway";
 export * from "./scoring-gateway";
 export * from "./scoring-admin-gateway";
 export * from "./scoring-results-gateway";
+export * from "./protocol-gateway";
 export * from "./me-gateway";
 export * from "./account-gateway";
 export * from "./accommodation-gateway";
