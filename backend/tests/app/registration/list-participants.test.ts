@@ -174,6 +174,18 @@ describe("listParticipantsFn", () => {
     expect(participants[0]!.travel?.phone).toBe("0888123456");
   });
 
+  test("Travel carries the travel group's id and name, for the coach to group by", async () => {
+    const full = await list(["events:admin"]);
+    const coach = await list(["logistics:admin"]);
+    const group = full.participants[0]!.accommodation?.travelGroup;
+    expect(group).toBeTruthy();
+    expect(coach.participants[0]!.accommodation).toBeUndefined();
+    expect(coach.participants[0]!.travel?.travelGroup).toEqual({
+      id: group!.id,
+      name: group!.name,
+    });
+  });
+
   test("Basics carry the three names with the father's name as an initial", async () => {
     const { participants } = await list(["scoring:coordinator"]);
     const shortNames = Object.fromEntries(

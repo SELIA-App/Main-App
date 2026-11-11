@@ -83,6 +83,8 @@ export interface ParticipantRowDto {
     transportationOptions: TransportationOptions | null;
     hotel: { eventHotelId: string; hotelId: string; name: string } | null;
     bus: { id: string; name: string } | null;
+    /** The travel group's name only; the same group as `accommodation.travelGroup`. */
+    travelGroup: { id: string; name: string } | null;
     boardedAt: string | null;
     /** „Няма да дойде“ when false; the same fact as `accommodation.willAttend`. */
     willAttend: boolean;

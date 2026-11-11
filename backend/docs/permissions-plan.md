@@ -160,7 +160,7 @@ columns it shows — no field is sent just to be searchable.
 | Group | Fields | Permissions |
 |---|---|---|
 | Basics | id/code, names, school, city, grade, category/subcategory, status | any permission below |
-| Travel | phone, guardian name, hotel, coach, boarded, transport paid in advance, transport paid on the bus, transport answers | `logistics:*`, `accommodation:*`, `events:admin` |
+| Travel | phone, guardian name, hotel, coach, travel group (name only), boarded, transport paid in advance, transport paid on the bus, transport answers | `logistics:*`, `accommodation:*`, `events:admin` |
 | Accommodation | room, travel group, accommodation payment, will attend, call status, note, arrival/badge | `accommodation:*`, `events:admin`, `service:read-accommodation` |
 | Personal | e-mail, birthdate, gender, diet, t-shirt, guardian phone, region, parent from the form, who pays + invoice details | `accommodation:*`, `events:admin` (as legacy "Преглед" for hotel/registrar) |
 | Certificates | the two certificate flags, rank, laureate, attended | `scoring:certificates`, `scoring:admin`, `events:admin` |

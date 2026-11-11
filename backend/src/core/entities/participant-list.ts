@@ -133,6 +133,12 @@ export const participantTravelSchema = z.object({
     .object({ eventHotelId: z.string(), hotelId: z.string(), name: z.string() })
     .nullable(),
   bus: named.nullable(),
+  /**
+   * The travel group's id and name — the same group as
+   * `accommodation.travelGroup`, here too because the coach groups its
+   * passengers by it and sees only this group.
+   */
+  travelGroup: named.nullable(),
   boardedAt: z.date().nullable(),
   /**
    * „Няма да дойде“ when false — the same fact as `accommodation.willAttend`,

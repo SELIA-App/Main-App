@@ -5174,6 +5174,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             id: string;
                             name: string;
                         } | null;
+                        travelGroup: {
+                            id: string;
+                            name: string;
+                        } | null;
                         boardedAt: string | null;
                         willAttend: boolean;
                         logisticsCallStatus: "not_called" | "call_again" | "called";
@@ -5351,6 +5355,10 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             name: string;
                         } | null;
                         bus: {
+                            id: string;
+                            name: string;
+                        } | null;
+                        travelGroup: {
                             id: string;
                             name: string;
                         } | null;

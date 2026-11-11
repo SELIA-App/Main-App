@@ -147,7 +147,12 @@ export function toOperationalParticipant(
       : null,
     incomplete: travel?.incomplete ?? false,
     school: row.basics.school,
-    travelGroup: accommodation?.travelGroup ?? null,
+    // The coach sees the group's name only (no override flag or staff note).
+    travelGroup:
+      accommodation?.travelGroup ??
+      (travel?.travelGroup
+        ? { ...travel.travelGroup, manual: false, note: null }
+        : null),
     hotel: travel?.hotel ?? null,
     room: accommodation?.room ?? null,
     bus: travel?.bus ?? null,

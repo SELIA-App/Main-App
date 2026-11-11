@@ -203,6 +203,9 @@ export async function listParticipantsFn(
         transportationOptions: registration.transportationOptions,
         hotel: view?.hotel ?? null,
         bus: view?.bus ?? null,
+        travelGroup: view?.travelGroup
+          ? { id: view.travelGroup.id, name: view.travelGroup.name }
+          : null,
         boardedAt: view?.logistics.boardedAt ?? null,
         willAttend: view?.logistics.willAttend ?? true,
         logisticsCallStatus: view?.logistics.logisticsCallStatus ?? "not_called",
