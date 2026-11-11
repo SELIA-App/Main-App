@@ -110,6 +110,7 @@ export function createProtocolDataSource(
     const fullName = fullNameOf(profile);
     return {
       registrationId: registration.id,
+      code: registration.code,
       fullName,
       abbreviatedName: abbreviatedFullName(profile ?? {}) ?? fullName,
       schoolFullName: school?.fullName ?? "",

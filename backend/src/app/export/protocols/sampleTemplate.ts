@@ -73,6 +73,7 @@ const col = (label: string, marker: string, width: number): Column => ({
 
 const PARTICIPANT_COLUMNS: Column[] = [
   col("Място", "място в класирането", 8),
+  col("№", "номер на участника", 8),
   col("Участник", "три имена", 28),
   col("Участник (съкратено бащино)", "три имена със съкратено бащино", 28),
   col("Училище", "училище", 32),
@@ -168,7 +169,7 @@ export async function buildSampleTemplate(): Promise<Uint8Array> {
       const cell = ws.getCell(4, i + 1);
       cell.value = c.marker;
       cell.border = THIN;
-      cell.alignment = { vertical: "middle", horizontal: i === 0 || i > 6 ? "center" : "left" };
+      cell.alignment = { vertical: "middle", horizontal: i <= 1 || i > 7 ? "center" : "left" };
     });
     ws.getRow(4).height = 22;
 

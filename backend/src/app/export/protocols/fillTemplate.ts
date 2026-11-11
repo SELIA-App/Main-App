@@ -113,6 +113,8 @@ function resolveMarker(name: string, ctx: Context): MarkerValue {
       return c ? (row.points[c.id] ?? null) : null;
     case "място в класирането":
       return row.place;
+    case "номер на участника":
+      return p.code;
     case "три имена":
       return p.fullName;
     case "три имена със съкратено бащино":

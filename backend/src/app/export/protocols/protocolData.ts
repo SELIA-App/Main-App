@@ -20,6 +20,8 @@ export interface ProtocolScopeInfo extends ProtocolScopeRef {
 /** Who a row is about: everything the participant markers show. */
 export interface ParticipantInfo {
   registrationId: string;
+  /** The registration's code (shown as „#123“, here without the „#“); text. */
+  code: string;
   fullName: string;
   /** Given name, the father's name shortened to its initial, family name. */
   abbreviatedName: string;
@@ -180,6 +182,7 @@ export function buildScopeProtocolData(
   const info = (id: string): ParticipantInfo =>
     participants.get(id) ?? {
       registrationId: id,
+      code: "",
       fullName: "",
       abbreviatedName: "",
       schoolFullName: "",

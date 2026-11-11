@@ -312,6 +312,48 @@ describe("protocol export", () => {
     expect(merges(ws)).toContain("A4:A5");
   });
 
+  test("the participant number marker fills the code as text on every sheet, for group members and absent rows", async () => {
+    const tweak = (wb: ExcelJS.Workbook) => {
+      for (const ws of wb.worksheets) {
+        ws.getCell("C3").value = "№";
+        ws.getCell("C4").value = "{{ Номер на участника }}";
+      }
+    };
+    const codes = ["007", "012", "100", "0042", "0099"];
+    const base = world();
+    const opts = world({
+      registrations: base.registrations.map((r, i) => ({ ...r, code: codes[i]! })),
+    });
+    const { wb } = await run(opts, await buildTemplate({ tweak }));
+    const pub = wb.getWorksheet("Публичен Програмиране")!;
+    expect(col(pub, "C", 4, 7)).toEqual(["007", "012", "100", "0099"]);
+    const overall = wb.getWorksheet("Общ Програмиране")!;
+    expect(col(overall, "C", 4, 8)).toEqual(["007", "012", "100", "0042", "0099"]);
+    const juror = wb.worksheets.find((w) => w.name.startsWith("Жури"))!;
+    expect(juror.getCell("C4").value).toBe("007");
+
+    const groups = world({
+      categories: [{ id: "cat", name: "Отбори", isGroup: true }],
+      registrations: [
+        person("m1", "Ана", "А", { groupId: "g1", code: "0101" }),
+        person("m2", "Бора", "Б", { groupId: "g1", code: "0102" }),
+        person("m3", "Вера", "В", { groupId: "g2", code: "0103" }),
+      ],
+      groups: [
+        { id: "g1", categoryId: "cat", name: "Алфа" },
+        { id: "g2", categoryId: "cat", name: "Бета" },
+      ],
+      maxExaminers: 1,
+      jurors: { ja: { name: "Жури Едно" } },
+      scores: ["m1", "m2", "m3"].flatMap((r, i) => [
+        { r, c: "c1", juror: "ja", value: i < 2 ? 9 : 4 },
+        { r, c: "c2", juror: "ja", value: i < 2 ? 4 : 1 },
+      ]),
+    });
+    const g = await run(groups, await buildTemplate({ tweak }));
+    expect(col(g.wb.getWorksheet("Публичен Отбори")!, "C", 4, 6)).toEqual(["0101", "0102", "0103"]);
+  });
+
   test("a picture is added to the workbook once and shared by every sheet", async () => {
     const { wb } = await run(world(), await buildTemplate());
     const media = (wb.model as unknown as { media: unknown[] }).media;

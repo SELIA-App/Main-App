@@ -47,6 +47,7 @@ export const MARKERS: Record<string, MarkerDef> = {
   "средни точки по критерия": { role: "criterionPoints", sheets: RESULT, numeric: "points" },
   "точки на журито по критерия": { role: "criterionPoints", sheets: ["juror"], numeric: "points" },
   "място в класирането": { role: "participant", sheets: ALL, numeric: "integer" },
+  "номер на участника": { role: "participant", sheets: ALL },
   "три имена": { role: "participant", sheets: ALL },
   "три имена със съкратено бащино": { role: "participant", sheets: ALL },
   "училище": { role: "participant", sheets: ALL },

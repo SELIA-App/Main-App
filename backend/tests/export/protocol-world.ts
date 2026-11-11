@@ -4,6 +4,8 @@ import { withMainParticipation } from "../support/participations";
 /** A made-up contest held in memory, with just the repositories the protocols read. */
 export interface WorldRegistration {
   id: string;
+  /** The registration code; the id when omitted. */
+  code?: string;
   given: string;
   middle?: string;
   family: string;
@@ -71,7 +73,7 @@ export function makeWorld(opts: WorldOptions): ProtocolDataDependencies {
       subcategoryId: r.subcategoryId ?? null,
       participantGroupId: r.groupId ?? null,
       turnedInAt: r.turnedIn === false ? null : new Date("2026-01-01T00:00:00Z"),
-      code: r.id,
+      code: r.code ?? r.id,
     }),
   );
   const profiles = new Map<string, unknown>();
