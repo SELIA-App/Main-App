@@ -13,6 +13,7 @@ import {
 } from "../../src/http/middleware/auth-middleware";
 import { protocolRoutes } from "../../src/http/routes/protocol-routes";
 import type { AppEnv } from "../../src/http/types";
+import { analyzeTemplate } from "../../src/app/export/protocols/templateSheet";
 import { buildTemplate } from "../export/protocol-template";
 import { makeWorld } from "../export/protocol-world";
 
@@ -207,5 +208,40 @@ describe("POST /events/:eventId/protocols", () => {
     });
     expect(response.status).toBe(413);
     expect(((await response.json()) as { message: string }).message).toContain("10 MB");
+  });
+});
+
+describe("GET /protocols/sample-template", () => {
+  const sample = (token: string | undefined) =>
+    app.request("/protocols/sample-template", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+
+  test("anonymous 401, juror 403, staff get an .xlsx that passes the template check", async () => {
+    expect((await sample(undefined)).status).toBe(401);
+    expect((await sample("juror")).status).toBe(403);
+    for (const token of ["admin", "coordinator"]) {
+      const response = await sample(token);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-disposition")).toContain("filename*=UTF-8''");
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(Buffer.from(await response.arrayBuffer()) as never);
+      expect(wb.worksheets.map((w) => w.name)).toEqual(["Публичен", "Общ", "Жури"]);
+      const { issues } = analyzeTemplate(wb, { public: true, overall: true, juror: true });
+      expect(issues).toEqual([]);
+    }
+  });
+
+  test("the sample template can be filled with the results", async () => {
+    const template = new Uint8Array(
+      await (await sample("admin")).arrayBuffer(),
+    );
+    const response = await post("admin", {
+      template,
+      options: options({
+        scopes: [{ categoryId: CAT, subcategoryId: null, public: true, internal: true }],
+      }),
+    });
+    expect(response.status).toBe(200);
   });
 });

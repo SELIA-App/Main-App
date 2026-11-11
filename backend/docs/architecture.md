@@ -837,8 +837,7 @@ separate marks.
 Protocols (GLOSSARY.md) are filled into an Excel template chosen on every export
 ([ADR 0015](../../docs/adr/0015-protocols-from-a-template-chosen-on-every-export.md);
 places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
-(routes in `http/routes/protocol-routes.ts`, below; the dialog is step 7 of
-`docs/tasks/scoring-exports.md`):
+(routes in `http/routes/protocol-routes.ts`, below; the dialog is on „Класиране“):
 
 - `GET /events/:eventId/protocols/warnings` returns `getProtocolWarningsFn`'s
   list as a JSON array; `POST /events/:eventId/protocols` is `multipart/form-data`
@@ -853,6 +852,11 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   template that cannot be filled (`issues`). Both: `scoring:admin` or
   `scoring:coordinator`. The audit log keeps the POST without its body.
 
+- `GET /protocols/sample-template` (`scoring:admin` or `scoring:coordinator`)
+  returns the sample template of the dialog's „Свали примерен шаблон“, built by
+  `sampleTemplate.ts` (the three sheets, every marker each allows, a placeholder
+  header and picture; a test keeps it passing the template check, so change it
+  together with `markers.ts`).
 - `exportProtocolsFn({ eventId, template, absentText, scopes }, deps)` returns
   `{ buffer, filename }` (`протоколи-<event short name>-YYYY-MM-DD_HH-mm.xlsx`,
   the time in Europe/Sofia). A scope is `{ categoryId, subcategoryId | null,

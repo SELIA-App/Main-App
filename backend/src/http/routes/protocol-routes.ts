@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { exportProtocolsFn } from "../../app/export/protocols/exportProtocolsFn";
+import { buildSampleTemplate } from "../../app/export/protocols/sampleTemplate";
 import { getProtocolWarningsFn } from "../../app/export/protocols/protocolWarnings";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
 import { requireAnyScope } from "../middleware/auth-middleware";
@@ -75,6 +76,29 @@ export function protocolRoutes(dependencies: ServerDependencies) {
   const staff = requireAnyScope("scoring:admin", "scoring:coordinator");
 
   return new Hono<AppEnv>()
+    .get(
+      "/protocols/sample-template",
+      describeRoute({
+        tags: [Tags.protocols],
+        summary: "A sample protocol template to download",
+        description:
+          "A generated Excel template with the three sheets and every marker " +
+          "each allows, a placeholder header and picture. Requires " +
+          "`scoring:admin` or `scoring:coordinator`.",
+        security: bearer,
+        responses: {
+          200: binaryResponse("The sample Excel template", XLSX_TYPE),
+          401: errors[401](),
+          403: errors[403](),
+        },
+      }),
+      staff,
+      async (c) => {
+        c.header("Content-Type", XLSX_TYPE);
+        c.header("Content-Disposition", attachmentDisposition("примерен-шаблон-протоколи.xlsx"));
+        return c.body((await buildSampleTemplate()) as never, 200);
+      },
+    )
     .get(
       "/events/:eventId/protocols/warnings",
       describeRoute({

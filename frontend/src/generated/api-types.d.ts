@@ -11199,6 +11199,15 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 }, "/"> | hono_types.MergeSchemaPath<{
+    "/protocols/sample-template": {
+        $get: {
+            input: {};
+            output: never;
+            outputFormat: "body";
+            status: 200;
+        };
+    };
+} & {
     "/events/:eventId/protocols/warnings": {
         $get: {
             input: {
