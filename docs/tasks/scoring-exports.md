@@ -1,6 +1,6 @@
 # Scoring protocols exported from a per-export Excel template
 
-**Status:** designed, not started. Branch `feat/scoring-protocols`.
+**Status:** implemented on the branch; not yet checked in a browser or in Excel. Branch `feat/scoring-protocols`.
 Replaces the fixed CSV on the „Класиране“ page.
 
 ## Problem
@@ -141,25 +141,24 @@ holding only a numeric marker becomes a number formatted `0.00`.
   UI.
 - ADR 0015 (template chosen on every export), ADR 0016 (places skip after a
   tie; those not qualified are placed), ADR 0017 (points with two decimals).
-- The two-decimals and 1, 1, 3 rule in `CLAUDE.md`. It describes the target:
-  until step 2 and 4 land, the code still shows one decimal and dense places.
+- The two-decimals and 1, 1, 3 rule in `CLAUDE.md`. Steps 2 and 4 implement it.
 
 ## Order of work
 
 Each step is its own commit; each updates the docs it makes stale.
 
 1. ~~Screens say „Възрастова група“, not „Подкатегория“; glossary.~~ Done.
-2. **Two decimals for points.** `formatPoints` in
+2. ~~**Two decimals for points.** `formatPoints` in
    `frontend/src/ui/lib/scoringBoard.ts` (now one decimal) → two; the other
    helper at the end of that file (`maximumFractionDigits: 2`) and every screen
    that formats points itself go through it. Inputs (`ScoreParticipantSheet`,
-   `CorrectJurorScoresSheet`, `toFixed(1)`) stay as typed.
-3. **Unique criterion names.** A unique index on `criteria` over
+   `CorrectJurorScoresSheet`, `toFixed(1)`) stay as typed.~~ Done.
+3. ~~**Unique criterion names.** A unique index on `criteria` over
    `(event_id, category_id, subcategory_id, lower(btrim(name)))`,
    `NULLS NOT DISTINCT` (Postgres 15+), in `backend/src/infrastructure/db/schema.ts`
    and a drizzle migration. Saving a duplicate name gets a `DomainError` (409)
-   with a Bulgarian message instead of a 500.
-4. **Places and those not qualified.** In
+   with a Bulgarian message instead of a 500.~~ Done.
+4. ~~**Places and those not qualified.** In
    `backend/src/app/scoring/computeCategoryResults.ts`: places skip after a tie,
    counted per group (`groupOf`); a participant outside the frozen Top-N
    (`rankingRegistrationIds`) needs only the criteria of the phases before the
@@ -169,7 +168,7 @@ Each step is its own commit; each updates the docs it makes stale.
    (`DEFAULT_AWARD_PLACES`), `certificateLines.ts`, `RankingPage.tsx`
    (`orderParticipants`). Docs: the Top-N paragraph and results rules in
    `backend/docs/architecture.md`; the rules comment at the top of
-   `computeCategoryResults.ts`.
+   `computeCategoryResults.ts`.~~ Done.
 5. ~~**Filling the template** in `backend/src/app/export/` with ExcelJS:
    reading the three sheets, validating markers, copying sheets cell by cell
    (values and rich text, styles, merges, heights, widths, pictures once per
@@ -190,6 +189,6 @@ Each step is its own commit; each updates the docs it makes stale.
 7. ~~**The dialog and the button** „Експорт на протоколи“ on „Класиране“; the CSV
    export in `RankingPage.tsx` goes. A sample template to download
    („Свали примерен шаблон“), with every marker and a placeholder logo.~~ Done.
-8. **Guide article** in `frontend/content/guides/scoring/`: preparing a
+8. ~~**Guide article** in `frontend/content/guides/scoring/`: preparing a
    template, the markers and what each gives, what is lost on copy, the
-   warnings. Ordinary staff wording, labels as on screen.
+   warnings. Ordinary staff wording, labels as on screen.~~ Done.
