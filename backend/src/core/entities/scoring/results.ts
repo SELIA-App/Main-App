@@ -35,6 +35,13 @@ export interface ComputeResultsInput {
   topN?: number | null;
   /** Optional frozen pool allowed into the ranking. */
   rankingRegistrationIds?: string[];
+  /**
+   * With `rankingRegistrationIds`: the ids of the criteria that count for
+   * those outside it (the null-phase ones and those of the phases before the
+   * Top-N-only phase). They are still ranked, after the qualified. Omitted:
+   * they are held to every criterion.
+   */
+  nonQualifiedCriterionIds?: string[];
   /** Optional frozen Top-N membership; bypasses cutoff recalculation. */
   fixedTopNRegistrationIds?: string[];
   /**
@@ -64,14 +71,14 @@ export interface ParticipantResult {
   total: number;
   eligibleJuryCount: number;
   status: ResultStatus;
-  /** Dense rank among official participants; null while pending. */
+  /** Place among official participants, skipping after a tie (1, 1, 3); null while pending or awaiting a fix. */
   rank: number | null;
 }
 
 export interface CategoryResults {
   /** Every participant in scope (official + pending). */
   participants: ParticipantResult[];
-  /** Official participants only, sorted by total desc with dense ranks. */
+  /** Official participants only, by place: the qualified first, then those not qualified for Top-N (total desc within each). */
   ranking: ParticipantResult[];
   /** Official participants at or above the top-N cutoff (tie-inclusive). */
   topNRegistrationIds: string[];

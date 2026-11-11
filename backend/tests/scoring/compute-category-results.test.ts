@@ -128,7 +128,7 @@ describe("computeCategoryResults", () => {
     expect(r1.total).toBe(28.33);
   });
 
-  test("dense-ranks official participants with shared ranks on ties", () => {
+  test("places skip after a tie (1, 1, 3)", () => {
     const scores: EngineScore[] = [
       jury("r1", "j1", "c1", 30),
       jury("r2", "j1", "c1", 30),
@@ -145,7 +145,127 @@ describe("computeCategoryResults", () => {
       ranking.find((p) => p.registrationId === id)?.rank;
     expect(rankOf("r1")).toBe(1);
     expect(rankOf("r2")).toBe(1);
-    expect(rankOf("r3")).toBe(2);
+    // Standard competition ranking: the place after a tie is skipped.
+    expect(rankOf("r3")).toBe(3);
+  });
+
+  test("in a group category places count groups, not members", () => {
+    const scores: EngineScore[] = [
+      ...["a1", "a2", "a3"].map((r) => jury(r, "j1", "c1", 30)),
+      ...["b1", "b2"].map((r) => jury(r, "j1", "c1", 30)),
+      jury("c1x", "j1", "c1", 20),
+    ];
+    const ids = ["a1", "a2", "a3", "b1", "b2", "c1x"];
+    const { ranking } = computeCategoryResults({
+      registrationIds: ids,
+      criteria: [crit("c1")],
+      scores,
+      maxExaminers: 1,
+      groupOf: { a1: "A", a2: "A", a3: "A", b1: "B", b2: "B", c1x: "C" },
+    });
+    const rankOf = (id: string) =>
+      ranking.find((p) => p.registrationId === id)?.rank;
+    expect(["a1", "a2", "a3", "b1", "b2"].map(rankOf)).toEqual([1, 1, 1, 1, 1]);
+    // Two groups tied at first: the next group is third, not sixth.
+    expect(rankOf("c1x")).toBe(3);
+  });
+
+  test("a group awaiting a fix has no place and does not use one", () => {
+    const scores: EngineScore[] = [
+      jury("a1", "j1", "c1", 30),
+      jury("a2", "j1", "c1", 30),
+      jury("b1", "j1", "c1", 25),
+      jury("c1x", "j1", "c1", 20),
+    ];
+    const { ranking, participants } = computeCategoryResults({
+      registrationIds: ["a1", "a2", "b1", "c1x"],
+      criteria: [crit("c1")],
+      scores,
+      maxExaminers: 1,
+      groupOf: { a1: "A", a2: "A", b1: "B", c1x: "C" },
+      noPlaceRegistrationIds: ["a1", "a2"],
+    });
+    const rankOf = (id: string) =>
+      participants.find((p) => p.registrationId === id)?.rank;
+    expect(rankOf("a1")).toBeNull();
+    expect(rankOf("b1")).toBe(1);
+    expect(rankOf("c1x")).toBe(2);
+    expect(ranking.map((p) => p.registrationId)).toEqual(["b1", "c1x"]);
+  });
+
+  describe("participants outside the frozen Top-N pool", () => {
+    // c-early belongs to the phase before the Top-N phase, c-final to the Top-N one.
+    const criteria = [
+      crit("c-early", { phaseId: "p1" }),
+      crit("c-final", { phaseId: "p2" }),
+    ];
+    const scores: EngineScore[] = [
+      jury("q1", "j1", "c-early", 10),
+      jury("q1", "j1", "c-final", 0),
+      jury("q2", "j1", "c-early", 9),
+      jury("q2", "j1", "c-final", 1),
+      // Not qualified: only the early phase was scored.
+      jury("n1", "j1", "c-early", 8),
+      jury("n2", "j1", "c-early", 8),
+      jury("n3", "j1", "c-early", 3),
+    ];
+    const input = {
+      registrationIds: ["q1", "q2", "n1", "n2", "n3"],
+      criteria,
+      scores,
+      maxExaminers: 1,
+      rankingRegistrationIds: ["q1", "q2"],
+      fixedTopNRegistrationIds: ["q1", "q2"],
+      nonQualifiedCriterionIds: ["c-early"],
+    };
+
+    test("become official with the earlier phases only and are placed after the qualified, the places continuing, ties skipping", () => {
+      const { ranking, participants, topNRegistrationIds } =
+        computeCategoryResults(input);
+      const byId = (id: string) =>
+        participants.find((p) => p.registrationId === id)!;
+      expect(byId("n1").status).toBe("official");
+      expect(byId("n1").total).toBe(8);
+      expect(byId("n1").criteriaAverages["c-final"]).toBeUndefined();
+      // q1 and q2 tie at 10; the others follow at 3 (tied) and 5.
+      expect(ranking.map((p) => [p.registrationId, p.rank])).toEqual([
+        ["q1", 1],
+        ["q2", 1],
+        ["n1", 3],
+        ["n2", 3],
+        ["n3", 5],
+      ]);
+      expect(topNRegistrationIds).toEqual(["q1", "q2"]);
+    });
+
+    test("the qualified stay first even when one not qualified totals more", () => {
+      const { ranking } = computeCategoryResults({
+        ...input,
+        scores: [
+          jury("q1", "j1", "c-early", 1),
+          jury("q1", "j1", "c-final", 0),
+          jury("q2", "j1", "c-early", 1),
+          jury("q2", "j1", "c-final", 0),
+          jury("n1", "j1", "c-early", 9),
+        ],
+        registrationIds: ["q1", "q2", "n1"],
+      });
+      expect(ranking.map((p) => [p.registrationId, p.rank])).toEqual([
+        ["q1", 1],
+        ["q2", 1],
+        ["n1", 3],
+      ]);
+    });
+
+    test("without the extra input they are held to every criterion, as before", () => {
+      const { participants } = computeCategoryResults({
+        ...input,
+        nonQualifiedCriterionIds: undefined,
+      });
+      expect(participants.find((p) => p.registrationId === "n1")?.status).toBe(
+        "pending",
+      );
+    });
   });
 
   test("top-N is tie-inclusive", () => {

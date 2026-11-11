@@ -36,7 +36,7 @@ const restrictedJuror = (principal: Principal): string | undefined =>
 
 /**
  * Read-only scoring results: per-criterion averages, jury/external/total,
- * dense ranking and tie-inclusive top-N — all from the single scoring engine. Guarded by `readScope`.
+ * places that skip after a tie and tie-inclusive top-N — all from the single scoring engine. Guarded by `readScope`.
  */
 export function scoringResultsRoutes(dependencies: ServerDependencies) {
   const view = requireAnyScope(

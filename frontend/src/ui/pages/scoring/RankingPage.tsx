@@ -365,7 +365,11 @@ function exportCsv(data: ScopeResultsDto, scopeName: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Frozen Top-N qualifiers first; everyone else follows by their own total. */
+/**
+ * Frozen Top-N qualifiers first, then everyone else; each block by the
+ * server's place (ties share it, the next one skips), those without a place
+ * (pending) last, by their own total.
+ */
 function orderParticipants(
   participants: ParticipantResultDto[],
   topN: Set<string>,
@@ -374,7 +378,7 @@ function orderParticipants(
     const aIsTopN = topN.has(a.registrationId);
     const bIsTopN = topN.has(b.registrationId);
     if (aIsTopN !== bIsTopN) return aIsTopN ? -1 : 1;
-    if (aIsTopN && bIsTopN && a.rank !== b.rank) {
+    if (a.rank !== b.rank) {
       if (a.rank === null) return 1;
       if (b.rank === null) return -1;
       return a.rank - b.rank;

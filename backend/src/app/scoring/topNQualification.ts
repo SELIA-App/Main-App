@@ -24,6 +24,11 @@ export interface TopNQualificationDependencies {
 export interface TopNQualification {
   restricted: boolean;
   registrationIds: Set<string>;
+  /**
+   * When restricted: the criteria of the phases before the Top-N-only phase
+   * and the null-phase ones, the only ones those not qualified took part in.
+   */
+  criterionIds: Set<string>;
 }
 
 /**
@@ -48,12 +53,12 @@ export async function getTopNQualification(
   if (isGroup) scope = { ...scope, subcategoryId: null };
   const event = await deps.eventRepository.get(scope.eventId);
   if (!event?.currentPhaseId) {
-    return { restricted: false, registrationIds: new Set() };
+    return { restricted: false, registrationIds: new Set(), criterionIds: new Set() };
   }
 
   const currentPhase = await deps.phaseRepository.get(event.currentPhaseId);
   if (!currentPhase?.topNOnly) {
-    return { restricted: false, registrationIds: new Set() };
+    return { restricted: false, registrationIds: new Set(), criterionIds: new Set() };
   }
   const phases = await deps.phaseRepository.listByEvent(scope.eventId);
 
@@ -72,7 +77,7 @@ export async function getTopNQualification(
       : null;
   const config = exactConfig ?? fallbackConfig;
   if (!config?.topN) {
-    return { restricted: false, registrationIds: new Set() };
+    return { restricted: false, registrationIds: new Set(), criterionIds: new Set() };
   }
   // A division has its own ranking, so it advances on its own, also when the
   // Top-N is set only for the whole category.
@@ -138,6 +143,7 @@ export async function getTopNQualification(
   return {
     restricted: true,
     registrationIds: new Set(results.topNRegistrationIds),
+    criterionIds: new Set(qualifyingCriteria.map((criterion) => criterion.id)),
   };
 }
 

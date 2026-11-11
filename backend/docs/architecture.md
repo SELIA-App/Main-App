@@ -530,6 +530,14 @@ throw domain errors mapped to HTTP `409 Conflict`:
    direct scoring access, and results all use the same qualification rule.
    A division advances on its own, also when the Top-N is set only for the
    whole category; a group category advances as a whole.
+   Places skip after a tie (1, 1, 3; ADR 0016) and in a group category count
+   groups, not members. While the frozen Top-N applies, those not qualified are
+   still ranked: for them only the null-phase criteria and those of the phases
+   before the Top-N-only phase are required (the engine's
+   `nonQualifiedCriterionIds`, from `getTopNQualification`'s `criterionIds`),
+   so their result can become official, and they are placed after all the
+   qualified, the places continuing. Top-N membership itself is by total,
+   tie-inclusive, and does not change.
    A participation also carries a nullable `turnedInAt` timestamp (and who set
    it, `turnedInBySubject`). Staff with the
    `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the Turn-in group of the participant list
@@ -549,7 +557,8 @@ throw domain errors mapped to HTTP `409 Conflict`:
    `scoring:jury` only for categories they have a jury assignment in (403
    `ScoringAccessError` otherwise).
    Results and CSV still include every turned-in participant, ordered with the
-   frozen Top-N block first and all remaining eligible participants afterward.
+   frozen Top-N block first and all remaining participants afterward, each
+   block by place, those without a place (pending) last.
    An event may also select a nullable `currentPhaseId`; this is an
    administrator-set configuration value and does not yet gate scoring. It is
    switched with `PUT /events/:eventId/current-phase` (`scoring:admin`, the

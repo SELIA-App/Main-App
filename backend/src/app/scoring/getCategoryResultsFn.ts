@@ -168,6 +168,9 @@ async function computeScopeResults(
     topN: config?.topN ?? null,
     rankingRegistrationIds: fixedTopNRegistrationIds,
     fixedTopNRegistrationIds,
+    nonQualifiedCriterionIds: qualification.restricted
+      ? [...qualification.criterionIds]
+      : undefined,
     groupOf: isGroup ? groupOf : undefined,
     noPlaceRegistrationIds,
   });

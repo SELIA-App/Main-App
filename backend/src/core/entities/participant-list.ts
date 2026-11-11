@@ -216,7 +216,7 @@ export const certificateParticipationSchema = z.object({
   categoryName: z.string().nullable().optional(),
   subcategoryId: z.uuid().nullable(),
   certificateWritten: z.boolean(),
-  /** Dense rank in the category; null when unranked (or the group awaits a fix). */
+  /** Place in the category (skips after a tie); null when unranked (or the group awaits a fix). */
   rank: z.number().int().nullable(),
   /** Inside the category's tie-inclusive top-N. */
   laureate: z.boolean(),
