@@ -44,8 +44,9 @@ export function useParticipantSheets(
      */
     additionalCategories?: boolean;
     /**
-     * Whose call the edit sheet changes: the desks' („Обаждане (настаняване)“)
-     * or Logistics' own (the default, as on the coach screens).
+     * Whose call the edit sheet changes: the desks' („Обаждане (настаняване)“,
+     * the default on the accommodation screens, which show Logistics' own
+     * read-only) or Logistics' own (the logistics screens).
      */
     callModule?: CallModule;
   } = {},
@@ -54,7 +55,7 @@ export function useParticipantSheets(
     withNote = false,
     editFromCard = false,
     additionalCategories = false,
-    callModule = "logistics",
+    callModule = "accommodation",
   } = options;
   const me = useMe();
   const mayManage = canEditRegistrations(me.data);

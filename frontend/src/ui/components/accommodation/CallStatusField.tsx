@@ -18,6 +18,30 @@ const CALL_FIELD_LABELS: Record<CallModule, string> = {
   logistics: "Обаждане (логистика)",
 };
 
+function CallStatusLabel({ status }: { status: CallStatus }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span
+        aria-hidden
+        className={`size-2.5 shrink-0 rounded-full ${CALL_STATUS_TONE[status]}`}
+      />
+      {CALL_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+/** Logistics' call on the accommodation screens: shown, never changed there. */
+export function LogisticsCallReadOnly({ status }: { status: CallStatus }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
+      <span className="text-sm font-medium">{CALL_FIELD_LABELS.logistics}</span>
+      <span className="text-sm">
+        <CallStatusLabel status={status} />
+      </span>
+    </div>
+  );
+}
+
 /**
  * The call status in the edit sheet: a dropdown of the three states, each with
  * the colour of the round toggle. It only holds the sheet's draft; „Запази“
@@ -49,13 +73,7 @@ export function CallStatusField({
         <SelectContent>
           {CALL_STATUSES.map((status) => (
             <SelectItem key={status} value={status}>
-              <span className="inline-flex items-center gap-2">
-                <span
-                  aria-hidden
-                  className={`size-2.5 shrink-0 rounded-full ${CALL_STATUS_TONE[status]}`}
-                />
-                {CALL_STATUS_LABELS[status]}
-              </span>
+              <CallStatusLabel status={status} />
             </SelectItem>
           ))}
         </SelectContent>

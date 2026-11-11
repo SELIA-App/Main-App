@@ -191,7 +191,9 @@ export function AssignmentPage() {
       return next;
     });
 
-  const { sheets: participantSheets, openCard } = useParticipantActionsColumn(eventId);
+  const { sheets: participantSheets, openCard } = useParticipantActionsColumn(eventId, {
+    callModule: "logistics",
+  });
 
   // Ticks or clears all of `of` at once (the table's or one group's).
   const selectAll = (of: OperationalParticipantDto[], on: boolean) =>

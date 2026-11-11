@@ -73,7 +73,11 @@ import {
   AdditionalCategoriesEditor,
   type AdditionalCategoriesDraft,
 } from "./AdditionalCategories";
-import { CallStatusField, type CallModule } from "./CallStatusField";
+import {
+  CallStatusField,
+  LogisticsCallReadOnly,
+  type CallModule,
+} from "./CallStatusField";
 import { PaymentInfoFields } from "./PaymentInfoFields";
 import {
   PAYMENT_SECTIONS,
@@ -178,8 +182,8 @@ const errMessage = (e: unknown) =>
  *
  * „Допълнителни категории“ and the call status are only picked in the sheet:
  * „Запази“ applies them after the registration is saved, „Отказ“ drops them.
- * `callModule` picks whose call it shows: the desks' (Accommodation) or
- * Logistics' own (the coach screens).
+ * `callModule` picks whose call it changes: the desks' (Accommodation, which
+ * also shows Logistics' own read-only) or Logistics' own (Logistics).
  *
  * Sends the full derived payload on every submit (not a diff), matching
  * `registrationForm.ts`'s `buildPayload` convention for this same PATCH
@@ -419,6 +423,9 @@ export function ParticipantEditSheet({
                   onChange={setCallDraft}
                   disabled={!mayChangeCall || saving}
                 />
+                {callModule === "accommodation" ? (
+                  <LogisticsCallReadOnly status={row.logistics.logisticsCallStatus} />
+                ) : null}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
