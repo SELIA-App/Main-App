@@ -385,8 +385,14 @@ function renderSheet(
     }
   }
 
+  // ExcelJS writes <pageSetUpPr> before <outlinePr> in <sheetPr>, against the schema's order
+  // (tabColor, outlinePr, pageSetUpPr), and Excel offers to "repair" such a file. A template saved by
+  // Google Sheets carries both, so the outline settings (summary rows; there is no grouping) are left out.
+  const properties = clone(tws.properties) as Partial<ExcelJS.WorksheetProperties>;
+  delete properties.outlineProperties;
+
   const ws = out.addWorksheet(plan.name, {
-    properties: clone(tws.properties),
+    properties,
     pageSetup,
     headerFooter: headerFooter as unknown as ExcelJS.HeaderFooter,
     views: clone(tws.views),
