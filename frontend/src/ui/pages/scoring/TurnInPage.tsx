@@ -34,6 +34,7 @@ import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { WarningHint } from "@/ui/components/scoring/WarningHint";
 import { turnInUnits, type TurnInUnit } from "@/ui/lib/turnInUnits";
+import { categoryTabs, isInTab } from "@/ui/lib/categoryTabs";
 
 interface BaseRow {
   p: TurnInParticipantDto;
@@ -54,9 +55,8 @@ const ALL = "__all__";
 
 interface Filters {
   search?: string;
-  /** `null` once the „Всички“ tab is chosen over the single-category default. */
-  categoryId?: string | null;
-  subcategoryId?: string;
+  /** The tab's key; `null` once „Всички“ is chosen over the single-category default. */
+  tab?: string | null;
   /** `yes` | `no` | `unarrived` (turned in, but no arrival recorded) */
   turnedIn?: string;
 }
@@ -77,25 +77,17 @@ export function TurnInPage() {
   const set = (patch: Filters) => setFilters((f) => ({ ...f, ...patch }));
 
   const categoryOptions = categories.data ?? [];
-  // Whoever works in a single category starts filtered to it.
-  const categoryId =
-    filters.categoryId === undefined
-      ? categoryOptions.length === 1
-        ? categoryOptions[0]!.id
-        : undefined
-      : (filters.categoryId ?? undefined);
   const categoryName = new Map(categoryOptions.map((c) => [c.id, c.name]));
   const subcategoryNames = useSubcategoryNames(categoryOptions.map((c) => c.id));
-  // Within a category its grade groups; across categories each is prefixed
-  // with its category, since the group names repeat.
-  const subcategoryOptions = subcategoryNames.list
-    .filter((s) => !categoryId || s.categoryId === categoryId)
-    .map((s) => ({
-      value: s.id,
-      label: categoryId
-        ? s.name
-        : `${categoryName.get(s.categoryId) ?? ""} · ${s.name}`,
-    }));
+  // A tab per category, or per age group of one that has them.
+  const tabs = categoryTabs(categoryOptions, subcategoryNames.list);
+  // Whoever works in a single category starts on its (first) tab.
+  const tab =
+    filters.tab === undefined
+      ? categoryOptions.length === 1
+        ? tabs[0]
+        : undefined
+      : tabs.find((t) => t.key === filters.tab);
 
   // One line per participation: someone in two categories is on the desk in
   // each, with that category's own state. A group category's groups are one
@@ -116,9 +108,7 @@ export function TurnInPage() {
     groupCategoryIds,
   ).map((unit) => ({ ...unit.row, group: unit.group, blocked: unit.blocked }));
   const inCategory = all.filter(
-    (r) =>
-      (!categoryId || r.p.categoryId === categoryId) &&
-      (!filters.subcategoryId || r.p.subcategoryId === filters.subcategoryId),
+    (r) => !tab || isInTab(tab, r.p.categoryId, r.p.subcategoryId),
   );
   const turnedInCount = inCategory.filter((r) => r.p.turnedInAt !== null).length;
   // Whose work is still awaited: not those marked „Няма да дойде“.
@@ -171,7 +161,7 @@ export function TurnInPage() {
     ) : null;
   // The category tab is not a filter to clear.
   const hasFilters = Object.entries(filters).some(
-    ([key, value]) => key !== "categoryId" && value !== undefined && value !== "",
+    ([key, value]) => key !== "tab" && value !== undefined && value !== "",
   );
 
   // Rows being saved. Others stay clickable, so the desk can mark one after
@@ -256,9 +246,12 @@ export function TurnInPage() {
       cell: ({ row }) => (
         <div className="leading-tight">
           <div>{row.original.category || "—"}</div>
-          <div className="text-xs text-muted-foreground">
-            {row.original.subcategory}
-          </div>
+          {/* A tab is one age group already; „Всички“ names it here. */}
+          {tab ? null : (
+            <div className="text-xs text-muted-foreground">
+              {row.original.subcategory}
+            </div>
+          )}
         </div>
       ),
     },
@@ -344,16 +337,14 @@ export function TurnInPage() {
       {/* On a phone the category is a dropdown in the filters instead. */}
       {isMobile ? null : (
         <Tabs
-          value={categoryId ?? ALL}
-          onValueChange={(id) =>
-            set({ categoryId: id === ALL ? null : id, subcategoryId: undefined })
-          }
+          value={tab?.key ?? ALL}
+          onValueChange={(key) => set({ tab: key === ALL ? null : key })}
         >
           <ModuleTabsList>
             <ModuleTabsTrigger value={ALL}>Всички</ModuleTabsTrigger>
-            {categoryOptions.map((c) => (
-              <ModuleTabsTrigger key={c.id} value={c.id}>
-                {c.name}
+            {tabs.map((t) => (
+              <ModuleTabsTrigger key={t.key} value={t.key}>
+                {t.label}
               </ModuleTabsTrigger>
             ))}
           </ModuleTabsList>
@@ -371,18 +362,9 @@ export function TurnInPage() {
           <FilterSelect
             label="Категория"
             allLabel="Всички категории"
-            value={categoryId}
-            onChange={(id) => set({ categoryId: id ?? null, subcategoryId: undefined })}
-            options={categoryOptions.map((c) => ({ value: c.id, label: c.name }))}
-          />
-        ) : null}
-        {subcategoryOptions.length > 0 ? (
-          <FilterSelect
-            label="Възрастова група"
-            allLabel="Всички възрастови групи"
-            value={filters.subcategoryId}
-            onChange={(subcategoryId) => set({ subcategoryId })}
-            options={subcategoryOptions}
+            value={tab?.key}
+            onChange={(key) => set({ tab: key ?? null })}
+            options={tabs.map((t) => ({ value: t.key, label: t.label }))}
           />
         ) : null}
       </FilterBar>
@@ -439,7 +421,7 @@ export function TurnInPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setFilters({ categoryId: filters.categoryId })}
+                  onClick={() => setFilters({ tab: filters.tab })}
                 >
                   <X /> Изчисти
                 </Button>
@@ -449,6 +431,7 @@ export function TurnInPage() {
           {isMobile ? (
             <TurnInCards
               rows={rows}
+              showSubcategory={!tab}
               isSaving={isSaving}
               isHighlighted={(r) => live.isHighlighted(r.p.participationId)}
               leavingRing={leavingRing}
@@ -580,12 +563,15 @@ function NotComingChip({ count }: { count?: number }) {
 /** Phone: one card per participant, the toggle a full-width tap target. */
 function TurnInCards({
   rows,
+  showSubcategory,
   isSaving,
   isHighlighted,
   leavingRing,
   onToggle,
 }: {
   rows: Row[];
+  /** Off on an age group's tab, which names it already. */
+  showSubcategory: boolean;
   isSaving: (r: Row) => boolean;
   /** Changed by another desk a moment ago. */
   isHighlighted: (r: Row) => boolean;
@@ -605,7 +591,7 @@ function TurnInCards({
       {rows.map((r) => {
         const { turnedInAt, willAttend } = r.p;
         const turnedIn = turnedInAt !== null;
-        const where = [r.category, r.subcategory]
+        const where = [r.category, showSubcategory ? r.subcategory : ""]
           .filter(Boolean)
           .join(" · ");
         return (
