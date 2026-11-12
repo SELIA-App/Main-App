@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Download, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   useDownloadSampleProtocolTemplate,
@@ -20,7 +20,6 @@ import {
 } from "@/ui/components/ui/dialog";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
-import { Skeleton } from "@/ui/components/ui/skeleton";
 import { downloadBlob } from "@/ui/lib/download";
 import {
   checkState,
@@ -155,7 +154,13 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
         <div className="space-y-2">
           <Label>Какво да се включи</Label>
           {warningsQuery.isLoading ? (
-            <Skeleton className="h-32 w-full" />
+            <div
+              className="flex h-32 items-center justify-center gap-2 rounded-md border text-sm text-muted-foreground"
+              role="status"
+            >
+              <Loader2 className="size-4 animate-spin" />
+              Проверка за проблеми…
+            </div>
           ) : warningsQuery.isError ? (
             <p className="text-sm text-destructive">
               {warningsQuery.error instanceof Error
