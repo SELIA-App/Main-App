@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check,
   ChevronDown,
   ChevronRight,
   Download,
   Loader2,
-  Minus,
   TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +26,7 @@ import {
 } from "@/ui/components/ui/dialog";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
 import { downloadBlob } from "@/ui/lib/download";
 import {
   checkState,
@@ -38,7 +37,6 @@ import {
   selectedScopes,
   setChecked,
   warningLines,
-  type CheckState,
   type ProtocolSelection,
 } from "@/ui/lib/protocolSelection";
 
@@ -83,7 +81,18 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
 
   const scopes = selectedScopes(warnings, selection);
   const lines = warningLines(warnings, selection);
-  const canExport = file !== null && scopes.length > 0 && absentText.trim() !== "";
+  const allState = checkState(warnings, selection);
+  // Why „Експорт“ cannot be pressed yet, shown when hovering it.
+  const blocker =
+    file === null
+      ? "Изберете файл в „Шаблон (.xlsx)“."
+      : warningsQuery.isLoading
+        ? "Изчакайте проверката за проблеми."
+        : scopes.length === 0
+          ? "Отметнете поне един протокол в „Какво да се включи“."
+          : absentText.trim() === ""
+            ? "Попълнете „Текст за неявилите се“."
+            : null;
 
   const toggleExpanded = (categoryId: string) =>
     setExpanded((prev) => {
@@ -180,18 +189,37 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
             <p className="text-sm text-muted-foreground">Няма категории за експорт.</p>
           ) : (
             <>
-            <div className="flex flex-wrap gap-2">
-              {KIND_CHIPS.map(({ kind, label }) => {
-                const state = checkState(warnings, selection, kind);
-                return (
-                  <KindChip
-                    key={kind}
-                    label={label}
-                    state={state}
-                    onClick={() => setSelection(setChecked(selection, warnings, state !== true, kind))}
-                  />
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto px-0"
+                disabled={!warnings.some(isExportable)}
+                onClick={() => setSelection(setChecked(selection, warnings, allState !== true))}
+              >
+                {allState === true ? "Махни всички" : "Избери всички"}
+              </Button>
+              <div className="ml-auto flex items-center gap-4">
+                {KINDS.map(({ kind, label }) => {
+                  const state = checkState(warnings, selection, kind);
+                  return (
+                    <div key={kind} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`all-${kind}`}
+                        checked={state}
+                        disabled={!warnings.some(isExportable)}
+                        onCheckedChange={() =>
+                          setSelection(setChecked(selection, warnings, state !== true, kind))
+                        }
+                      />
+                      <Label htmlFor={`all-${kind}`} className="font-normal">
+                        {label}
+                      </Label>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             <ul className="divide-y rounded-md border">
               {tree.map((node) => {
@@ -280,53 +308,35 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
         <Button type="button" variant="outline" onClick={onDone}>
           Отказ
         </Button>
-        <Button type="button" onClick={submit} disabled={!canExport || exportMutation.isPending}>
-          {exportMutation.isPending ? "Изготвяне…" : "Експорт"}
-        </Button>
+        {blocker ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* A disabled button gets no hover, so the wrapper carries the hint. */}
+              <span tabIndex={0} className="inline-flex">
+                <Button type="button" disabled className="pointer-events-none">
+                  Експорт
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>{blocker}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <Button type="button" onClick={submit} disabled={exportMutation.isPending}>
+            {exportMutation.isPending && <Loader2 className="animate-spin" />}
+            {exportMutation.isPending ? "Изготвяне…" : "Експорт"}
+          </Button>
+        )}
       </DialogFooter>
     </>
   );
 }
 
-/** One age group (or the category itself): its „Публично“ and „Вътрешно“ ticks. */
-const KIND_CHIPS = [
+const KINDS = [
   { kind: "public", label: "Публични" },
   { kind: "internal", label: "Вътрешни" },
 ] as const;
 
-/** Ticks or clears one kind of protocol in every category + age group; some ticked shows a dash. */
-function KindChip({
-  label,
-  state,
-  onClick,
-}: {
-  label: string;
-  state: CheckState;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={state === "indeterminate" ? "mixed" : state}
-      onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-        state === true
-          ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-          : state === "indeterminate"
-            ? "border-primary text-primary hover:bg-primary/10"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-      }`}
-    >
-      {state === true ? (
-        <Check className="size-3.5" />
-      ) : state === "indeterminate" ? (
-        <Minus className="size-3.5" />
-      ) : null}
-      {label}
-    </button>
-  );
-}
-
+/** One age group (or the category itself): its „Публично“ and „Вътрешно“ ticks. */
 function EntryRows({
   entry,
   selection,

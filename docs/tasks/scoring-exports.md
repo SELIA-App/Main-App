@@ -126,8 +126,10 @@ holding only a numeric marker becomes a number formatted `0.00`.
 - The dialog: the template file, the „не се явил“ text, and a tree of
   categories. A category row has a tri-state checkbox and expands to „Публично“
   and „Вътрешно“ per age group (directly, when the category has none). Above the
-  tree, two chips „Публични“ and „Вътрешни“ tick or clear that kind in every
-  category + age group at once.
+  tree, „Избери всички“ / „Махни всички“ on the left and the tri-state boxes
+  „Публични“ and „Вътрешни“ on the right tick or clear everything, or that
+  kind, in every category + age group at once. While „Експорт“ cannot be
+  pressed, hovering it says what is missing.
   „Вътрешно“ is „Общ“ plus every „Жури“ sheet. Everything is checked and
   collapsed at first; a category + age group with no participants is disabled
   with „Няма участници“.
