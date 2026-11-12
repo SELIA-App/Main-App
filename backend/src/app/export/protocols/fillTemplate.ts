@@ -303,8 +303,13 @@ function renderSheet(
   };
   // „Общ“ signatures: side by side as many as fit the table's width, else one below the other.
   const layout = kind === "overall" && nameRow !== null ? signatureLayout(analysis) : null;
+  // The signature rows have no criteria: a single cell in the criterion column is one column
+  // there, not one per criterion (a merge across it still spans them all).
+  const signatureRows = new Set(kind === "overall" && nameRow !== null ? [nameRow - 1, nameRow] : []);
+  const nameInCriterionCol =
+    layout !== null && critCol !== null && layout.left === critCol && layout.right === critCol;
   const blockLeft = layout ? colStart(layout.left) : 0;
-  const blockWidth = layout ? colEnd(layout.right) - blockLeft + 1 : 0;
+  const blockWidth = layout ? (nameInCriterionCol ? 1 : colEnd(layout.right) - blockLeft + 1) : 0;
   const perRow =
     layout?.horizontal
       ? Math.max(1, Math.floor((colEnd(layout.tableRight) - blockLeft + 1) / blockWidth))
@@ -457,7 +462,11 @@ function renderSheet(
         const tcell = trow.findCell(c);
         if (!tcell) continue;
         const isSlave = tcell.type === ExcelJS.ValueType.Merge;
-        colTargets(c).forEach((target, k) => {
+        // Below the table there are no criteria: a value in the criterion column is written once
+        // (its style still spans the repeated columns, except in „Общ“'s signature rows).
+        const below = spec.tpl > sampleRow;
+        const targets = signatureRows.has(spec.tpl) ? [colStart(c)] : colTargets(c);
+        targets.forEach((target, k) => {
           const ctx: Context = {
             header,
             row: spec.data,
@@ -470,7 +479,7 @@ function renderSheet(
           if (numFmt) style.numFmt = numFmt;
           const ocell = orow.getCell(target + shift);
           ocell.style = style;
-          if (!isSlave) ocell.value = value;
+          if (!isSlave) ocell.value = below && k > 0 ? null : value;
         });
       }
     }
@@ -488,7 +497,10 @@ function renderSheet(
   const rects: RectPlan[] = [...absentSpans];
   for (const m of analysis.merges) {
     const columns: [number, number][] =
-      critCol !== null && m.left === critCol && m.right === critCol
+      critCol !== null &&
+      m.left === critCol &&
+      m.right === critCol &&
+      !range(m.top, m.bottom).some((t) => signatureRows.has(t))
         ? range(critCol, critCol + n - 1).map((c) => [c, c])
         : [[colStart(m.left), colEnd(m.right)]];
     const first = segOf.get(m.top);

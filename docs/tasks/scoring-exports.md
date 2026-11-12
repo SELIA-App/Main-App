@@ -74,7 +74,9 @@ holding only a numeric marker becomes a number formatted `0.00`.
   the table's last column a new pair of rows starts below, from the name cell's
   column. Text left of the name cell („Оценил:“) stays once, in the first pair.
   If the name cell covers the whole table width, the block repeats downwards.
-  Column widths are never changed. `{{име на журито}}` in the
+  Column widths are never changed. Below the table there are no criteria, so a
+  name cell (or any text) in the criterion column is written once, not once
+  per criterion; side by side, each juror then takes one column. `{{име на журито}}` in the
   page header or footer is allowed only on „Жури“ (filled with that juror);
   on „Общ“ it is a template problem, as there are many jurors there.
 - The juror's name is their profile name, else their username.

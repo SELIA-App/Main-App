@@ -144,6 +144,23 @@ describe("„Общ“ signatures side by side", () => {
     expectNoOverlap(ws);
   });
 
+  test("a name cell in the criterion column takes one column per juror, not one per criterion", async () => {
+    // D is the criterion column (two criteria: D, E); the table runs to F, so D, E and F hold names.
+    const ws = (await overall(5, { cols: 5, name: [4, 4] })).getWorksheet("Общ Програмиране")!;
+    expect([value(ws, "D9"), value(ws, "E9"), value(ws, "F9")]).toEqual(JUROR_NAMES.slice(0, 3));
+    expect([value(ws, "D11"), value(ws, "E11"), value(ws, "F11")]).toEqual([JUROR_NAMES[3], JUROR_NAMES[4], null]);
+    expect(ws.getCell("E8").border.bottom?.style).toBe("thin");
+    expect(ws.getCell("F10").border?.bottom?.style).toBeUndefined();
+    expect(value(ws, "A12")).toBe("Край на протокола");
+    expectNoOverlap(ws);
+  });
+
+  test("„Жури“ shows the name once when it is in the criterion column", async () => {
+    const wb = await overall(1, { cols: 5, name: [4, 4] });
+    const ws = wb.worksheets.find((w) => w.name.startsWith("Жури"))!;
+    expect([value(ws, "D7"), value(ws, "E7")]).toEqual([JUROR_NAMES[0], null]);
+  });
+
   test("„Оценил:“ stays once, in the first pair of rows", async () => {
     const ws = (await overall(5, { cols: 5, name: [2, 3] })).getWorksheet("Общ Програмиране")!;
     expect(col(ws, "A", 8, 13)).toEqual(["Оценил:", null, null, null, null, null]);

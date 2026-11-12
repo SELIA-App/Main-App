@@ -886,7 +886,8 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   it cell by cell and repeats the sample row, the criterion column and the
   signature block (in „Общ“ side by side, wrapping onto new row pairs, when the
   name cell is narrower than the table, else one below the other; `signatureLayout`
-  in `templateSheet.ts`). Absent = active registrations of the scope not turned in, or
+  in `templateSheet.ts`; below the table the criterion column is not repeated
+  for values, and a name cell in it takes one column per juror). Absent = active registrations of the scope not turned in, or
   marked „Няма да дойде“ and without a place; those with a place stay ranked.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
