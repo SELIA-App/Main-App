@@ -54,6 +54,7 @@ export function ModuleSidebarShell({
   title,
   subtitle,
   nav,
+  collapsed = false,
   children,
 }: {
   title: string;
@@ -61,13 +62,30 @@ export function ModuleSidebarShell({
   subtitle?: ReactNode;
   /** SidebarGroup(s) with the module's navigation. */
   nav: ReactNode;
+  /**
+   * Closes the sidebar while true (e.g. a page's expanded view) and restores
+   * how it was when it turns false; the trigger can still open it meanwhile.
+   */
+  collapsed?: boolean;
   /** Everything right of the sidebar, below the top bar. */
   children: ReactNode;
 }) {
   const { isAuthenticated, logout } = useAuth();
+  const [open, setOpen] = useState(!collapsed);
+  const [wasCollapsed, setWasCollapsed] = useState(collapsed);
+  const [openBefore, setOpenBefore] = useState(true);
+  if (collapsed !== wasCollapsed) {
+    setWasCollapsed(collapsed);
+    if (collapsed) {
+      setOpenBefore(open);
+      setOpen(false);
+    } else {
+      setOpen(openBefore);
+    }
+  }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider open={open} onOpenChange={setOpen}>
       <CloseMobileOnNavigate />
       {/* Shifted past ModuleShell's rail (0 when the rail is hidden). */}
       <Sidebar

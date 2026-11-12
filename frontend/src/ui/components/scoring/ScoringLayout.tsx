@@ -163,7 +163,8 @@ export function ScoringLayout() {
   const pathOf = (to: ScoringPath) => to.replace("$eventSlug", eventSlug ?? "");
   const current = NAV.find((item) => pathname === pathOf(item.to));
   const denied = Boolean(eventSlug && current && !current.visible(me.data));
-  // The board's expanded view takes the whole workspace below the top bar.
+  // The board's expanded view takes the whole workspace below the top bar,
+  // the module's menu closed.
   const expandedBoard =
     !denied &&
     expandedSearch.expanded === true &&
@@ -179,6 +180,7 @@ export function ScoringLayout() {
     <ModuleSidebarShell
       title="Оценяване"
       subtitle={<EventSwitcher moduleId="scoring" />}
+      collapsed={expandedBoard}
       nav={
         <SidebarGroup>
           <SidebarMenu>
