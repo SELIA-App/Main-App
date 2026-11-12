@@ -32,10 +32,12 @@ export function useSubmitScores(registrationId: string, categoryId?: string) {
   return useMutation({
     mutationFn: (scores: ScoreInput[]) =>
       gateways.scoring.submit(registrationId, scores),
-    onSuccess: () =>
-      qc.invalidateQueries({
+    // Not awaited: the caller goes on as soon as the server has saved.
+    onSuccess: () => {
+      void qc.invalidateQueries({
         queryKey: qk.scoringContext(registrationId, categoryId),
-      }),
+      });
+    },
   });
 }
 
@@ -45,13 +47,13 @@ export function useCorrectMyScores(registrationId: string, categoryId?: string) 
   return useMutation({
     mutationFn: (scores: ScoreInput[]) =>
       gateways.scoring.correctMine(registrationId, scores),
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({
-          queryKey: qk.scoringContext(registrationId, categoryId),
-        }),
-        qc.invalidateQueries({ queryKey: qk.scoringBoards }),
-      ]),
+    // Not awaited: the sheet closes as soon as the server has saved.
+    onSuccess: () => {
+      void qc.invalidateQueries({
+        queryKey: qk.scoringContext(registrationId, categoryId),
+      });
+      void qc.invalidateQueries({ queryKey: qk.scoringBoards });
+    },
   });
 }
 
@@ -154,7 +156,10 @@ export function useCorrectJurorScores(registrationId: string) {
         input.jurySubject,
         input.scores,
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.scoringBoards }),
+    // Not awaited: the sheet closes as soon as the server has saved.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.scoringBoards });
+    },
   });
 }
 

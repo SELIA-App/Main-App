@@ -89,8 +89,8 @@ One person on an Event team.
 _Avoid_: Staff member (unless they also are Staff), volunteer
 
 **Subcategory**:
-A grade bracket within a category (e.g. „8–9 клас“), configured together with the category. A student does not pick it: it is derived automatically from their grade.
-_Avoid_: Age group (as a separate concept)
+A grade bracket within a category (e.g. „8–9 клас“), configured together with the category. A student does not pick it: it is derived automatically from their grade. In the UI and in protocols: „Възрастова група“.
+_Avoid_: Age group (as a separate concept, in code and docs), „Подкатегория“ (on screen)
 
 ## On-site
 
@@ -155,6 +155,38 @@ _Avoid_: Team, group (alone), travel group (that is accommodation)
 **Duplicate**:
 Two or more participants (or Participant groups) in one ranking with the same total. Every duplicate is marked, not only those at the Top-N cutoff, so the jury can resolve them by correcting their scores. In the UI: „Дубликати“.
 _Avoid_: Tie (in UI copy), collision
+
+**Points**:
+What a Juror gives for a criterion (at most one decimal), and every average and total built from them (rounded to two decimals). Wherever points are shown — screens, awards, protocols — they have exactly two decimals; an input keeps what the juror typed. In the UI: „Точки“.
+_Avoid_: Score (in UI copy), marks
+
+**Pending result**:
+A participant who has turned in but whose result is not yet official, because fewer jurors than required have finished. It has no place. In the UI: „В очакване“.
+_Avoid_: Unofficial, incomplete (that is a registration)
+
+**Place**:
+A participant's (or Participant group's) position in a ranking. Equal totals share a place and the next place skips them: 1, 1, 3. In a group category places count groups, not members. Those not qualified for a Top-N phase are placed after the qualified, the places continuing, on the points of the phases they took part in. In the UI: „Място“.
+_Avoid_: Rank (in UI copy), position
+
+**Top-N**:
+The participants (or groups) with the first N places that go on to a Top-N-only phase, counting everyone tied at the cutoff. It is frozen from the phases before that phase and applies while it or a later phase is current. In the UI: „Топ класирани“ (the N), „Само Top-N“ (the phase).
+_Avoid_: Finalists, qualifiers (alone)
+
+**Absent**:
+A participant registered in the category and age group who has not turned in or is marked Not coming. Protocols list them under the ranked, without a place. In the UI: „Не се явил“ (the wording can be changed on each export).
+_Avoid_: Not coming (that is the mark itself), no-show
+
+**Protocol**:
+A printed record of one category and age group's results, signed by the jury. A Public protocol („Публичен“) is the ranking with the contest's header. An Overall protocol („Общ“) has the average of all jurors per criterion and every juror's signature. A Juror protocol („Жури“) has one juror's own points and place, and only their signature. The Overall and Juror protocols together are the internal ones („Вътрешно“). In the UI: „Протокол“.
+_Avoid_: Report, export (alone), sheet
+
+**Protocol template**:
+An Excel file the organizer prepares for a contest and chooses on every export of protocols; it is not kept. It has one sheet per kind of Protocol, and its Markers say where the data goes. Everything else on the sheet, such as the header with logo and background, is copied as it is. In the UI: „Шаблон“.
+_Avoid_: Layout, form, preset
+
+**Marker**:
+A name in double braces in a Protocol template, such as `{{три имена}}`, that the export replaces with data. A row with participant markers is repeated for every participant, a column with a criterion marker for every criterion. In the UI: „Маркер“.
+_Avoid_: Placeholder, tag, variable (in UI copy)
 
 ## Payment
 

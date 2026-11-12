@@ -306,15 +306,17 @@ describe("category results", () => {
     expect(results.topNRegistrationIds).toEqual(["r1", "r2"]);
     expect(
       results.ranking.map((participant) => participant.registrationId),
-    ).toEqual(["r2", "r1"]);
+    ).toEqual(["r2", "r1", "r3"]);
     expect(
       results.participants.map((participant) => participant.registrationId),
     ).toEqual(["r1", "r2", "r3"]);
+    // r3 did not qualify but took part in the earlier phase: with only its
+    // criteria it is official and placed after the qualified (before: no place).
     expect(
       results.participants.find(
         (participant) => participant.registrationId === "r3",
       )?.rank,
-    ).toBeNull();
+    ).toBe(3);
   });
 
   test("a Top-N set for the whole category advances each division on its own", async () => {

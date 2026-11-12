@@ -653,3 +653,25 @@ export const mainCategoryChangeConflictSchema = z.object({
     ),
   }),
 });
+
+/** 422 body of the protocol export — `ProtocolTemplateError`, src/app/export/protocols/exportProtocolsFn.ts */
+export const errorWithIssuesSchema = z.object({
+  message: z.string(),
+  /** One Bulgarian sentence per problem found in the file, all at once. */
+  issues: z.array(z.string()),
+});
+
+/**
+ * `ProtocolScopeWarnings`, src/app/export/protocols/protocolWarnings.ts — one
+ * category + age group the export dialog offers.
+ */
+export const protocolScopeWarningsSchema = z.object({
+  categoryId: z.uuid(),
+  subcategoryId: z.uuid().nullable(),
+  categoryName: z.string(),
+  subcategoryName: z.string().nullable(),
+  participantCount: z.number().int(),
+  pendingCount: z.number().int(),
+  unfinishedDraftCount: z.number().int(),
+  noCurrentPhaseWithTopN: z.boolean(),
+});

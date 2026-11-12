@@ -315,7 +315,7 @@ export function ScoringBoardTable({
                 </button>
               </TableHead>
               <TableHead>Име</TableHead>
-              {showSubcategory && <TableHead>Подкатегория</TableHead>}
+              {showSubcategory && <TableHead>Възрастова група</TableHead>}
               {showLabel && <TableHead>Етикет</TableHead>}
               {board.criteria.map((c) => (
                 <TableHead
@@ -425,7 +425,7 @@ export function ScoringBoardTable({
                       </TableCell>
                     )}
                     <TableCell className="font-mono font-medium tabular-nums">
-                      {p.group ? "—" : `#${p.code}`}
+                      {p.group ? "—" : String(p.code)}
                     </TableCell>
                     <TableCell>
                       {p.group ? (

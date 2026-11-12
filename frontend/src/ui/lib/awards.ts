@@ -51,7 +51,8 @@ function units(data: AwardsData): Awardee[] {
 /**
  * Who is called up at the awards, best place first: the scope's Top-N
  * qualifiers, or, with no Top-N, the first 10 places. A group is one awardee
- * and one place. Places are dense, so a Duplicate at the cutoff is included.
+ * and one place. Places skip after a tie (1, 1, 3), so a tie at the tenth place is included
+ * and the list may be shorter than 10.
  * Groups awaiting a fix („Няма да дойде“) are not among them.
  */
 export function awardees(data: AwardsData): Awardee[] {

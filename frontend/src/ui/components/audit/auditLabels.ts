@@ -21,6 +21,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /events/:eventId/export/participants": "Експорт на участници в Excel",
   "POST /events/:eventId/export/participant-table":
     "Експорт на разширената таблица с участници в Excel",
+  "POST /events/:eventId/protocols": "Експорт на протоколи в Excel",
 
   // --- Оперативно бюро и присъствие (Accommodation Ops) ---
   "POST /events/:eventId/participants": "Добавяне на участник",

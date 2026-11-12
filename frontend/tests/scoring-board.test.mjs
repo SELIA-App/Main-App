@@ -104,8 +104,8 @@ test("search params keep only known values", () => {
   );
   assert.equal(validateScoringSearch({ expanded: "true" }).expanded, true);
   assert.equal(validateScoringSearch({ expanded: "1" }).expanded, undefined);
-  assert.equal(participantLabel({ code: "7", name: null }), "#7");
-  assert.equal(participantLabel({ code: "7", name: "Ана" }), "#7 · Ана");
+  assert.equal(participantLabel({ code: "7", name: null }), "7");
+  assert.equal(participantLabel({ code: "7", name: "Ана" }), "7 · Ана");
 });
 
 test("polled rows replace the board's rows; only the differing ones count as changed", () => {
@@ -181,8 +181,8 @@ test("an invalid points value says why; the value itself is left as typed", () =
   assert.equal(pointsError("13", 12), "Най-много 12 точки за този критерий.");
   assert.equal(pointsError("-1", 12), "Точките не могат да са по-малко от 0.");
   assert.equal(pointsError("7.25", 12), "Най-много един знак след запетаята, например 7,3.");
-  assert.equal(formatPoints(7), "7,0");
-  assert.equal(formatPoints(7.25), "7,3");
+  assert.equal(formatPoints(7), "7,00");
+  assert.equal(formatPoints(7.25), "7,25");
   assert.equal(formatPoints(null), "—");
 });
 

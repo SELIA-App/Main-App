@@ -14,6 +14,7 @@ import {
 } from "./middleware/auth-middleware";
 import { createAuditMiddleware } from "./middleware/audit-middleware";
 import { createLoggerMiddleware } from "./middleware/logger-middleware";
+import { protocolRoutes } from "./routes/protocol-routes";
 import { Tags } from "./openapi/helpers";
 import { createProvisioningMiddleware } from "./middleware/provisioning-middleware";
 import { createRateLimitMiddleware } from "./middleware/rate-limit-middleware";
@@ -171,6 +172,7 @@ function buildApiApp(dependencies: ServerDependencies) {
       .route("/", logtoNotificationRoutes(dependencies))
       .route("/", scheduleRoutes(dependencies))
       .route("/", teamRoutes(dependencies))
+      .route("/", protocolRoutes(dependencies))
   );
 }
 

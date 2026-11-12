@@ -23,8 +23,17 @@ function round2(n: number): number {
  *  - Total = round(juryTotal + externalTotal, 2).
  *  - A result is official when `eligibleJury >= maxExaminers` (or, for
  *    automatic-only scopes, when every automatic criterion has a score).
- *  - Dense ranking over official participants; top-N is tie-inclusive, and in a
- *    group category counts groups (`groupOf`), whose members share a total.
+ *  - Places skip after a tie (1, 1, 3), over official participants. In a group
+ *    category (`groupOf`) places count groups, not members: members share their
+ *    group's total and place. A group awaiting a fix (`noPlaceRegistrationIds`)
+ *    has no place and does not use one.
+ *  - Top-N is tie-inclusive by total (not by place), and in a group category
+ *    counts groups.
+ *  - When `rankingRegistrationIds` restricts the ranking (a Top-N-only phase is
+ *    current or later), the participants outside it are still ranked: only the
+ *    criteria in `nonQualifiedCriterionIds` (the phases they took part in)
+ *    count for their eligibility, averages and total, and they are placed after
+ *    all the qualified, the places continuing.
  *
  * Pure and I/O-free: the app layer loads the inputs from repositories.
  */
@@ -37,9 +46,13 @@ export function computeCategoryResults(
     ? new Set(input.rankingRegistrationIds)
     : null;
 
-  const juryCriteria = criteria.filter((c) => !c.isAutomatic);
-  const automaticCriteria = criteria.filter((c) => c.isAutomatic);
-  const juryCriterionIds = juryCriteria.map((c) => c.id);
+  // Those outside the frozen pool took part only in the earlier phases.
+  const nonQualifiedIds = input.nonQualifiedCriterionIds
+    ? new Set(input.nonQualifiedCriterionIds)
+    : null;
+  const nonQualifiedCriteria = nonQualifiedIds
+    ? criteria.filter((c) => nonQualifiedIds.has(c.id))
+    : criteria;
 
   const finishedByRegistration = new Map<string, EngineScore[]>();
   for (const s of scores) {
@@ -50,6 +63,13 @@ export function computeCategoryResults(
   }
 
   const participants: ParticipantResult[] = registrationIds.map((rid) => {
+    const required =
+      rankingRegistrationIds && !rankingRegistrationIds.has(rid)
+        ? nonQualifiedCriteria
+        : criteria;
+    const juryCriteria = required.filter((c) => !c.isAutomatic);
+    const automaticCriteria = required.filter((c) => c.isAutomatic);
+    const juryCriterionIds = juryCriteria.map((c) => c.id);
     const rows = finishedByRegistration.get(rid) ?? [];
     const juryRows = rows.filter((s) => s.source === "jury");
     const externalRows = rows.filter((s) => s.source !== "jury");
@@ -120,23 +140,43 @@ export function computeCategoryResults(
     };
   });
 
-  // Dense ranking over official participants (ties share a rank).
+  // Places over official participants: the qualified first, then the rest,
+  // the places continuing. Ties share a place and the next one skips (1, 1, 3);
+  // a group is one unit, whatever its number of members.
   const noPlace = new Set(input.noPlaceRegistrationIds ?? []);
-  const eligible = participants
+  const official = participants.filter((p) => p.status === "official");
+  const eligible = official
     .filter(
-      (p) =>
-        p.status === "official" &&
-        (!rankingRegistrationIds || rankingRegistrationIds.has(p.registrationId)),
+      (p) => !rankingRegistrationIds || rankingRegistrationIds.has(p.registrationId),
     )
     .sort((a, b) => b.total - a.total);
+  const unqualified = rankingRegistrationIds
+    ? official
+        .filter((p) => !rankingRegistrationIds.has(p.registrationId))
+        .sort((a, b) => b.total - a.total)
+    : [];
   // The places skip a group awaiting a fix; Top-N below still counts it.
-  const ranking = eligible.filter((p) => !noPlace.has(p.registrationId));
-  let currentRank = 0;
-  let previousTotal: number | null = null;
+  const ranking = [...eligible, ...unqualified].filter(
+    (p) => !noPlace.has(p.registrationId),
+  );
+  const unitOf = (id: string) => input.groupOf?.[id] ?? id;
+  const placeOfUnit = new Map<string, number>();
+  let placedUnits = 0;
+  let previous: { total: number; place: number; pool: boolean } | null = null;
   for (const p of ranking) {
-    if (previousTotal === null || p.total < previousTotal) currentRank += 1;
-    p.rank = currentRank;
-    previousTotal = p.total;
+    const pool = !rankingRegistrationIds || rankingRegistrationIds.has(p.registrationId);
+    const unit = unitOf(p.registrationId);
+    let place = placeOfUnit.get(unit);
+    if (place === undefined) {
+      placedUnits += 1;
+      place =
+        previous && previous.pool === pool && previous.total === p.total
+          ? previous.place
+          : placedUnits;
+      placeOfUnit.set(unit, place);
+      previous = { total: p.total, place, pool };
+    }
+    p.rank = place;
   }
 
   // Top-N: everyone whose total is >= the N-th ranked total (tie-inclusive).

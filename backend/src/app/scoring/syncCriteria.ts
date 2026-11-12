@@ -1,4 +1,5 @@
 import {
+  CriterionNameTakenError,
   DomainError,
   type CategoryRepository,
   type Criterion,
@@ -40,9 +41,12 @@ export async function syncCriteriaFn(
   { criterionRepository, phaseRepository, scoreRepository }: Deps,
 ): Promise<Criterion[]> {
   const keys = criteria.map((c) => identity(c.label, c.phaseId));
-  if (new Set(keys).size !== keys.length) {
-    throw new CriterionInvalidError(
-      "Имената на критериите трябва да са различни в рамките на един етап",
+  // A name is taken once per category + age group, across phases (the
+  // criteria_name_unique index); the template has no age group here.
+  const names = criteria.map((c) => c.label.trim().toLowerCase());
+  if (new Set(names).size !== names.length) {
+    throw new CriterionNameTakenError(
+      "Имената на критериите трябва да са различни в рамките на категорията",
     );
   }
   if (criteria.some((c) => c.phaseId !== null)) {
@@ -64,6 +68,24 @@ export async function syncCriteriaFn(
 
   const byKey = new Map(existing.map((c) => [identity(c.name, c.phaseId), c]));
   const templateKeys = new Set(keys);
+
+  // Remove criteria no longer in the template (rejects if scores exist). Done
+  // before the upserts so a name freed here can be taken again in another phase.
+  for (const criterion of existing) {
+    if (!templateKeys.has(identity(criterion.name, criterion.phaseId))) {
+      if (scoreRepository) {
+        const scores = await scoreRepository.getAll({
+          constraints: [{ field: "criterionId", operator: "eq", value: criterion.id }],
+        });
+        if (scores.length > 0) {
+          throw new CriterionHasScoresError(
+            `Критерият "${criterion.name}" има въведени оценки и не може да бъде премахнат`,
+          );
+        }
+      }
+      await criterionRepository.delete(criterion.id);
+    }
+  }
 
   // Upsert each template criterion (keyed by label + phase).
   for (const [index, crit] of criteria.entries()) {
@@ -101,23 +123,6 @@ export async function syncCriteriaFn(
         isAutomatic: crit.computed,
         position: index,
       });
-    }
-  }
-
-  // Remove criteria no longer in the template (rejects if scores exist).
-  for (const criterion of existing) {
-    if (!templateKeys.has(identity(criterion.name, criterion.phaseId))) {
-      if (scoreRepository) {
-        const scores = await scoreRepository.getAll({
-          constraints: [{ field: "criterionId", operator: "eq", value: criterion.id }],
-        });
-        if (scores.length > 0) {
-          throw new CriterionHasScoresError(
-            `Критерият "${criterion.name}" има въведени оценки и не може да бъде премахнат`,
-          );
-        }
-      }
-      await criterionRepository.delete(criterion.id);
     }
   }
 

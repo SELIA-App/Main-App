@@ -55,7 +55,7 @@ export function ScoringActivityFeed({
                     {item.actorName ?? UNKNOWN_USER}
                   </span>{" "}
                   {KIND_LABEL[item.kind]}{" "}
-                  <span className="font-mono">#{item.code}</span>
+                  <span className="font-mono">{item.code}</span>
                   {participant ? ` · ${participant}` : ""}
                   {item.kind === "corrected" && item.jurySubject
                     ? ` (жури: ${item.juryName ?? UNKNOWN_USER})`

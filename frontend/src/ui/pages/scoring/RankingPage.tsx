@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Download } from "lucide-react";
 import { useCategories } from "@/application/events";
 import { canWatchAllScoring, useMe } from "@/application/me";
 import { useSubcategories } from "@/application/categories";
@@ -11,7 +10,6 @@ import {
 import type { ParticipantResultDto, ScopeResultsDto } from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
-import { Button } from "@/ui/components/ui/button";
 import { Card, CardContent } from "@/ui/components/ui/card";
 import {
   Select,
@@ -23,6 +21,7 @@ import {
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
+import { ExportProtocolsDialog } from "@/ui/components/scoring/ExportProtocolsDialog";
 import { GROUP_NOT_COMING_HINT } from "@/ui/components/scoring/ScoringBoardTable";
 import { WarningHint } from "@/ui/components/scoring/WarningHint";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
@@ -31,7 +30,7 @@ import { awaitingFixGroups, rankingRows, type RankingRow } from "@/ui/lib/rankin
 
 
 /**
- * Ranking of the selected event, with the public CSV export for the scoring
+ * Ranking of the selected event, with the protocol export for the scoring
  * admin and coordinators. A juror sees only the categories they are assigned
  * to (the server refuses the rest) and exports nothing.
  */
@@ -54,6 +53,7 @@ export function RankingPage() {
         eyebrow="Оценяване"
         title="Класиране"
         description="Класиране по категории с разбивка по критерии."
+        actions={mayExport && eventId ? <ExportProtocolsDialog eventId={eventId} /> : undefined}
       />
 
       {categories.isLoading || overview.isLoading ? (
@@ -80,7 +80,6 @@ export function RankingPage() {
             key={selected.id}
             eventId={eventId}
             category={selected}
-            mayExport={mayExport}
           />
         </>
       )}
@@ -92,11 +91,9 @@ export function RankingPage() {
 function CategoryRanking({
   eventId,
   category,
-  mayExport,
 }: {
   eventId: string;
   category: { id: string; name: string; isGroup?: boolean };
-  mayExport: boolean;
 }) {
   // A division has its own ranking; a group category has none and is ranked whole.
   const isGroup = category.isGroup === true;
@@ -118,7 +115,7 @@ function CategoryRanking({
       <div className="flex flex-wrap items-center gap-3">
         {division ? (
           <Select value={division.id} onValueChange={setDivisionId}>
-            <SelectTrigger className="w-56 bg-card" aria-label="Подкатегория">
+            <SelectTrigger className="w-56 bg-card" aria-label="Възрастова група">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -129,15 +126,6 @@ function CategoryRanking({
               ))}
             </SelectContent>
           </Select>
-        ) : null}
-        {mayExport && active.data ? (
-          <Button
-            variant="outline"
-            className="ml-auto"
-            onClick={() => exportCsv(active.data!, category.name)}
-          >
-            <Download /> Експорт на CSV
-          </Button>
         ) : null}
       </div>
 
@@ -278,7 +266,7 @@ function ResultsTable({ data }: { data: ScopeResultsDto }) {
                 <WarningHint text={GROUP_NOT_COMING_HINT} />
                 <span className="font-medium">{g.name || "Група"}</span>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {g.codes.map((c) => `#${c}`).join(", ")}
+                  {g.codes.map(String).join(", ")}
                 </span>
               </li>
             ))}
@@ -297,12 +285,12 @@ function UnitLabel({ unit, code }: { unit: RankingRow | undefined; code: string 
       <span className="block leading-tight">
         <span className="font-medium">{unit.group.name || "Група"}</span>
         <span className="block font-mono text-xs text-muted-foreground tabular-nums">
-          {unit.group.codes.map((c) => `#${c}`).join(", ")}
+          {unit.group.codes.map(String).join(", ")}
         </span>
       </span>
     );
   }
-  return <span className="font-mono tabular-nums">#{code}</span>;
+  return <span className="font-mono tabular-nums">{code}</span>;
 }
 
 function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
@@ -316,56 +304,11 @@ function StatusBadge({ participant }: { participant: ParticipantResultDto }) {
   );
 }
 
-function exportCsv(data: ScopeResultsDto, scopeName: string) {
-  const codeOf = new Map(data.registrations.map((r) => [r.id, r.code]));
-  const juryCriteria = data.criteria.filter((c) => !c.isAutomatic);
-  const units = rankingRows(data);
-  const unitOf = new Map(units.map((u) => [u.result.registrationId, u]));
-  const hasGroups = (data.groups ?? []).length > 0;
-  const header = [
-    "Място",
-    ...(hasGroups ? ["Група"] : []),
-    "Номер",
-    ...juryCriteria.map((c) => c.name),
-    "Жури",
-    "Външна оценка",
-    "Общо",
-    "Статус",
-  ];
-  const topN = new Set(data.results.topNRegistrationIds);
-  const rows = orderParticipants(
-    units.map((u) => u.result),
-    topN,
-  )
-    .map((r) => [
-      r.rank ?? "",
-      ...(hasGroups ? [unitOf.get(r.registrationId)?.group?.name ?? ""] : []),
-      unitOf.get(r.registrationId)?.group?.codes.join(" ") ??
-        codeOf.get(r.registrationId) ??
-        r.registrationId,
-      ...juryCriteria.map((c) => r.criteriaAverages[c.id]?.toFixed(2) ?? ""),
-      r.juryTotal.toFixed(2),
-      r.externalTotal.toFixed(2),
-      r.total.toFixed(2),
-      r.status,
-    ]);
-
-  const escape = (v: unknown) => {
-    const s = String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = [header, ...rows].map((row) => row.map(escape).join(",")).join("\n");
-
-  const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `results-${scopeName}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-/** Frozen Top-N qualifiers first; everyone else follows by their own total. */
+/**
+ * Frozen Top-N qualifiers first, then everyone else; each block by the
+ * server's place (ties share it, the next one skips), those without a place
+ * (pending) last, by their own total.
+ */
 function orderParticipants(
   participants: ParticipantResultDto[],
   topN: Set<string>,
@@ -374,7 +317,7 @@ function orderParticipants(
     const aIsTopN = topN.has(a.registrationId);
     const bIsTopN = topN.has(b.registrationId);
     if (aIsTopN !== bIsTopN) return aIsTopN ? -1 : 1;
-    if (aIsTopN && bIsTopN && a.rank !== b.rank) {
+    if (a.rank !== b.rank) {
       if (a.rank === null) return 1;
       if (b.rank === null) return -1;
       return a.rank - b.rank;

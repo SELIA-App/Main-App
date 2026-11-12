@@ -338,7 +338,7 @@ export function ScoringBoardPage() {
             ? {
                 name: scoring.group.name,
                 members: scoring.group.members.map((m) =>
-                  m.name ? `#${m.code} · ${m.name}` : `#${m.code}`,
+                  m.name ? `${m.code} · ${m.name}` : String(m.code),
                 ),
               }
             : null

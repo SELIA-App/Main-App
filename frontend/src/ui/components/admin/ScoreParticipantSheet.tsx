@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   useCorrectMyScores,
@@ -20,6 +21,7 @@ import {
   SheetTitle,
 } from "@/ui/components/ui/sheet";
 import { PhaseLockInfo } from "@/ui/components/scoring/PhaseLockInfo";
+import { createSerialQueue } from "@/ui/lib/serialQueue";
 import { PointsError, PointsInput } from "@/ui/components/scoring/PointsInput";
 import {
   formatPoints,
@@ -96,6 +98,11 @@ export function ScoreParticipantSheet({
   const savedRef = useRef<Record<string, string>>({});
   const seededForRef = useRef<string | null>(null);
   const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
+  // Every write (draft, close-save, finish) goes through one queue, so
+  // „Приключи“ waits for a draft in flight and a late draft can never land
+  // after the final values.
+  const queueRef = useRef(createSerialQueue());
+  const [finishing, setFinishing] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -162,32 +169,34 @@ export function ScoreParticipantSheet({
 
   // `mutate` is stable across renders, unlike the mutation result object, so
   // depending on it keeps the auto-save timer from resetting on every render.
-  const submitMutate = submit.mutate;
+  const submitAsync = submit.mutateAsync;
   const save = useCallback(
     (inputs: ScoreInput[]) => {
       if (inputs.length === 0) return;
       setStatus({ kind: "saving" });
-      submitMutate(inputs, {
-        onSuccess: () => {
-          for (const input of inputs) {
-            savedRef.current[input.criterionId] = String(input.value);
-          }
-          setStatus({ kind: "saved", at: new Date() });
-        },
-        onError: (e) => setStatus({ kind: "error", message: errMessage(e) }),
-      });
+      void queueRef.current
+        .add(() => submitAsync(inputs))
+        .then(
+          () => {
+            for (const input of inputs) {
+              savedRef.current[input.criterionId] = String(input.value);
+            }
+            setStatus({ kind: "saved", at: new Date() });
+          },
+          (e) => setStatus({ kind: "error", message: errMessage(e) }),
+        );
     },
-    [submitMutate],
+    [submitAsync],
   );
 
   // Auto-save the draft a moment after the last change.
   useEffect(() => {
-    if (!open || readOnly || finish.isPending) return;
+    if (!open || readOnly || finishing) return;
     const inputs = dirtyInputs();
     if (inputs.length === 0) return;
     const timer = window.setTimeout(() => save(inputs), AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [open, readOnly, finish.isPending, dirtyInputs, save]);
+  }, [open, readOnly, finishing, dirtyInputs, save]);
 
   // Closing saves whatever is still pending instead of dropping it.
   const handleOpenChange = (next: boolean) => {
@@ -195,11 +204,14 @@ export function ScoreParticipantSheet({
     onOpenChange(next);
   };
 
-  // A correction sends only the changed values; they stay finished.
+  // A correction sends only the changed values; they stay finished. The
+  // sheet closes once it is saved, or at once when nothing changed.
   const handleCorrect = () => {
+    if (correctMine.isPending) return;
     const inputs = dirtyInputs();
     if (inputs.length === 0) {
       setCorrecting(false);
+      onOpenChange(false);
       return;
     }
     correctMine.mutate(inputs, {
@@ -209,27 +221,36 @@ export function ScoreParticipantSheet({
         }
         toast.success("Оценката е коригирана");
         setCorrecting(false);
+        onOpenChange(false);
       },
       onError: (e) => toast.error(errMessage(e)),
     });
   };
 
-  // Finish persists the current values first, then marks scoring complete.
-  const handleFinish = () =>
-    submit.mutate(toScoreInputs(), {
-      onSuccess: () =>
-        finish.mutate(undefined, {
-          onSuccess: () => {
-            toast.success("Оценяването е приключено");
-            onFinished?.();
-            onOpenChange(false);
-          },
-          onError: (e) => toast.error(errMessage(e)),
-        }),
-      onError: (e) => toast.error(errMessage(e)),
-    });
+  // Finish queues behind any draft in flight, then persists the current
+  // values and marks scoring complete. It is never blocked by a draft save.
+  const finishAsync = finish.mutateAsync;
+  const handleFinish = () => {
+    if (finishing) return;
+    const inputs = toScoreInputs();
+    setFinishing(true);
+    queueRef.current
+      .add(async () => {
+        await submitAsync(inputs);
+        await finishAsync();
+      })
+      .then(
+        () => {
+          toast.success("Оценяването е приключено");
+          onFinished?.();
+          onOpenChange(false);
+        },
+        (e) => toast.error(errMessage(e)),
+      )
+      .finally(() => setFinishing(false));
+  };
 
-  const pending = finish.isPending || correctMine.isPending;
+  const pending = finishing || finish.isPending || correctMine.isPending;
   const editable = !readOnly || correcting;
 
   return (
@@ -258,7 +279,7 @@ export function ScoreParticipantSheet({
             ) : participantCode ? (
               <div>
                 <p className="font-mono text-2xl font-bold tracking-tight text-foreground tabular-nums">
-                  #{participantCode}
+                  {participantCode}
                 </p>
                 {participantName ? (
                   <p className="text-sm">{participantName}</p>
@@ -363,7 +384,7 @@ export function ScoreParticipantSheet({
         <SheetFooter>
           {data && !readOnly && data.criteria.length > 0 && (
             <p
-              className={`text-xs ${invalidId !== null || status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+              className={`min-h-8 text-xs ${invalidId !== null || status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
               aria-live="polite"
             >
               {invalidId !== null &&
@@ -387,9 +408,10 @@ export function ScoreParticipantSheet({
           {data && !readOnly && data.criteria.length > 0 && (
             <Button
               onClick={handleFinish}
-              disabled={pending || submit.isPending || invalidId !== null}
+              disabled={pending || invalidId !== null}
             >
-              Приключи оценяването
+              {finishing && <Loader2 className="animate-spin" />}
+              {finishing ? "Приключва се…" : "Приключи оценяването"}
             </Button>
           )}
           {data && readOnly && canCorrect && !correcting && (
@@ -399,7 +421,8 @@ export function ScoreParticipantSheet({
           )}
           {correcting && (
             <Button onClick={handleCorrect} disabled={pending || invalidId !== null}>
-              Запази корекцията
+              {correctMine.isPending && <Loader2 className="animate-spin" />}
+              {correctMine.isPending ? "Запазва се…" : "Запази корекцията"}
             </Button>
           )}
         </SheetFooter>

@@ -199,6 +199,7 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   },
   "POST /events/:eventId/export/participants": { module: "events" },
   "POST /events/:eventId/export/participant-table": { module: "events" },
+  "POST /events/:eventId/protocols": { module: "scoring" },
 
   // --- Participant self-service ---
   "PATCH /events/:eventId/registrations/me": { module: "self_service" },

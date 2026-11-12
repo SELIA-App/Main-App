@@ -508,6 +508,12 @@ throw domain errors mapped to HTTP `409 Conflict`:
    value (a juror's own or an organizer's correction) is 0…`maxPoints` with at
    most one decimal (`app/scoring/pointsPrecision.ts`); the category's stored
    `pointStep` no longer bounds it and is not shown in Настройка.
+   A criterion name is unique within a category and age group, across phases,
+   ignoring case and surrounding spaces: the unique index `criteria_name_unique`
+   on `(event_id, category_id, subcategory_id, lower(btrim(name)))`, `NULLS NOT
+   DISTINCT` (Postgres 15+). A duplicate is a 409 (`CriterionNameTakenError`),
+   raised in one place, the criterion repository, from the index violation;
+   `syncCriteriaFn` also checks the template up front.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
    Jury assignments may target one phase; a null phase covers all phases.
@@ -524,6 +530,14 @@ throw domain errors mapped to HTTP `409 Conflict`:
    direct scoring access, and results all use the same qualification rule.
    A division advances on its own, also when the Top-N is set only for the
    whole category; a group category advances as a whole.
+   Places skip after a tie (1, 1, 3; ADR 0016) and in a group category count
+   groups, not members. While the frozen Top-N applies, those not qualified are
+   still ranked: for them only the null-phase criteria and those of the phases
+   before the Top-N-only phase are required (the engine's
+   `nonQualifiedCriterionIds`, from `getTopNQualification`'s `criterionIds`),
+   so their result can become official, and they are placed after all the
+   qualified, the places continuing. Top-N membership itself is by total,
+   tie-inclusive, and does not change.
    A participation also carries a nullable `turnedInAt` timestamp (and who set
    it, `turnedInBySubject`). Staff with the
    `scoring:turn-in`, `scoring:coordinator` or `scoring:admin` permission read the Turn-in group of the participant list
@@ -543,7 +557,8 @@ throw domain errors mapped to HTTP `409 Conflict`:
    `scoring:jury` only for categories they have a jury assignment in (403
    `ScoringAccessError` otherwise).
    Results and CSV still include every turned-in participant, ordered with the
-   frozen Top-N block first and all remaining eligible participants afterward.
+   frozen Top-N block first and all remaining participants afterward, each
+   block by place, those without a place (pending) last.
    An event may also select a nullable `currentPhaseId`; this is an
    administrator-set configuration value and does not yet gate scoring. It is
    switched with `PUT /events/:eventId/current-phase` (`scoring:admin`, the
@@ -816,6 +831,64 @@ with that participation's own rank, laureate status and mark) and „Не уче
 main participation, without the event's team and jury). A teacher in Анекдот
 therefore has a row in „Не ученици“ and another in Анекдот's tab, with two
 separate marks.
+
+### Protocols
+
+Protocols (GLOSSARY.md) are filled into an Excel template chosen on every export
+([ADR 0015](../../docs/adr/0015-protocols-from-a-template-chosen-on-every-export.md);
+places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
+(routes in `http/routes/protocol-routes.ts`, below; the dialog is on „Класиране“):
+
+- `GET /events/:eventId/protocols/warnings` returns `getProtocolWarningsFn`'s
+  list as a JSON array; `POST /events/:eventId/protocols` is `multipart/form-data`
+  with `template` (the .xlsx, at most 10 MB: 413 over it, 400 when empty or not
+  `.xlsx`) and `options` (a JSON string: `{ absentText, scopes: [{ categoryId,
+  subcategoryId | null, public, internal }] }`, trimmed `absentText` 1-100
+  characters, at least one scope, each with „Публично“ or „Вътрешно“; else 400
+  `{ message, issues }`). It answers with the workbook
+  (`Content-Disposition: attachment; filename="<ASCII fallback>";
+  filename*=UTF-8''<percent-encoded name>`); 400 for a category or age group not
+  of the event, 404 unknown event, 409 an age group of a group category, 422 a
+  template that cannot be filled (`issues`). Both: `scoring:admin` or
+  `scoring:coordinator`. The audit log keeps the POST without its body.
+
+- `GET /protocols/sample-template` (`scoring:admin` or `scoring:coordinator`)
+  returns the sample template of the dialog's „Свали примерен шаблон“, built by
+  `sampleTemplate.ts` (the three sheets, every marker each allows, a placeholder
+  header and picture; a test keeps it passing the template check, so change it
+  together with `markers.ts`).
+- `exportProtocolsFn({ eventId, template, absentText, scopes }, deps)` returns
+  `{ buffer, filename }` (`protocols_<event slug>_YYYY-MM-DD_HH-mm.xlsx`,
+  the time in Europe/Sofia; `_public` or `_internal` before `.xlsx` when only
+  one kind is selected). A scope is `{ categoryId, subcategoryId | null,
+  public, internal }`; „Вътрешно“ is „Общ“ plus a „Жури“ sheet per juror of the scope (the „Жури“ sheet is always required, also for a public-only export).
+  A template that cannot be filled (unreadable file, unknown marker, marker on
+  the wrong sheet, a juror's name in the „Общ“ page header or footer, a missing sheet the selection needs, a stray row of
+  participant markers, ...) throws `ProtocolTemplateError` (422, `message` plus
+  `issues`: one Bulgarian sentence per problem, all of them at once).
+- `getProtocolWarningsFn({ eventId }, deps)` lists every category + age group the
+  dialog offers (a category directly when it is a group category or has no age
+  groups) with `participantCount`, `pendingCount`, `unfinishedDraftCount` and
+  `noCurrentPhaseWithTopN`.
+- Reads: the scope's results from `getCategoryResultsFn` /
+  `getSubcategoryResultsFn` (the engine is not repeated), the event's
+  registrations, the „Няма да дойде“ marks, profiles (names, juror names: profile
+  name, else username) and schools from the directory and repositories, jury
+  scores, Participant groups, phases and the scoring config (for the Top-N
+  warning). `loadProtocolData.ts` does the I/O; `protocolData.ts` is the pure
+  builder (ranked, pending, absent rows; per juror their finished participants,
+  own places 1, 1, 3). The jurors of a scope are everyone with a jury assignment
+  (`juryAssignmentRepository.listByEvent`) for the category whose subcategory is
+  null or the scope's, in any phase, plus anyone with jury scores in the scope;
+  each gets a „Жури“ sheet and a signature in „Общ“, with no rows if nothing is finished. `markers.ts` holds the marker table (the contract with
+  organizers' files: change it together with the sample template and the guide),
+  `templateSheet.ts` reads and checks a template sheet, `fillTemplate.ts` copies
+  it cell by cell and repeats the sample row, the criterion column and the
+  signature block (in „Общ“ side by side, wrapping onto new row pairs, when the
+  name cell is narrower than the table, else one below the other; `signatureLayout`
+  in `templateSheet.ts`; below the table the criterion column is not repeated
+  for values, and a name cell in it takes one column per juror). Absent = active registrations of the scope not turned in, or
+  marked „Няма да дойде“ and without a place; those with a place stay ranked.
 
 ## Adding a new internal module (e.g. scoring, accommodation)
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useCorrectJurorScores } from "@/application/scoring";
 import type { ScoreInput, ScoringBoardJuror } from "@/core/entities";
@@ -70,7 +71,7 @@ export function CorrectJurorScoresSheet({
     });
 
   const handleSave = () => {
-    if (!target) return;
+    if (!target || correct.isPending) return;
     const scores = changed();
     if (scores.length === 0) {
       onOpenChange(false);
@@ -165,7 +166,8 @@ export function CorrectJurorScoresSheet({
             onClick={handleSave}
             disabled={correct.isPending || invalidId !== null}
           >
-            Запази корекцията
+            {correct.isPending && <Loader2 className="animate-spin" />}
+            {correct.isPending ? "Запазва се…" : "Запази корекцията"}
           </Button>
         </SheetFooter>
       </SheetContent>
