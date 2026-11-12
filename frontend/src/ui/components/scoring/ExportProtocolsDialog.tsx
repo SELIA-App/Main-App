@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Download, Loader2, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  Loader2,
+  Minus,
+  TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   useDownloadSampleProtocolTemplate,
@@ -30,6 +38,7 @@ import {
   selectedScopes,
   setChecked,
   warningLines,
+  type CheckState,
   type ProtocolSelection,
 } from "@/ui/lib/protocolSelection";
 
@@ -170,6 +179,20 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
           ) : tree.length === 0 ? (
             <p className="text-sm text-muted-foreground">Няма категории за експорт.</p>
           ) : (
+            <>
+            <div className="flex flex-wrap gap-2">
+              {KIND_CHIPS.map(({ kind, label }) => {
+                const state = checkState(warnings, selection, kind);
+                return (
+                  <KindChip
+                    key={kind}
+                    label={label}
+                    state={state}
+                    onClick={() => setSelection(setChecked(selection, warnings, state !== true, kind))}
+                  />
+                );
+              })}
+            </div>
             <ul className="divide-y rounded-md border">
               {tree.map((node) => {
                 const isOpen = expanded.has(node.categoryId);
@@ -216,6 +239,7 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
                 );
               })}
             </ul>
+            </>
           )}
         </div>
 
@@ -265,6 +289,44 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
 }
 
 /** One age group (or the category itself): its „Публично“ and „Вътрешно“ ticks. */
+const KIND_CHIPS = [
+  { kind: "public", label: "Публични" },
+  { kind: "internal", label: "Вътрешни" },
+] as const;
+
+/** Ticks or clears one kind of protocol in every category + age group; some ticked shows a dash. */
+function KindChip({
+  label,
+  state,
+  onClick,
+}: {
+  label: string;
+  state: CheckState;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={state === "indeterminate" ? "mixed" : state}
+      onClick={onClick}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+        state === true
+          ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+          : state === "indeterminate"
+            ? "border-primary text-primary hover:bg-primary/10"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      }`}
+    >
+      {state === true ? (
+        <Check className="size-3.5" />
+      ) : state === "indeterminate" ? (
+        <Minus className="size-3.5" />
+      ) : null}
+      {label}
+    </button>
+  );
+}
+
 function EntryRows({
   entry,
   selection,
