@@ -88,7 +88,7 @@ export async function buildTemplate(options: TemplateOptions = {}): Promise<Uint
       ws.getCell("A6").value = "Благодарим на участниците";
     } else {
       ws.getCell("A6").value = "Оценил:";
-      ws.getCell("A7").value = "{{име на журито}}";
+      ws.getCell("A7").value = name === "Общ" ? "{{имена на журитата}}" : "{{име на журито}}";
       // Across the whole table, so the jurors of „Общ“ go one below the other.
       if (name === "Общ") ws.mergeCells("A7:F7");
       ws.getCell("A8").value = "Край на протокола";

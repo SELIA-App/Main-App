@@ -134,6 +134,23 @@ describe("protocol export", () => {
     ).toBe(true);
   });
 
+  test("a juror's name on the other sheet names the marker to use", async () => {
+    const template = await buildTemplate({
+      tweak: (wb) => {
+        wb.getWorksheet("Общ")!.getCell("A7").value = "{{име на журито}}";
+        wb.getWorksheet("Жури")!.getCell("A7").value = "{{имена на журитата}}";
+      },
+    });
+    const error = await run(world(), template).catch((e) => e);
+    expect(error).toBeInstanceOf(ProtocolTemplateError);
+    expect(error.issues).toEqual(
+      expect.arrayContaining([
+        "Лист „Общ“, клетка A7: маркерът „{{име на журито}}“ не се използва в този лист. Използвайте „{{имена на журитата}}“.",
+        "Лист „Жури“, клетка A7: маркерът „{{имена на журитата}}“ не се използва в този лист. Използвайте „{{име на журито}}“.",
+      ]),
+    );
+  });
+
   test("a juror assigned to the category without scores gets an empty sheet and a signature", async () => {
     const { wb } = await run(
       world({

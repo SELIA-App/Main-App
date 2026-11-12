@@ -42,13 +42,15 @@ interface Shape {
   cols: 5 | 6;
   /** The name cell (and the sign-on cell above it): a merge across these columns, or one cell. */
   name: [number, number];
+  /** A merge in „Общ“ beside the name cell, as layout templates often have. */
+  beside?: string;
 }
 
 /**
  * Rows: 4 sample, 6 sign-on („Оценил:“ in A, a bottom-bordered cell, height 30), 7 name (bold),
  * 8 „Край на протокола“. The criterion column D is repeated twice.
  */
-async function template({ cols, name: [left, right] }: Shape): Promise<Uint8Array> {
+async function template({ cols, name: [left, right], beside }: Shape): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
   for (const sheet of ["Публичен", "Общ", "Жури"] as const) {
     const ws = wb.addWorksheet(sheet);
@@ -62,12 +64,13 @@ async function template({ cols, name: [left, right] }: Shape): Promise<Uint8Arra
     ws.getCell("A6").value = "Оценил:";
     ws.getRow(6).height = 30;
     for (let c = left; c <= right; c++) ws.getCell(6, c).border = { bottom: { style: "thin" } };
-    ws.getCell(7, left).value = "{{име на журито}}";
+    ws.getCell(7, left).value = sheet === "Общ" ? "{{имена на журитата}}" : "{{име на журито}}";
     ws.getCell(7, left).font = { bold: true };
     if (sheet === "Общ" && right > left) {
       ws.mergeCells(6, left, 6, right);
       ws.mergeCells(7, left, 7, right);
     }
+    if (sheet === "Общ" && beside) ws.mergeCells(beside);
     ws.getCell("A8").value = "Край на протокола";
   }
   return new Uint8Array(await wb.xlsx.writeBuffer());
@@ -159,6 +162,16 @@ describe("„Общ“ signatures side by side", () => {
     const wb = await overall(1, { cols: 5, name: [4, 4] });
     const ws = wb.worksheets.find((w) => w.name.startsWith("Жури"))!;
     expect([value(ws, "D7"), value(ws, "E7")]).toEqual([JUROR_NAMES[0], null]);
+  });
+
+  test("a merge beside the name cell does not hide the jurors that go there", async () => {
+    // B is the name cell; C:F is merged on the name row, D:F on the sign-on row and the name row.
+    for (const beside of ["C7:F7", "D6:F7"]) {
+      const ws = (await overall(5, { cols: 5, name: [2, 2], beside })).getWorksheet("Общ Програмиране")!;
+      expect(["B9", "C9", "D9", "E9", "F9", "G9"].map((ref) => value(ws, ref))).toEqual([...JUROR_NAMES, null]);
+      for (const ref of ["C9", "D9", "E9", "F9"]) expect(ws.getCell(ref).isMerged).toBe(false);
+      expectNoOverlap(ws);
+    }
   });
 
   test("„Оценил:“ stays once, in the first pair of rows", async () => {

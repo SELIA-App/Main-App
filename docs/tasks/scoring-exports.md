@@ -48,7 +48,8 @@ holding only a numeric marker becomes a number formatted `0.00`.
 |---|---|---|---|---|
 | Header | `{{категория}}`, `{{възрастова група}}` | ✓ | ✓ | ✓ |
 | Footer / header | `{{име на журито}}` | — | — | ✓ |
-| Signatures | `{{име на журито}}` | — | ✓ | ✓ |
+| Signatures | `{{имена на журитата}}` | — | ✓ | — |
+| Signatures | `{{име на журито}}` | — | — | ✓ |
 | Criterion column | `{{име на критерия}}`, `{{максимални точки на критерия}}` | ✓ | ✓ | ✓ |
 | Criterion column | `{{средни точки по критерия}}` | ✓ | ✓ | — |
 | Criterion column | `{{точки на журито по критерия}}` | — | — | ✓ |
@@ -63,8 +64,10 @@ holding only a numeric marker becomes a number formatted `0.00`.
   above the points in the same column („{{име на критерия}} (макс.
   {{максимални точки на критерия}})“).
 - **Signatures** are rows under the table written in the template („Оценил:“,
-  an empty row to sign on, a row with `{{име на журито}}`). In „Общ“ the row
-  with `{{име на журито}}` and the row right above it (the sign-on line) are a
+  an empty row to sign on, a row with the juror's name: `{{имена на журитата}}`
+  in „Общ“, as it lists them all, `{{име на журито}}` in „Жури“; one put on
+  the other sheet is a template problem that names the right one). In „Общ“ the row
+  with `{{имена на журитата}}` and the row right above it (the sign-on line) are a
   block repeated for every juror, alphabetically; in „Жури“ they are filled
   once. The template chooses the direction: the table's columns are those of
   the sample row that hold a value or a border; if the name cell (one cell or a
@@ -72,7 +75,9 @@ holding only a numeric marker becomes a number formatted `0.00`.
   name cell's place, the next one to its right, and so on; the sign-on cell
   above is copied with it, style and merges), and when the next block would pass
   the table's last column a new pair of rows starts below, from the name cell's
-  column. Text left of the name cell („Оценил:“) stays once, in the first pair.
+  column. Text left of the name cell („Оценил:“) stays once, in the first pair;
+  a merge beside the name cell where the next jurors go is dropped, so it
+  cannot hide them.
   If the name cell covers the whole table width, the block repeats downwards.
   Column widths are never changed. Below the table there are no criteria, so a
   name cell (or any text) in the criterion column is written once, not once

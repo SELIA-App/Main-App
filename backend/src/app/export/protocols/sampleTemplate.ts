@@ -183,7 +183,7 @@ export async function buildSampleTemplate(): Promise<Uint8Array> {
       ws.getCell(7, 4).border = { bottom: { style: "thin" } };
       ws.getRow(7).height = 36;
       ws.mergeCells(8, 3, 8, 4);
-      ws.getCell(8, 3).value = "{{име на журито}}";
+      ws.getCell(8, 3).value = kind === "overall" ? "{{имена на журитата}}" : "{{име на журито}}";
       ws.getCell(8, 3).font = { bold: true };
       ws.getCell(8, 3).alignment = { horizontal: "center" };
     }

@@ -1,6 +1,7 @@
 import type ExcelJS from "exceljs";
 import {
   HEADER_FOOTER_MARKERS,
+  MARKER_INSTEAD,
   MARKER_PATTERN,
   MARKERS,
   SHEET_NAMES,
@@ -120,6 +121,9 @@ interface Occurrence {
 
 const braced = (marker: string) => `{{${marker}}}`;
 
+/** „Общ“'s signature marker: the row it is on repeats per juror. */
+const JURORS_MARKER = "имена на журитата";
+
 /** Reads one template sheet: where its markers are, and everything wrong with them. */
 export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnalysis {
   const sheet = `Лист „${SHEET_NAMES[kind]}“`;
@@ -149,7 +153,11 @@ export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnaly
     if (!def) {
       issues.push(`${at(o)}: непознат маркер „${braced(o.marker)}“.`);
     } else if (!def.sheets.includes(kind)) {
-      issues.push(`${at(o)}: маркерът „${braced(o.marker)}“ не се използва в този лист.`);
+      const instead = MARKER_INSTEAD[o.marker]?.[kind];
+      issues.push(
+        `${at(o)}: маркерът „${braced(o.marker)}“ не се използва в този лист.` +
+          (instead ? ` Използвайте „${braced(instead)}“.` : ""),
+      );
     } else {
       known.push(o);
     }
@@ -165,9 +173,9 @@ export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnaly
       const def = MARKERS[marker];
       const where = `${sheet}, колонтитул`;
       if (!def) issues.push(`${where}: непознат маркер „${braced(marker)}“.`);
-      else if (kind === "overall" && marker === "име на журито") {
+      else if (kind === "overall" && (marker === "имена на журитата" || marker === "име на журито")) {
         issues.push(
-          `${where}: „${braced(marker)}“ не може да е в колонтитул на листа „${SHEET_NAMES.overall}“, защото в него има много журита. Поставете го в редовете за подпис под таблицата или го използвайте в колонтитула на листа „${SHEET_NAMES.juror}“.`,
+          `${where}: „${braced(marker)}“ не може да е в колонтитул на листа „${SHEET_NAMES.overall}“, защото в него има много журита. Използвайте „${braced("имена на журитата")}“ в редовете за подпис под таблицата или „${braced("име на журито")}“ в колонтитула на листа „${SHEET_NAMES.juror}“.`,
         );
       } else if (!HEADER_FOOTER_MARKERS.has(marker) || !def.sheets.includes(kind)) {
         issues.push(`${where}: маркерът „${braced(marker)}“ не може да е в колонтитул на този лист.`);
@@ -228,23 +236,23 @@ export function analyzeSheet(ws: ExcelJS.Worksheet, kind: SheetKind): SheetAnaly
   let nameCol: number | null = null;
   if (kind === "overall") {
     const rows = [
-      ...new Set(known.filter((o) => o.marker === "име на журито").map((o) => o.row)),
+      ...new Set(known.filter((o) => o.marker === JURORS_MARKER).map((o) => o.row)),
     ].sort((a, b) => a - b);
     if (rows.length > 1) {
       issues.push(
-        `${sheet}: „${braced("име на журито")}“ е на няколко реда (${rows.join(", ")}); трябва да е на един.`,
+        `${sheet}: „${braced(JURORS_MARKER)}“ е на няколко реда (${rows.join(", ")}); трябва да е на един.`,
       );
     }
     nameRow = rows[0] ?? null;
     if (nameRow !== null && sampleRow !== null && nameRow - 1 <= sampleRow) {
       issues.push(
-        `${sheet}: „${braced("име на журито")}“ трябва да е под таблицата, с поне един ред между него и реда с участниците.`,
+        `${sheet}: „${braced(JURORS_MARKER)}“ трябва да е под таблицата, с поне един ред между него и реда с участниците.`,
       );
       nameRow = null;
     }
     if (nameRow !== null) {
       nameCol = Math.min(
-        ...known.filter((o) => o.marker === "име на журито" && o.row === nameRow).map((o) => o.col),
+        ...known.filter((o) => o.marker === JURORS_MARKER && o.row === nameRow).map((o) => o.col),
       );
     }
   }

@@ -374,7 +374,8 @@ function renderSheet(
   };
   const headerOf = (name: string | undefined): Record<string, MarkerValue> => ({
     ...baseHeader,
-    ...(kind === "public" ? {} : { "име на журито": name ?? "" }),
+    ...(kind === "juror" ? { "име на журито": name ?? "" } : {}),
+    ...(kind === "overall" ? { "имена на журитата": name ?? "" } : {}),
   });
   const footerHeader = headerOf(juror?.name);
 
@@ -513,6 +514,8 @@ function renderSheet(
     ) {
       const [left, right] = columns[0]!;
       const inBlock = m.left >= layout.left && m.right <= layout.right;
+      // A merge beside the name cell where the next jurors go would hide them: the jurors win.
+      if (!inBlock && left <= blockLeft + perRow * blockWidth - 1 && right >= blockLeft) continue;
       const reps = inBlock ? segments[first]!.reps : 1;
       for (let rep = 0; rep < reps; rep++) {
         const top = occ.get(`${m.top}:${rep}`)!;

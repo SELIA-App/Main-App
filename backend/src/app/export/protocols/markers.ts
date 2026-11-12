@@ -41,7 +41,9 @@ const RESULT: readonly SheetKind[] = ["public", "overall"];
 export const MARKERS: Record<string, MarkerDef> = {
   "категория": { role: "header", sheets: ALL },
   "възрастова група": { role: "header", sheets: ALL },
-  "име на журито": { role: "jurorName", sheets: ["overall", "juror"] },
+  "име на журито": { role: "jurorName", sheets: ["juror"] },
+  // „Общ“ lists every juror: plural, so the template reads as the repeated block it is.
+  "имена на журитата": { role: "jurorName", sheets: ["overall"] },
   "име на критерия": { role: "criterionHeader", sheets: ALL },
   "максимални точки на критерия": { role: "criterionHeader", sheets: ALL, numeric: "points" },
   "средни точки по критерия": { role: "criterionPoints", sheets: RESULT, numeric: "points" },
@@ -60,6 +62,12 @@ export const MARKERS: Record<string, MarkerDef> = {
   "точки от автоматичните критерии": { role: "total", sheets: RESULT, numeric: "points" },
   "общ резултат": { role: "total", sheets: RESULT, numeric: "points" },
   "резултат на журито": { role: "total", sheets: ["juror"], numeric: "points" },
+};
+
+/** The marker to use instead, when one is put on the other sheet. */
+export const MARKER_INSTEAD: Partial<Record<string, Partial<Record<SheetKind, string>>>> = {
+  "име на журито": { overall: "имена на журитата" },
+  "имена на журитата": { juror: "име на журито" },
 };
 
 /** Markers a page header or footer may hold. */
