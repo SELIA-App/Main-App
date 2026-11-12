@@ -207,13 +207,19 @@ describe("protocol export", () => {
   test("repeats the sample row per participant and shifts what is below", async () => {
     const { wb } = await run(world(), await buildTemplate());
     const ws = wb.getWorksheet("Публичен Програмиране")!;
-    // 3 ranked + 1 absent = 4 rows from row 4.
-    expect(col(ws, "B", 4, 7)).toEqual(["Иван Иванов", "Мария Петрова", "Георги Тодоров", "Борис Неявил"]);
-    expect(ws.getCell("A8").value).toBeNull();
-    // The blank row (5) and the thanks (6) moved down by 3.
-    expect(ws.getCell("A9").value).toBe("Благодарим на участниците");
+    // 4 with points (the pending one by its total) + 1 absent = 5 rows from row 4.
+    expect(col(ws, "B", 4, 8)).toEqual([
+      "Анна Чакаща",
+      "Иван Иванов",
+      "Мария Петрова",
+      "Георги Тодоров",
+      "Борис Неявил",
+    ]);
+    expect(ws.getCell("A9").value).toBeNull();
+    // The blank row (5) and the thanks (6) moved down by 4.
+    expect(ws.getCell("A10").value).toBe("Благодарим на участниците");
     expect(ws.getRow(5).height).toBe(22);
-    expect(ws.getRow(7).height).toBe(22);
+    expect(ws.getRow(8).height).toBe(22);
     // The header is untouched.
     expect(ws.getCell("A2").value).toBe("Възрастова група: ");
     expect(ws.getRow(1).height).toBe(40);
@@ -226,12 +232,12 @@ describe("protocol export", () => {
     expect(ws.getCell("E3").value).toBe("Код (макс. 5,00)");
     expect(ws.getCell("F3").value).toBe("Сбор");
     expect(ws.getCell("G3").value).toBe("Друго");
-    expect(ws.getCell("D4").value).toBe(8);
-    expect(ws.getCell("E4").value).toBe(4);
-    expect(ws.getCell("F4").value).toBe(12);
-    expect(ws.getCell("G4").value).toBe(12);
-    expect(ws.getCell("D4").numFmt).toBe("0.00");
-    expect(ws.getCell("A4").numFmt).toBe("0");
+    expect(ws.getCell("D5").value).toBe(8);
+    expect(ws.getCell("E5").value).toBe(4);
+    expect(ws.getCell("F5").value).toBe(12);
+    expect(ws.getCell("G5").value).toBe(12);
+    expect(ws.getCell("D5").numFmt).toBe("0.00");
+    expect(ws.getCell("A5").numFmt).toBe("0");
     expect(ws.getColumn(4).width).toBe(14);
     expect(ws.getColumn(5).width).toBe(14);
     expect(ws.getColumn(6).width).toBe(12);
@@ -241,37 +247,46 @@ describe("protocol export", () => {
   test("merges equal places into one cell and keeps the next place skipped", async () => {
     const { wb } = await run(world(), await buildTemplate());
     const ws = wb.getWorksheet("Публичен Програмиране")!;
-    expect(merges(ws)).toContain("A4:A5");
-    expect(ws.getCell("A4").value).toBe(1);
-    expect(ws.getCell("A6").value).toBe(3);
+    expect(merges(ws)).toContain("A5:A6");
+    expect(ws.getCell("A5").value).toBe(1);
+    expect(ws.getCell("A7").value).toBe(3);
   });
 
   test("an absent participant has no place and one merged cell with the text", async () => {
     const { wb } = await run(world(), await buildTemplate(), [both], "отсъства");
     const ws = wb.getWorksheet("Публичен Програмиране")!;
-    expect(ws.getCell("A7").value).toBeNull();
-    expect(ws.getCell("B7").value).toBe("Борис Неявил");
-    expect(ws.getCell("D7").value).toBe("отсъства");
-    expect(merges(ws)).toContain("D7:G7");
+    expect(ws.getCell("A8").value).toBeNull();
+    expect(ws.getCell("B8").value).toBe("Борис Неявил");
+    expect(ws.getCell("D8").value).toBe("отсъства");
+    expect(merges(ws)).toContain("D8:G8");
   });
 
-  test("pending results are on „Общ“ only, without a place and with current points", async () => {
+  test("„Публичен“ and „Общ“ list everyone by total, a pending result without a place, the absent last", async () => {
     const { wb } = await run(world(), await buildTemplate());
-    const publicSheet = wb.getWorksheet("Публичен Програмиране")!;
-    expect(col(publicSheet, "B", 4, 8).includes("Анна Чакаща")).toBe(false);
-    const overall = wb.getWorksheet("Общ Програмиране")!;
-    // ranked 3, pending, absent.
-    expect(col(overall, "B", 4, 8)).toEqual([
-      "Иван Иванов",
-      "Мария Петрова",
-      "Георги Тодоров",
-      "Анна Чакаща",
-      "Борис Неявил",
-    ]);
-    expect(overall.getCell("A7").value).toBeNull();
-    expect(overall.getCell("D7").value).toBe(9);
-    expect(overall.getCell("F7").value).toBe(14);
-    expect(overall.getCell("D8").value).toBe("не се явил");
+    for (const name of ["Публичен Програмиране", "Общ Програмиране"]) {
+      const ws = wb.getWorksheet(name)!;
+      // The pending one has the highest total so far, so it comes first.
+      expect(col(ws, "B", 4, 8)).toEqual([
+        "Анна Чакаща",
+        "Иван Иванов",
+        "Мария Петрова",
+        "Георги Тодоров",
+        "Борис Неявил",
+      ]);
+      expect([4, 5, 7].map((r) => ws.getCell(`A${r}`).value)).toEqual([null, 1, 3]);
+      expect(ws.getCell("D4").value).toBe(9);
+      expect(ws.getCell("F4").value).toBe(14);
+      expect(ws.getCell("D8").value).toBe("не се явил");
+      // The pending row is yellow, with a note on its first cell saying why.
+      for (const c of ["A", "B", "D", "G"]) {
+        expect((ws.getCell(`${c}4`).fill as ExcelJS.FillPattern).fgColor?.argb).toBe("FFFFF2CC");
+      }
+      expect(ws.getCell("A4").note).toBe(
+        "В очакване: оценката е завършена от 1 от нужните 2 членове на журито. Мястото ще се появи, когато оценят и останалите.",
+      );
+      expect((ws.getCell("A5").fill as ExcelJS.FillPattern | undefined)?.fgColor?.argb).not.toBe("FFFFF2CC");
+      expect(ws.getCell("A5").note).toBeUndefined();
+    }
   });
 
   test("„Общ“ repeats the signature rows per juror, alphabetically", async () => {
@@ -349,9 +364,9 @@ describe("protocol export", () => {
     });
     const { wb } = await run(opts, await buildTemplate({ tweak }));
     const pub = wb.getWorksheet("Публичен Програмиране")!;
-    expect(col(pub, "C", 4, 7)).toEqual(["007", "012", "100", "0099"]);
+    expect(col(pub, "C", 4, 8)).toEqual(["0042", "007", "012", "100", "0099"]);
     const overall = wb.getWorksheet("Общ Програмиране")!;
-    expect(col(overall, "C", 4, 8)).toEqual(["007", "012", "100", "0042", "0099"]);
+    expect(col(overall, "C", 4, 8)).toEqual(["0042", "007", "012", "100", "0099"]);
     const juror = wb.worksheets.find((w) => w.name.startsWith("Жури"))!;
     expect(juror.getCell("C4").value).toBe("007");
 

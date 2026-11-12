@@ -105,8 +105,11 @@ holding only a numeric marker becomes a number formatted `0.00`.
 - **Not qualified for a Top-N phase** are ranked after the qualified, places
   continuing; for them only the criteria of the phases they took part in are
   required.
-- **„В очакване“**: left out of „Публичен“; in „Общ“ after the ranked, no place,
-  current points. The dialog warns how many there are per category + age group.
+- **„В очакване“**: on „Публичен“ and „Общ“ among the ranked by their current
+  total (on an equal total after the ranked), no place, the row light yellow
+  with a note on its first cell saying why (jurors finished of those needed,
+  automatic points missing, or a group member marked „Няма да дойде“). The
+  dialog warns how many there are per category + age group.
 - **„Не се явил“**: active registrations in the category + age group that have
   not turned in or are marked „Няма да дойде“. On „Публичен“ and „Общ“, under
   the ranked, empty place, the text in one merged cell across all point

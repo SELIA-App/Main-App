@@ -891,7 +891,9 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   name, else username) and schools from the directory and repositories, jury
   scores, Participant groups, phases and the scoring config (for the Top-N
   warning). `loadProtocolData.ts` does the I/O; `protocolData.ts` is the pure
-  builder (ranked, pending, absent rows; per juror their finished participants,
+  builder (ranked, pending, absent rows; „Публичен“ and „Общ“ list the ranked
+  and pending together by total, the absent last; a pending row is light
+  yellow with a note on why it has no place yet; per juror their finished participants,
   own places 1, 1, 3). The jurors of a scope are everyone with a jury assignment
   (`juryAssignmentRepository.listByEvent`) for the category whose subcategory is
   null or the scope's, in any phase, plus anyone with jury scores in the scope;
