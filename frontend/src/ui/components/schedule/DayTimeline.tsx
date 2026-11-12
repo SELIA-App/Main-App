@@ -380,7 +380,7 @@ export function DayTimeline({
 
   return (
     <div className="space-y-2">
-      {locked ? (
+      {canEdit && locked ? (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Lock className="size-4" aria-hidden />
           Графикът е заключен: записите не могат да се местят.
