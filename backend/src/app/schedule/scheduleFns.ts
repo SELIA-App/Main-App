@@ -74,9 +74,9 @@ export async function readerOf(
       seesNotes: await seesScheduleNotes(principal, eventId, dependencies),
     };
   }
-  // A juror sees their entries whether or not the Schedule is visible.
+  // A juror sees their entries, hidden ones too, whether or not the Schedule is visible.
   if (isJuror(principal)) {
-    return { kind: "audience", audiences: ["jury"], seesWhileNotVisible: true };
+    return { kind: "audience", audiences: ["jury"], seesWhileNotVisible: true, seesHidden: true };
   }
   throw new ScheduleAccessDeniedError();
 }

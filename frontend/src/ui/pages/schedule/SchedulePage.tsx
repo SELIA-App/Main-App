@@ -587,8 +587,8 @@ function ScheduleDays({ schedule, eventId }: { schedule: ScheduleView; eventId: 
             description={
               dayToggle
                 ? dayToggle.hidden
-                  ? `Всички записи за ${dayToggle.heading} се скриват: Порталът и журито няма да ги виждат.`
-                  : `Всички скрити записи за ${dayToggle.heading} стават видими в Портала и за журито, без надпис „ново“.`
+                  ? `Всички записи за ${dayToggle.heading} се скриват: Порталът няма да ги вижда, а журито продължава да вижда своите.`
+                  : `Всички скрити записи за ${dayToggle.heading} стават видими в Портала, без надпис „ново“.`
                 : undefined
             }
             confirmLabel={dayToggle?.hidden ? "Скрий деня" : "Покажи деня"}

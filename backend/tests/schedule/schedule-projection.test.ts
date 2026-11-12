@@ -258,9 +258,9 @@ describe("projection per reader", () => {
     expect(await overlapsAs(principal("accommodation:rooms"))).toEqual([]);
   });
 
-  test("a juror sees non-hidden entries for the jury or everyone, without staff fields", async () => {
+  test("a juror sees entries for the jury or everyone, without staff fields", async () => {
     const { titles, dependencies } = await populated();
-    expect(await titles(jurorPrincipal)).toEqual(["За всички", "Само жури", "Без час", "Ранен", "Късен"]);
+    expect(await titles(jurorPrincipal)).toEqual(["За всички", "Само жури", "Скрит", "Без час", "Ранен", "Късен"]);
     const view = await getScheduleFn(
       { eventId: EVENT_ID, principal: jurorPrincipal },
       dependencies,
@@ -274,10 +274,27 @@ describe("projection per reader", () => {
     expect(view.locations).toEqual([]);
   });
 
+  test("a juror sees hidden entries for the jury or everyone, flagged, but not hidden ones for others", async () => {
+    const { add, dependencies } = await populated();
+    await add({ title: "Скрит за жури", audiences: ["jury"], hidden: true });
+    await add({ title: "Скрит за ученици", audiences: ["students"], hidden: true });
+    const view = await getScheduleFn({ eventId: EVENT_ID, principal: jurorPrincipal }, dependencies);
+    const entries = view.days.flatMap((d) => d.entries);
+    expect(entries.map((e) => [e.title, e.hidden])).toEqual([
+      ["За всички", undefined],
+      ["Само жури", undefined],
+      ["Скрит", true],
+      ["Скрит за жури", true],
+      ["Без час", undefined],
+      ["Ранен", undefined],
+      ["Късен", undefined],
+    ]);
+  });
+
   test("while the Schedule is not visible a juror still sees their entries and Staff everything", async () => {
     const { titles, dependencies } = await populated();
     await updateScheduleFn({ eventId: EVENT_ID, input: { visible: false } }, dependencies);
-    expect(await titles(jurorPrincipal)).toEqual(["За всички", "Само жури", "Без час", "Ранен", "Късен"]);
+    expect(await titles(jurorPrincipal)).toEqual(["За всички", "Само жури", "Скрит", "Без час", "Ранен", "Късен"]);
     expect((await titles()).length).toBe(7);
   });
 

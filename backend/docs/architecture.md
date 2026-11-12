@@ -1157,8 +1157,9 @@ The notes go only to Staff on the event's team or with `schedule:admin`
 (`seesScheduleNotes` in `app/schedule/scheduleFns.ts`); the same rule drops
 notes changes from an entry's history and the Бележки column from the Excel
 export. `overlapsWith` is filled only for `schedule:admin` (empty for other
-Staff); „Моите задачи“ still shows each caller their own. A juror gets, whether or not the Schedule is visible, the non-hidden entries
-of the event's period for the `jury` Audience or for everyone, without the
+Staff); „Моите задачи“ still shows each caller their own. A juror gets, whether or not the Schedule is visible, the entries
+of the event's period for the `jury` Audience or for everyone, hidden ones too
+(the only non-Staff reader who gets `hidden`, and only as `true`), without the
 Staff-only fields (notes, Owners and Tasks, who changed it last); anyone else gets
 403. A withdrawn entry stays (struck through) for non-Staff until its date has
 passed in Europe/Sofia; Staff always see it so it can be restored or purged. The

@@ -18,9 +18,10 @@ import { overlapsFor, placementsByOwner } from "./intervals";
  * Who is reading. Staff see every entry, but the notes only when they are on
  * the event's team or edit the Schedule, and Overlaps only when they edit it.
  * Any other reader (a juror, or a Portal participant with one or more
- * Audiences) sees the entries for their Audiences (or for everyone), and never
- * hidden ones or the staff-only fields. `seesWhileNotVisible`: the reader sees
- * those entries even while the Schedule is not `visible` (a juror).
+ * Audiences) sees the entries for their Audiences (or for everyone), never the
+ * staff-only fields, and hidden ones only with `seesHidden` (a juror; those
+ * entries come flagged `hidden`). `seesWhileNotVisible`: the reader sees those
+ * entries even while the Schedule is not `visible` (a juror).
  */
 export type ScheduleReader =
   | { kind: "staff"; canEdit: boolean; seesNotes: boolean }
@@ -28,6 +29,7 @@ export type ScheduleReader =
       kind: "audience";
       audiences: readonly ScheduleAudience[];
       seesWhileNotVisible?: boolean;
+      seesHidden?: boolean;
     };
 
 /** `HH:MM:SS` from Postgres -> `HH:MM`. */
@@ -79,7 +81,7 @@ export function readerSees(
   today: string,
 ): boolean {
   if (reader.kind === "staff") return true;
-  if (entry.hidden) return false;
+  if (entry.hidden && !reader.seesHidden) return false;
   // A withdrawn entry stays, struck through, until its date has passed.
   if (entry.withdrawnAt && entry.date < today) return false;
   return (
@@ -174,6 +176,9 @@ export function toEntryView(
           name: options.staffNames?.get(entry.updatedBy) ?? null,
         }
       : null;
+  } else if (entry.hidden) {
+    // Only a reader who sees hidden entries gets one (a juror).
+    view.hidden = true;
   }
   return view;
 }

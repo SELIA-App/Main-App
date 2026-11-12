@@ -375,8 +375,9 @@ export const scheduleEntryViewSchema = z.object({
   withdrawnAt: z.date().nullable(),
   /** The value to send back as `expectedUpdatedAt` on the next write. */
   updatedAt: z.date(),
-  /** Staff only from here on; omitted for every other reader. */
+  /** Staff get it always; a juror only on a hidden entry (true); omitted otherwise. */
   hidden: z.boolean().optional(),
+  /** Staff only from here on; omitted for every other reader. */
   notes: z.string().optional(),
   owners: z.array(scheduleOwnerViewSchema).optional(),
   /** Who wrote the entry last (with `updatedAt`); null before it was tracked. */

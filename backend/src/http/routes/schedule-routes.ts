@@ -127,7 +127,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         tags: [T],
         summary: "Get the Schedule as the caller reads it",
         description:
-          "Staff get everything (hidden, withdrawn, notes, owners); a juror gets the non-hidden entries of the event's period for the jury or for everyone, whether or not the Schedule is visible. Any other caller gets 403. The response carries a strong `ETag` of its body; a matching `If-None-Match` gets 304 with no body.",
+          "Staff get everything (hidden, withdrawn, notes, owners); a juror gets the entries of the event's period for the jury or for everyone, hidden ones too (flagged `hidden`), whether or not the Schedule is visible. Any other caller gets 403. The response carries a strong `ETag` of its body; a matching `If-None-Match` gets 304 with no body.",
         security: bearer,
         parameters: [eventIdParam],
         responses: {
