@@ -212,20 +212,18 @@ export function createProtocolDataSource(
 
     const phaseList = await loadPhases();
     const currentPhaseId = (await loadEvent())?.currentPhaseId ?? null;
-    let topNWithoutCurrentPhase = false;
-    if (currentPhaseId === null && phaseList.some((p) => p.topNOnly)) {
-      const exact = await deps.eventScoringConfigRepository.findScope(
+    // The scope's config, else the category's (as the results use it).
+    const config =
+      (await deps.eventScoringConfigRepository.findScope(
         eventId,
         ref.categoryId,
         ref.subcategoryId,
-      );
-      const config =
-        exact ??
-        (ref.subcategoryId
-          ? await deps.eventScoringConfigRepository.findScope(eventId, ref.categoryId, null)
-          : null);
-      topNWithoutCurrentPhase = config?.topN != null;
-    }
+      )) ??
+      (ref.subcategoryId
+        ? await deps.eventScoringConfigRepository.findScope(eventId, ref.categoryId, null)
+        : null);
+    const topNWithoutCurrentPhase =
+      currentPhaseId === null && phaseList.some((p) => p.topNOnly) && config?.topN != null;
 
     return buildScopeProtocolData({
       scope,
@@ -243,6 +241,7 @@ export function createProtocolDataSource(
       jurorSubjects,
       jurorNames,
       topNWithoutCurrentPhase,
+      maxExaminers: config?.maxExaminers ?? 2,
     });
   }
 

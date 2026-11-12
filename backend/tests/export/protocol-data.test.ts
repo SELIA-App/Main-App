@@ -90,7 +90,62 @@ describe("protocol data", () => {
     });
     expect(data.ranked.map((r) => r.participant.registrationId)).toEqual(["r1"]);
     expect(data.pending.map((r) => [r.participant.registrationId, r.place, r.total])).toEqual([["r2", null, 6]]);
+    expect(data.pending[0]!.pendingReason).toEqual({ kind: "jury", finished: 1, needed: 2 });
+    expect(data.ranked[0]!.pendingReason).toBeNull();
     expect(data.absent.map((a) => a.registrationId).sort()).toEqual(["r4", "r5"]);
+  });
+
+  test("a pending row says why: no automatic points yet, or a group member not coming", async () => {
+    const automatic = await load({
+      registrations: [people[0]!],
+      criteria: [crit("auto", { isAutomatic: true })],
+      scores: [],
+    });
+    expect(automatic.pending[0]!.pendingReason).toEqual({ kind: "automatic" });
+
+    const group = await load({
+      categories: [{ id: "cat", name: "Отбори", isGroup: true }],
+      registrations: [
+        { ...people[0]!, groupId: "g1" },
+        { ...people[1]!, groupId: "g1" },
+      ],
+      groups: [{ id: "g1", categoryId: "cat", name: "Алфа" }],
+      criteria: [crit("a")],
+      maxExaminers: 1,
+      scores: [
+        { r: "r1", c: "a", juror: "j1", value: 8 },
+        { r: "r2", c: "a", juror: "j1", value: 8 },
+      ],
+      notComing: ["r2"],
+    });
+    expect(group.pending.map((r) => [r.participant.registrationId, r.pendingReason])).toEqual([
+      ["r1", { kind: "group_not_coming" }],
+    ]);
+  });
+
+  test("results: ranked and pending together by total, the placed first on a tie", async () => {
+    const data = await load({
+      registrations: [
+        people[0]!,
+        { ...people[1]!, id: "r2" },
+        { id: "r3", given: "Петър", family: "Трети", categoryId: "cat" },
+      ],
+      maxExaminers: 2,
+      criteria: [crit("a")],
+      scores: [
+        { r: "r1", c: "a", juror: "j1", value: 5 },
+        { r: "r1", c: "a", juror: "j2", value: 5 },
+        // Pending (one juror), above r1 and level with r3.
+        { r: "r2", c: "a", juror: "j1", value: 9 },
+        { r: "r3", c: "a", juror: "j1", value: 9 },
+        { r: "r3", c: "a", juror: "j2", value: 9 },
+      ],
+    });
+    expect(data.results.map((r) => [r.participant.registrationId, r.place, r.total])).toEqual([
+      ["r3", 1, 9],
+      ["r2", null, 9],
+      ["r1", 2, 5],
+    ]);
   });
 
   test("jurors: alphabetical, only finished participants, own places, drafts counted", async () => {

@@ -32,6 +32,7 @@ import {
   type CertificateTab,
 } from "@/ui/lib/certificateLines";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
+import { categoryTabs, isInTab } from "@/ui/lib/categoryTabs";
 
 /** One line of the list: a participation of a person, marked on its own. */
 interface Row {
@@ -58,8 +59,8 @@ interface Filters {
   /** Set on the „Не ученици“ tab. */
   others?: boolean;
   role?: string;
-  categoryId?: string;
-  subcategoryId?: string;
+  /** The category tab's key (a category, or one of its age groups). */
+  tab?: string;
   grade?: string;
   /** `top` | `ranked` | `unranked` */
   ranking?: string;
@@ -91,9 +92,7 @@ function haystack(r: Row): string {
 function matches(r: Row, f: Filters): boolean {
   const yesNo = (v: string | undefined, actual: boolean) =>
     !v || actual === (v === "yes");
-  if (f.categoryId && r.categoryId !== f.categoryId) return false;
   if (f.role && r.p.basics.participationRole !== f.role) return false;
-  if (f.subcategoryId && r.subcategoryId !== f.subcategoryId) return false;
   if (f.grade && String(r.grade) !== f.grade) return false;
   if (f.ranking === "top" && !r.top) return false;
   if (f.ranking === "ranked" && r.rank === null) return false;
@@ -116,7 +115,7 @@ const ALL = "__all__";
 const OTHERS = "__others__";
 
 /** The filters that the tab sets, not ones to clear. */
-const TAB_FILTERS: (keyof Filters)[] = ["categoryId", "others"];
+const TAB_FILTERS: (keyof Filters)[] = ["tab", "others"];
 
 /** Columns only competing students have. */
 const STUDENT_COLUMNS = ["grade", "category", "rank"];
@@ -196,12 +195,15 @@ export function CertificatesPage() {
     (a, b) => byBg(a.role, b.role) || byBg(a.name, b.name),
   );
 
-  const tab = filters.others ? OTHERS : (filters.categoryId ?? ALL);
+  // A tab per category, or per age group of one that has them.
+  const tabs = categoryTabs(categories.data ?? [], subcategories);
+  const categoryTab = tabs.find((t) => t.key === filters.tab);
+  const tab = filters.others ? OTHERS : (categoryTab?.key ?? ALL);
   // Counts follow the tab.
   const inTab = filters.others
     ? others
-    : filters.categoryId
-      ? students.filter((r) => r.categoryId === filters.categoryId)
+    : categoryTab
+      ? students.filter((r) => isInTab(categoryTab, r.categoryId, r.subcategoryId))
       : students;
   const live = useLiveHighlight();
   // Changed by another desk while on screen: stays while highlighted.
@@ -224,9 +226,6 @@ export function CertificatesPage() {
   const roles = [
     ...new Set(inTab.map((r) => r.p.basics.participationRole)),
   ].map((role) => ({ value: role, label: PARTICIPATION_ROLE_LABELS[role] }));
-  const subcategoryOptions = filters.categoryId
-    ? subcategories.filter((s) => s.categoryId === filters.categoryId)
-    : [];
 
   // Rows being saved; what the other desks tick shows within seconds.
   const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
@@ -266,7 +265,7 @@ export function CertificatesPage() {
       ...(id === OTHERS
         ? { others: true }
         : {
-            categoryId: id === ALL ? undefined : id,
+            tab: id === ALL ? undefined : id,
             grade: f.grade,
             ranking: f.ranking,
           }),
@@ -333,9 +332,12 @@ export function CertificatesPage() {
       cell: ({ row }) => (
         <div className="leading-tight">
           <div>{row.original.category}</div>
-          <div className="text-xs text-muted-foreground">
-            {row.original.subcategory}
-          </div>
+          {/* A tab is one age group already; „Всички“ names it here. */}
+          {categoryTab ? null : (
+            <div className="text-xs text-muted-foreground">
+              {row.original.subcategory}
+            </div>
+          )}
         </div>
       ),
     },
@@ -421,9 +423,9 @@ export function CertificatesPage() {
         <Tabs value={tab} onValueChange={changeTab}>
           <ModuleTabsList>
             <ModuleTabsTrigger value={ALL}>Всички</ModuleTabsTrigger>
-            {(categories.data ?? []).map((c) => (
-              <ModuleTabsTrigger key={c.id} value={c.id}>
-                {c.name}
+            {tabs.map((t) => (
+              <ModuleTabsTrigger key={t.key} value={t.key}>
+                {t.label}
               </ModuleTabsTrigger>
             ))}
             <ModuleTabsTrigger value={OTHERS}>Не ученици</ModuleTabsTrigger>
@@ -445,22 +447,9 @@ export function CertificatesPage() {
             value={tab === ALL ? undefined : tab}
             onChange={(id) => changeTab(id ?? ALL)}
             options={[
-              ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+              ...tabs.map((t) => ({ value: t.key, label: t.label })),
               { value: OTHERS, label: "Не ученици" },
             ]}
-          />
-        ) : null}
-        {/* Subcategories only make sense within the chosen category. */}
-        {subcategoryOptions.length > 0 ? (
-          <FilterSelect
-            label="Възрастова група"
-            allLabel="Всички възрастови групи"
-            value={filters.subcategoryId}
-            onChange={(subcategoryId) => set({ subcategoryId })}
-            options={subcategoryOptions.map((s) => ({
-              value: s.id,
-              label: s.name,
-            }))}
           />
         ) : null}
         {roles.length > 1 ? (
@@ -548,7 +537,7 @@ export function CertificatesPage() {
                   size="sm"
                   onClick={() =>
                     setFilters({
-                      categoryId: filters.categoryId,
+                      tab: filters.tab,
                       others: filters.others,
                     })
                   }
@@ -562,6 +551,7 @@ export function CertificatesPage() {
             <CertificateCards
               rows={rows}
               others={Boolean(filters.others)}
+              showSubcategory={!categoryTab}
               isSaving={(r) => saving.has(keyOf(r))}
               isHighlighted={(r) => live.isHighlighted(keyOf(r))}
               leavingRing={leavingRing}
@@ -610,6 +600,7 @@ function AttendedChip({ attended }: { attended: boolean }) {
 function CertificateCards({
   rows,
   others,
+  showSubcategory,
   isSaving,
   isHighlighted,
   leavingRing,
@@ -618,6 +609,8 @@ function CertificateCards({
   rows: Row[];
   /** The „Не ученици“ list: a role instead of grade, category and rank. */
   others: boolean;
+  /** Off on an age group's tab, which names it already. */
+  showSubcategory: boolean;
   isSaving: (r: Row) => boolean;
   /** Changed by another desk a moment ago. */
   isHighlighted: (r: Row) => boolean;
@@ -640,7 +633,7 @@ function CertificateCards({
           ? r.role
           : [
               r.category,
-              r.subcategory,
+              showSubcategory ? r.subcategory : null,
               r.p.basics.participationRole === "student" ? null : r.role,
               r.grade === null ? null : `${r.grade} клас`,
             ]

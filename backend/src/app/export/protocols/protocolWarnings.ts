@@ -11,7 +11,7 @@ export interface ProtocolScopeWarnings extends ProtocolScopeRef {
   subcategoryName: string | null;
   /** Ranked, pending and absent together; 0 disables the scope („Няма участници“). */
   participantCount: number;
-  /** „В очакване“: left out of „Публичен“, listed without a place in „Общ“. */
+  /** „В очакване“: on „Публичен“ and „Общ“ by their current total, without a place. */
   pendingCount: number;
   /** Jurors' drafts (juror + participant) left out of the „Жури“ sheets. */
   unfinishedDraftCount: number;

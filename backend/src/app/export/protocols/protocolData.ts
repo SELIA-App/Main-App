@@ -41,11 +41,22 @@ export interface ProtocolCriterion {
   maxPoints: number;
 }
 
+/** Why a result has no place yet („В очакване“). */
+export type PendingReason =
+  /** Fewer jurors finished every criterion than the scope needs. */
+  | { kind: "jury"; finished: number; needed: number }
+  /** No jury criteria, and an automatic criterion has no points yet. */
+  | { kind: "automatic" }
+  /** A member of the group is marked „Няма да дойде“. */
+  | { kind: "group_not_coming" };
+
 /** A row of „Публичен“ / „Общ“: averages over the eligible jurors. */
 export interface ResultRow {
   participant: ParticipantInfo;
   /** 1, 1, 3; null for a pending result. */
   place: number | null;
+  /** Set exactly when the row is pending. */
+  pendingReason: PendingReason | null;
   /** Average per criterion; a criterion missing here has no points yet. */
   criteria: Record<string, number>;
   jurySum: number;
@@ -75,6 +86,11 @@ export interface ScopeProtocolData {
   ranked: ResultRow[];
   /** „В очакване“: no place, current points. */
   pending: ResultRow[];
+  /**
+   * The rows of „Публичен“ and „Общ“: everyone with points, ranked or pending,
+   * by total (highest first); the absent follow them.
+   */
+  results: ResultRow[];
   /** „Не се явил“. */
   absent: ParticipantInfo[];
   /** Every juror of the scope, alphabetically; one with nothing finished has no rows. */
@@ -119,6 +135,8 @@ export interface BuildScopeProtocolInput {
   /** Juror subject → display name (profile name, else username). */
   jurorNames: Map<string, string>;
   topNWithoutCurrentPhase: boolean;
+  /** Jurors who must finish a participant before the result is official. */
+  maxExaminers: number;
 }
 
 /** Round to 2 decimals, as the scoring engine does. */
@@ -200,9 +218,19 @@ export function buildScopeProtocolData(
         byName(a.participant.fullName, b.participant.fullName),
     );
 
+  const hasJuryCriteria = criteria.length > 0;
+  const pendingReasonOf = (p: ParticipantResult): PendingReason | null =>
+    p.rank !== null
+      ? null
+      : p.status === "official"
+        ? { kind: "group_not_coming" }
+        : hasJuryCriteria
+          ? { kind: "jury", finished: p.eligibleJuryCount, needed: input.maxExaminers }
+          : { kind: "automatic" };
   const toRow = (p: ParticipantResult): ResultRow => ({
     participant: info(p.registrationId),
     place: p.rank,
+    pendingReason: pendingReasonOf(p),
     criteria: Object.fromEntries(
       Object.entries(p.criteriaAverages).map(([id, v]) => [id, round2(v)]),
     ),
@@ -235,6 +263,16 @@ export function buildScopeProtocolData(
     results.participants
       .filter((p) => p.rank === null && !absentIds.has(p.registrationId))
       .map(toRow),
+  );
+
+  // By total; on a tie the placed first, then by group and name, so equal
+  // places and a group's members stay together.
+  const byTotal = [...ranked, ...pending].sort(
+    (a, b) =>
+      b.total - a.total ||
+      (a.place ?? Number.POSITIVE_INFINITY) - (b.place ?? Number.POSITIVE_INFINITY) ||
+      byName(a.participant.groupName, b.participant.groupName) ||
+      byName(a.participant.fullName, b.participant.fullName),
   );
 
   // Jurors.
@@ -300,6 +338,7 @@ export function buildScopeProtocolData(
     criteria: criteria.map((c) => ({ id: c.id, name: c.name, maxPoints: c.maxPoints })),
     ranked,
     pending,
+    results: byTotal,
     absent,
     jurors,
     unfinishedDraftCount: draftPairs.size,

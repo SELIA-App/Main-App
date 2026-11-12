@@ -121,6 +121,8 @@ function makeDeps(opts: {
   /** Registrations marked „Няма да дойде“. */
   notComing?: string[];
   labels?: CategoryLabel[];
+  /** Age groups per category id. */
+  subcategories?: Record<string, string[]>;
 }) {
   const events = opts.events ?? [event("e1", -1, 8)];
   const registrations = opts.registrations ?? [];
@@ -141,6 +143,12 @@ function makeDeps(opts: {
     },
     subcategoryRepository: {
       get: async (id: string) => ({ id, name: `Sub ${id}`, categoryId: "cat" }),
+      listByCategory: async (categoryId: string) =>
+        (opts.subcategories?.[categoryId] ?? []).map((id) => ({
+          id,
+          name: `Sub ${id}`,
+          categoryId,
+        })),
     },
     criterionRepository: {
       listByEventCategory: async (_e: string, categoryId: string) =>
@@ -227,6 +235,13 @@ const coordinator = { subject: "co", isAdmin: false, seesAll: true, now: NOW };
 describe("getScoringOverviewFn", () => {
   const selected = { eventId: "e1" };
 
+  const tab = (subcategoryId: string | null, categoryId = "cat", categoryName = "Math") => ({
+    categoryId,
+    categoryName,
+    subcategoryId,
+    subcategoryName: subcategoryId ? `Sub ${subcategoryId}` : null,
+  });
+
   test("a juror gets their assignments as tabs while the event runs", async () => {
     const { deps } = makeDeps({
       assignments: [
@@ -238,20 +253,47 @@ describe("getScoringOverviewFn", () => {
     const overview = await getScoringOverviewFn(selected, juror, deps);
     expect(overview.window).toBe("active");
     expect(overview.event.shortName).toBe("E1");
-    expect(overview.scopes).toEqual([
-      {
-        categoryId: "cat",
-        categoryName: "Math",
-        subcategoryId: null,
-        subcategoryName: null,
-      },
-      {
-        categoryId: "cat",
-        categoryName: "Math",
-        subcategoryId: "s5",
-        subcategoryName: "Sub s5",
-      },
+    // The whole category already covers its age group: one tab.
+    expect(overview.scopes).toEqual([tab(null)]);
+  });
+
+  test("a category with age groups is a tab per age group", async () => {
+    const subcategories = { cat: ["s5", "s8", "s11"] };
+    const whole = makeDeps({ assignments: [assignment("j1")], subcategories });
+    expect((await getScoringOverviewFn(selected, juror, whole.deps)).scopes).toEqual([
+      tab("s5"),
+      tab("s8"),
+      tab("s11"),
     ]);
+    const some = makeDeps({
+      assignments: [
+        assignment("j1", { subcategoryId: "s11" }),
+        assignment("j1", { id: "a2", subcategoryId: "s5" }),
+      ],
+      subcategories,
+    });
+    // Only the assigned ones, in the age groups' own order.
+    expect((await getScoringOverviewFn(selected, juror, some.deps)).scopes).toEqual([
+      tab("s5"),
+      tab("s11"),
+    ]);
+    const all = makeDeps({ subcategories });
+    expect((await getScoringOverviewFn(selected, admin, all.deps)).scopes).toEqual([
+      tab("s5"),
+      tab("s8"),
+      tab("s11"),
+    ]);
+  });
+
+  test("a group category stays one tab", async () => {
+    const { deps } = makeDeps({
+      categories: [{ id: "cat", name: "Math", eventId: "e1", isGroup: true }] as Category[],
+      assignments: [assignment("j1")],
+      subcategories: { cat: ["s5", "s8"] },
+    });
+    for (const viewer of [admin, juror]) {
+      expect((await getScoringOverviewFn(selected, viewer, deps)).scopes).toEqual([tab(null)]);
+    }
   });
 
   test("a juror may open an assigned event outside its run, with the window", async () => {

@@ -1,23 +1,19 @@
 import { useMemo, useState } from "react";
 import { useCategories } from "@/application/events";
 import { canWatchAllScoring, useMe } from "@/application/me";
-import { useSubcategories } from "@/application/categories";
 import { useScoringOverview } from "@/application/scoring";
 import {
   useCategoryResults,
   useSubcategoryResults,
 } from "@/application/scoringResults";
-import type { ParticipantResultDto, ScopeResultsDto } from "@/core/entities";
+import type {
+  ParticipantResultDto,
+  ScopeResultsDto,
+  ScoringBoardScope,
+} from "@/core/entities";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Badge } from "@/ui/components/ui/badge";
 import { Card, CardContent } from "@/ui/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/components/ui/select";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
@@ -39,13 +35,29 @@ export function RankingPage() {
   const mayExport = canWatchAllScoring(useMe().data);
   const categories = useCategories(eventId || undefined);
   const overview = useScoringOverview(eventId || undefined);
-  const allowed = new Set((overview.data?.scopes ?? []).map((s) => s.categoryId));
-  const scored = (categories.data ?? []).filter(
-    (c) => c.criteria?.length && allowed.has(c.id),
+  const scored = new Map(
+    (categories.data ?? [])
+      .filter((c) => c.criteria?.length)
+      .map((c) => [c.id, c] as const),
   );
+  const keyOf = (s: ScoringBoardScope) => `${s.categoryId}:${s.subcategoryId ?? ""}`;
+  // The board's tabs: a category, or each of its age groups; a group
+  // category is ranked as a whole.
+  const scopes = [
+    ...new Map(
+      (overview.data?.scopes ?? [])
+        .filter((s) => scored.has(s.categoryId))
+        .map((s) =>
+          scored.get(s.categoryId)?.isGroup
+            ? { ...s, subcategoryId: null, subcategoryName: null }
+            : s,
+        )
+        .map((s) => [keyOf(s), s] as const),
+    ).values(),
+  ];
   const [tab, setTab] = useState<string>();
-  // The first category until another tab is picked.
-  const selected = scored.find((c) => c.id === tab) ?? scored[0];
+  // The first tab until another is picked.
+  const selected = scopes.find((s) => keyOf(s) === tab) ?? scopes[0];
 
   return (
     <div className="space-y-6">
@@ -66,20 +78,20 @@ export function RankingPage() {
         </Card>
       ) : (
         <>
-          <Tabs value={selected.id} onValueChange={setTab}>
+          <Tabs value={keyOf(selected)} onValueChange={setTab}>
             <ModuleTabsList>
-              {scored.map((c) => (
-                <ModuleTabsTrigger key={c.id} value={c.id}>
-                  {c.name}
+              {scopes.map((s) => (
+                <ModuleTabsTrigger key={keyOf(s)} value={keyOf(s)}>
+                  {[s.categoryName, s.subcategoryName].filter(Boolean).join(" · ")}
                 </ModuleTabsTrigger>
               ))}
             </ModuleTabsList>
           </Tabs>
 
-          <CategoryRanking
-            key={selected.id}
+          <ScopeRanking
+            key={keyOf(selected)}
             eventId={eventId}
-            category={selected}
+            scope={selected}
           />
         </>
       )}
@@ -87,49 +99,27 @@ export function RankingPage() {
   );
 }
 
-/** One category's ranking, or one division's when it has divisions. */
-function CategoryRanking({
+/** One tab's ranking: a category's, or one age group's when it has them. */
+function ScopeRanking({
   eventId,
-  category,
+  scope,
 }: {
   eventId: string;
-  category: { id: string; name: string; isGroup?: boolean };
+  scope: ScoringBoardScope;
 }) {
-  // A division has its own ranking; a group category has none and is ranked whole.
-  const isGroup = category.isGroup === true;
-  const subcategories = useSubcategories(isGroup ? undefined : category.id);
-  const divisions = isGroup ? [] : (subcategories.data ?? []);
-  const [divisionId, setDivisionId] = useState<string>();
-  const division = divisions.find((s) => s.id === divisionId) ?? divisions[0];
-  const divisionsLoading = !isGroup && subcategories.isLoading;
-
   const catResults = useCategoryResults(
     eventId || undefined,
-    division || divisionsLoading ? undefined : category.id,
+    scope.subcategoryId ? undefined : scope.categoryId,
   );
-  const subResults = useSubcategoryResults(eventId || undefined, division?.id);
-  const active = division ? subResults : catResults;
+  const subResults = useSubcategoryResults(
+    eventId || undefined,
+    scope.subcategoryId ?? undefined,
+  );
+  const active = scope.subcategoryId ? subResults : catResults;
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        {division ? (
-          <Select value={division.id} onValueChange={setDivisionId}>
-            <SelectTrigger className="w-56 bg-card" aria-label="Възрастова група">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {divisions.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : null}
-      </div>
-
-      {active.isLoading || divisionsLoading ? (
+      {active.isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : active.isError ? (
         <Card>

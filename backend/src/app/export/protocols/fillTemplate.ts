@@ -11,6 +11,7 @@ import {
 import type {
   JurorProtocol,
   ParticipantInfo,
+  PendingReason,
   ProtocolCriterion,
   ScopeProtocolData,
 } from "./protocolData";
@@ -55,6 +56,27 @@ interface DataRow {
   total: number | null;
   /** A juror's own result. */
   result: number | null;
+  /** Why a pending row has no place: the note on its first cell. */
+  note: string | null;
+}
+
+/** The light yellow of a pending row, so it stands out as not final. */
+const PENDING_FILL: ExcelJS.Fill = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FFFFF2CC" },
+};
+
+/** The note of a pending row: why it has no place yet. */
+export function pendingNote(reason: PendingReason): string {
+  switch (reason.kind) {
+    case "jury":
+      return `В очакване: оценката е завършена от ${reason.finished} от нужните ${reason.needed} членове на журито. Мястото ще се появи, когато оценят и останалите.`;
+    case "automatic":
+      return "В очакване: още няма автоматични точки за някой от критериите.";
+    case "group_not_coming":
+      return "В очакване: член на групата е отбелязан „Няма да дойде“. Групата няма място, докато той не бъде махнат от нея или отбелязването не бъде махнато.";
+  }
 }
 
 const blank = (participant: ParticipantInfo, kind: DataRow["kind"]): DataRow => ({
@@ -66,6 +88,7 @@ const blank = (participant: ParticipantInfo, kind: DataRow["kind"]): DataRow => 
   automaticSum: null,
   total: null,
   result: null,
+  note: null,
 });
 
 function dataRowsOf(kind: SheetKind, data: ScopeProtocolData, juror?: JurorProtocol): DataRow[] {
@@ -84,10 +107,11 @@ function dataRowsOf(kind: SheetKind, data: ScopeProtocolData, juror?: JurorProto
     jurySum: row.jurySum,
     automaticSum: row.automaticSum,
     total: row.total,
+    note: row.pendingReason ? pendingNote(row.pendingReason) : null,
   });
+  // „Публичен“ and „Общ“ list everyone: by total, the absent last.
   return [
-    ...data.ranked.map((r) => result(r, "ranked")),
-    ...(kind === "overall" ? data.pending.map((r) => result(r, "pending")) : []),
+    ...data.results.map((r) => result(r, r.place === null ? "pending" : "ranked")),
     ...data.absent.map((p) => blank(p, "absent")),
   ];
 }
@@ -447,6 +471,9 @@ function renderSheet(
     if (trow.hidden) orow.hidden = true;
     if (spec.data) dataOutRows.push(rowNumber);
     const absent = spec.data?.kind === "absent";
+    const pending = spec.data?.kind === "pending";
+    // The note of a pending row goes on its first cell.
+    const noteCells: ExcelJS.Cell[] = [];
 
     // Side by side, the jurors after the first copy only the name block; what is left or right of it
     // („Оценил:“) stays in the first row pair.
@@ -478,12 +505,17 @@ function renderSheet(
             : fillValue(tcell.value, (name) => resolveMarker(name, ctx));
           const style = clone(tcell.style) as Partial<ExcelJS.Style>;
           if (numFmt) style.numFmt = numFmt;
+          if (pending) style.fill = PENDING_FILL;
           const ocell = orow.getCell(target + shift);
           ocell.style = style;
+          if (pending) noteCells.push(ocell);
           if (!isSlave) ocell.value = below && k > 0 ? null : value;
         });
       }
     }
+
+    const noteCell = noteCells.sort((a, b) => Number(a.col) - Number(b.col))[0];
+    if (noteCell && spec.data?.note) noteCell.note = spec.data.note;
 
     if (absent && pointLeft !== null && pointRight !== null && pointRight >= pointLeft) {
       const cell = orow.getCell(pointLeft);

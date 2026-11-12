@@ -154,38 +154,67 @@ export async function getScoringOverviewFn(
         category.id,
       );
       if (criteria.length === 0) continue;
-      scopes.push({
-        categoryId: category.id,
-        categoryName: category.name,
-        subcategoryId: null,
-        subcategoryName: null,
-      });
+      scopes.push(...(await categoryScopes(category, null, deps)));
     }
   } else {
-    const seen = new Set<string>();
+    // What the juror is assigned to, per category: null for all of it.
+    const assigned = new Map<string, Set<string | null>>();
     for (const a of assignments) {
-      const key = `${a.categoryId}:${a.subcategoryId ?? ""}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const category = await deps.categoryRepository.get(a.categoryId);
-      const subcategory = a.subcategoryId
-        ? await deps.subcategoryRepository.get(a.subcategoryId)
-        : null;
-      scopes.push({
-        categoryId: a.categoryId,
-        categoryName: category?.name ?? "",
-        subcategoryId: a.subcategoryId,
-        subcategoryName: subcategory?.name ?? null,
-      });
+      const ids = assigned.get(a.categoryId) ?? new Set<string | null>();
+      ids.add(a.subcategoryId ?? null);
+      assigned.set(a.categoryId, ids);
     }
-    scopes = scopes.sort(
-      (a, b) =>
-        a.categoryName.localeCompare(b.categoryName, "bg") ||
-        (a.subcategoryName ?? "").localeCompare(b.subcategoryName ?? "", "bg"),
+    for (const [categoryId, ids] of assigned) {
+      const category = (await deps.categoryRepository.get(categoryId)) ?? {
+        id: categoryId,
+        name: "",
+        isGroup: false,
+      };
+      scopes.push(...(await categoryScopes(category, ids, deps)));
+    }
+    // By category; a category's age groups keep their own order.
+    scopes = scopes.sort((a, b) =>
+      a.categoryName.localeCompare(b.categoryName, "bg"),
     );
   }
 
   return { window, event: summary, isAdmin: viewer.isAdmin, scopes };
+}
+
+/**
+ * One category's tabs: one per age group when it has them, else the category
+ * itself. A group category is scored as a whole, so it stays one tab. A juror
+ * assigned to some age groups only (`assigned` without null) gets just those.
+ */
+async function categoryScopes(
+  category: { id: string; name: string; isGroup?: boolean },
+  assigned: ReadonlySet<string | null> | null,
+  deps: Pick<Deps, "subcategoryRepository">,
+): Promise<ScoringBoardScope[]> {
+  const scope = (
+    subcategoryId: string | null,
+    subcategoryName: string | null,
+  ): ScoringBoardScope => ({
+    categoryId: category.id,
+    categoryName: category.name,
+    subcategoryId,
+    subcategoryName,
+  });
+  const whole = assigned === null || assigned.has(null);
+  const divisions = category.isGroup
+    ? []
+    : await deps.subcategoryRepository.listByCategory(category.id);
+  const shown = whole
+    ? divisions
+    : divisions.filter((d) => assigned?.has(d.id));
+  if (shown.length > 0) return shown.map((d) => scope(d.id, d.name));
+  if (whole || !assigned) return [scope(null, null)];
+  // A group category's age-group assignments, each its own tab as assigned.
+  return Promise.all(
+    [...assigned].map(async (id) =>
+      scope(id, (await deps.subcategoryRepository.get(id!))?.name ?? null),
+    ),
+  );
 }
 
 // --- Board: every participant in one scope ------------------------------------

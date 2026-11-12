@@ -108,7 +108,10 @@ the selected event — a juror may open any event they have a jury assignment in
 (403 otherwise), an admin or coordinator any event — and returns its window
 state (`startsAt ≤ now ≤ endsAt` is `active`), the event's short name and the
 tabs (a juror's assignments; every category with criteria for `scoring:admin` /
-`scoring:coordinator`). `GET /events/:eventId/scoring-board?categoryId=
+`scoring:coordinator`), one per subcategory of a category that has them (a
+group category stays one tab; a juror assigned to some subcategories only gets
+just those). The `ranking` page uses the same tabs; `turn-in` and
+`certificates` build the same split from the categories and their subcategories. `GET /events/:eventId/scoring-board?categoryId=
 [&subcategoryId=]` lists every confirmed/waitlisted participant of the scope by
 code and name (Logto given name, father's initial, family name — „Иван П. Петров“), whether their work is turned in,
 whether the Registry recorded their arrival (`attended`; turned in without it
@@ -888,7 +891,9 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   name, else username) and schools from the directory and repositories, jury
   scores, Participant groups, phases and the scoring config (for the Top-N
   warning). `loadProtocolData.ts` does the I/O; `protocolData.ts` is the pure
-  builder (ranked, pending, absent rows; per juror their finished participants,
+  builder (ranked, pending, absent rows; „Публичен“ and „Общ“ list the ranked
+  and pending together by total, the absent last; a pending row is light
+  yellow with a note on why it has no place yet; per juror their finished participants,
   own places 1, 1, 3). The jurors of a scope are everyone with a jury assignment
   (`juryAssignmentRepository.listByEvent`) for the category whose subcategory is
   null or the scope's, in any phase, plus anyone with jury scores in the scope;
