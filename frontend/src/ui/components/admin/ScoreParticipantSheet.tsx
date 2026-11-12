@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   useCorrectMyScores,
@@ -203,11 +204,14 @@ export function ScoreParticipantSheet({
     onOpenChange(next);
   };
 
-  // A correction sends only the changed values; they stay finished.
+  // A correction sends only the changed values; they stay finished. The
+  // sheet closes once it is saved, or at once when nothing changed.
   const handleCorrect = () => {
+    if (correctMine.isPending) return;
     const inputs = dirtyInputs();
     if (inputs.length === 0) {
       setCorrecting(false);
+      onOpenChange(false);
       return;
     }
     correctMine.mutate(inputs, {
@@ -406,7 +410,8 @@ export function ScoreParticipantSheet({
               onClick={handleFinish}
               disabled={pending || invalidId !== null}
             >
-              Приключи оценяването
+              {finishing && <Loader2 className="animate-spin" />}
+              {finishing ? "Приключва се…" : "Приключи оценяването"}
             </Button>
           )}
           {data && readOnly && canCorrect && !correcting && (
@@ -416,7 +421,8 @@ export function ScoreParticipantSheet({
           )}
           {correcting && (
             <Button onClick={handleCorrect} disabled={pending || invalidId !== null}>
-              Запази корекцията
+              {correctMine.isPending && <Loader2 className="animate-spin" />}
+              {correctMine.isPending ? "Запазва се…" : "Запази корекцията"}
             </Button>
           )}
         </SheetFooter>
