@@ -118,7 +118,9 @@ holding only a numeric marker becomes a number formatted `0.00`.
   Coordinator only; jurors cannot export.
 - The dialog: the template file, the „не се явил“ text, and a tree of
   categories. A category row has a tri-state checkbox and expands to „Публично“
-  and „Вътрешно“ per age group (directly, when the category has none).
+  and „Вътрешно“ per age group (directly, when the category has none). Above the
+  tree, two chips „Публични“ and „Вътрешни“ tick or clear that kind in every
+  category + age group at once.
   „Вътрешно“ is „Общ“ plus every „Жури“ sheet. Everything is checked and
   collapsed at first; a category + age group with no participants is disabled
   with „Няма участници“.
@@ -126,6 +128,8 @@ holding only a numeric marker becomes a number formatted `0.00`.
   jurors alphabetically; sheet names shortened to Excel's 31 characters.
 - File name: `protocols_<event slug>_2026-11-11_21-54.xlsx`, ISO date and
   time in Bulgarian time, so the files sort by when they were made.
+  A file with only „Публично“ ends in `_public`, with only „Вътрешно“ in
+  `_internal` (`…_21-54_public.xlsx`); with both, no suffix.
 
 ## Changes around it
 

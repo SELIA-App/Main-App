@@ -859,7 +859,8 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   together with `markers.ts`).
 - `exportProtocolsFn({ eventId, template, absentText, scopes }, deps)` returns
   `{ buffer, filename }` (`protocols_<event slug>_YYYY-MM-DD_HH-mm.xlsx`,
-  the time in Europe/Sofia). A scope is `{ categoryId, subcategoryId | null,
+  the time in Europe/Sofia; `_public` or `_internal` before `.xlsx` when only
+  one kind is selected). A scope is `{ categoryId, subcategoryId | null,
   public, internal }`; „Вътрешно“ is „Общ“ plus a „Жури“ sheet per juror of the scope (the „Жури“ sheet is always required, also for a public-only export).
   A template that cannot be filled (unreadable file, unknown marker, marker on
   the wrong sheet, `{{име на журито}}` in the „Общ“ page header or footer, a missing sheet the selection needs, a stray row of

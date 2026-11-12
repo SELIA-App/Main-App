@@ -77,6 +77,12 @@ describe("protocol export", () => {
     expect(protocolsFilename("test-2026", new Date("2026-07-01T22:30:00Z"))).toBe(
       "protocols_test-2026_2026-07-02_01-30.xlsx",
     );
+    expect(protocolsFilename("test-2026", NOW, "public")).toBe(
+      "protocols_test-2026_2026-11-11_21-54_public.xlsx",
+    );
+    expect(protocolsFilename("test-2026", NOW, "internal")).toBe(
+      "protocols_test-2026_2026-11-11_21-54_internal.xlsx",
+    );
   });
 
   test("lists every template problem at once", async () => {

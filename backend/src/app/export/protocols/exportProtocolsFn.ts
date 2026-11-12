@@ -45,8 +45,14 @@ export interface ExportProtocolsResult {
 
 const TIME_ZONE = "Europe/Sofia";
 
-/** `protocols_<event slug>_2026-11-11_21-54.xlsx`, the time in Bulgarian time. */
-export function protocolsFilename(slug: string, now: Date): string {
+/** Which protocols a file holds; `both` adds no suffix to its name. */
+export type ProtocolsKind = "public" | "internal" | "both";
+
+/**
+ * `protocols_<event slug>_2026-11-11_21-54.xlsx`, the time in Bulgarian time;
+ * `_public` or `_internal` before the extension when the file holds only one kind.
+ */
+export function protocolsFilename(slug: string, now: Date, kind: ProtocolsKind = "both"): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-GB", {
       timeZone: TIME_ZONE,
@@ -61,7 +67,8 @@ export function protocolsFilename(slug: string, now: Date): string {
       .map((p) => [p.type, p.value]),
   );
   const safe = slug.replace(/[\\/:*?"<>|\s]+/g, "-");
-  return `protocols_${safe}_${parts.year}-${parts.month}-${parts.day}_${parts.hour}-${parts.minute}.xlsx`;
+  const suffix = kind === "both" ? "" : `_${kind}`;
+  return `protocols_${safe}_${parts.year}-${parts.month}-${parts.day}_${parts.hour}-${parts.minute}${suffix}.xlsx`;
 }
 
 /**
@@ -105,9 +112,11 @@ export async function exportProtocolsFn(
   } catch {
     throw new ProtocolTemplateError(["Файлът не е валиден Excel файл (.xlsx)."]);
   }
+  const anyPublic = scopes.some((s) => s.public);
+  const anyInternal = scopes.some((s) => s.internal);
   const { analyses, issues } = analyzeTemplate(template, {
-    public: scopes.some((s) => s.public),
-    overall: scopes.some((s) => s.internal),
+    public: anyPublic,
+    overall: anyInternal,
     juror: true,
   });
   if (issues.length > 0) throw new ProtocolTemplateError(issues);
@@ -120,6 +129,10 @@ export async function exportProtocolsFn(
   const buffer = await workbook.xlsx.writeBuffer();
   return {
     buffer: new Uint8Array(buffer),
-    filename: protocolsFilename(event.slug || event.id, now),
+    filename: protocolsFilename(
+      event.slug || event.id,
+      now,
+      anyPublic && anyInternal ? "both" : anyPublic ? "public" : "internal",
+    ),
   };
 }
