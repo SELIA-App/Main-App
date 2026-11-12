@@ -26,7 +26,7 @@ export interface CertificateLine {
   isStudent: boolean;
 }
 
-/** The tab on the page: every category participation, one category, or the participation certificates. */
+/** The tab on the page: every certificate, one category, or the participation certificates. */
 export type CertificateTab =
   | { kind: "all" }
   | { kind: "category"; categoryId: string }
@@ -54,8 +54,9 @@ export function certificateLines(row: ParticipantRowDto): CertificateLine[] {
 
 /**
  * Whether a line belongs on the tab.
- * - „Всички“: every participation in a category, not the participation
- *   certificates; a student in two categories has two lines.
+ * - „Всички“: every certificate of the event — each participation in a
+ *   category and each „Не ученици“ certificate; a student in two categories has
+ *   two lines, a director in a category has two (the category and taking part).
  * - A category: everyone with a participation in it, students and non-students.
  * - „Не ученици“: the empty main participation of each non-student, except the
  *   event's team and jury.
@@ -63,7 +64,7 @@ export function certificateLines(row: ParticipantRowDto): CertificateLine[] {
 export function onTab(line: CertificateLine, tab: CertificateTab): boolean {
   switch (tab.kind) {
     case "all":
-      return line.categoryId !== null;
+      return line.categoryId !== null || onTab(line, { kind: "others" });
     case "category":
       return line.categoryId === tab.categoryId;
     case "others":

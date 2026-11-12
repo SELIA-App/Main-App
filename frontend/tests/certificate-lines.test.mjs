@@ -51,8 +51,14 @@ const rows = [
 
 const ids = (lines) => lines.map((l) => l.participationId);
 
-test("„Всички“ lists the participations in a category, not the participation certificates", () => {
-  assert.deepEqual(ids(tabLines(rows, { kind: "all" })), ["s1-main", "s1-anekdot", "t1-anekdot"]);
+test("„Всички“ lists every certificate: each category participation and each participation certificate", () => {
+  assert.deepEqual(ids(tabLines(rows, { kind: "all" })), [
+    "s1-main",
+    "s1-anekdot",
+    "t1-main",
+    "t1-anekdot",
+    "t2-main",
+  ]);
 });
 
 test("a student in two categories has two lines, each with its own rank", () => {

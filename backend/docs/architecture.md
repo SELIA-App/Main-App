@@ -838,8 +838,9 @@ no division or the category is a group category), computed once per scope
 for the whole list (a group that awaits a fix has no rank). The group also
 derives `attended` from the Registry's arrival and marks `teamOrJury` when the
 account is on the event's team or has a jury assignment in it. The page has the
-tabs „Всички“ (every participation in a category, so a student in two
-categories has two rows; not the „Не ученици“ certificates), one tab per
+tabs „Всички“ (every certificate of the event: each participation in a
+category, so a student in two categories has two rows, followed by the
+„Не ученици“ certificates, shown „За участие“ in the category column), one tab per
 category (everyone with a participation in it, students and non-students, each
 with that participation's own rank, laureate status and mark) and „Не ученици“
 (only the certificate for taking part: one row per non-student, their empty

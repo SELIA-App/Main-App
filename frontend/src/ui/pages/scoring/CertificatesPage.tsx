@@ -117,6 +117,9 @@ const OTHERS = "__others__";
 /** The filters that the tab sets, not ones to clear. */
 const TAB_FILTERS: (keyof Filters)[] = ["tab", "others"];
 
+/** Shown for the certificate for taking part where a category would be. */
+const TAKING_PART = "За участие";
+
 /** Columns only competing students have. */
 const STUDENT_COLUMNS = ["grade", "category", "rank"];
 
@@ -127,7 +130,7 @@ const byBg = (a: string, b: string) => a.localeCompare(b, "bg");
  * a category, with the person's school, city and that participation's own rank,
  * and the mark they flip while working (certificate written). „Не ученици“
  * lists only the certificate for taking part, one line per non-student except
- * the event's team and jury. The mark, rank and laureate status come from the
+ * the event's team and jury; „Всички“ lists both. The mark, rank and laureate status come from the
  * participant list's Certificates group, per participation.
  */
 export function CertificatesPage() {
@@ -181,19 +184,23 @@ export function CertificatesPage() {
       toRow(byRegistration.get(line.registrationId)!, line),
     );
   };
-  // Every participation in a category: a student in two categories has two lines.
-  const students: Row[] = rowsOf({ kind: "all" })
-    // Default order for writing: category, then best rank first.
-    .sort(
-      (a, b) =>
-        byBg(a.category, b.category) ||
-        (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
-        byBg(a.name, b.name),
-    );
   // The certificate for taking part, one per non-student; the event's team and jury get none.
-  const others: Row[] = rowsOf({ kind: "others" }).sort(
-    (a, b) => byBg(a.role, b.role) || byBg(a.name, b.name),
-  );
+  const byRole = (a: Row, b: Row) => byBg(a.role, b.role) || byBg(a.name, b.name);
+  const others: Row[] = rowsOf({ kind: "others" }).sort(byRole);
+  // Every certificate: a line per participation in a category (a student in two
+  // categories has two), then the certificates for taking part.
+  const everyone: Row[] = rowsOf({ kind: "all" }).sort((a, b) => {
+    const aTakingPart = a.line.categoryId === null;
+    const bTakingPart = b.line.categoryId === null;
+    if (aTakingPart !== bTakingPart) return aTakingPart ? 1 : -1;
+    if (aTakingPart) return byRole(a, b);
+    // Default order for writing: category, then best rank first.
+    return (
+      byBg(a.category, b.category) ||
+      (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
+      byBg(a.name, b.name)
+    );
+  });
 
   // A tab per category, or per age group of one that has them.
   const tabs = categoryTabs(categories.data ?? [], subcategories);
@@ -203,8 +210,8 @@ export function CertificatesPage() {
   const inTab = filters.others
     ? others
     : categoryTab
-      ? students.filter((r) => isInTab(categoryTab, r.categoryId, r.subcategoryId))
-      : students;
+      ? everyone.filter((r) => isInTab(categoryTab, r.categoryId, r.subcategoryId))
+      : everyone;
   const live = useLiveHighlight();
   // Changed by another desk while on screen: stays while highlighted.
   const rows = inTab.filter((r) => live.isKept(keyOf(r)) || matches(r, filters));
@@ -221,7 +228,7 @@ export function CertificatesPage() {
 
   // Filter options come from the people actually on the list, not catalogs.
   const grades = [
-    ...new Set(students.map((r) => r.grade).filter((g) => g !== null)),
+    ...new Set(everyone.map((r) => r.grade).filter((g) => g !== null)),
   ].sort((a, b) => a - b);
   const roles = [
     ...new Set(inTab.map((r) => r.p.basics.participationRole)),
@@ -331,7 +338,11 @@ export function CertificatesPage() {
       accessorFn: (r) => r.category,
       cell: ({ row }) => (
         <div className="leading-tight">
-          <div>{row.original.category}</div>
+          {row.original.line.categoryId === null ? (
+            <div className="text-muted-foreground">{TAKING_PART}</div>
+          ) : (
+            <div>{row.original.category}</div>
+          )}
           {/* A tab is one age group already; „Всички“ names it here. */}
           {categoryTab ? null : (
             <div className="text-xs text-muted-foreground">
@@ -407,7 +418,7 @@ export function CertificatesPage() {
         title="Сертификати"
         // On a phone beside the title; on a computer beside the count.
         badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
-        description="Списък за писане на сертификати: по един ред за всяко участие в категория, с класиране, училище и отметка за написан сертификат. В „Не ученици“ е сертификатът за участие на всеки, който не е ученик, без екипа и журито."
+        description="Списък за писане на сертификати: по един ред за всяко участие в категория, с класиране, училище и отметка за написан сертификат. В „Не ученици“ е сертификатът за участие на всеки, който не е ученик, без екипа и журито. „Всички“ събира всички сертификати за събитието."
         actions={
           <div className="flex items-center gap-2">
             {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
@@ -632,7 +643,7 @@ function CertificateCards({
         const where = others
           ? r.role
           : [
-              r.category,
+              r.line.categoryId === null ? TAKING_PART : r.category,
               showSubcategory ? r.subcategory : null,
               r.p.basics.participationRole === "student" ? null : r.role,
               r.grade === null ? null : `${r.grade} клас`,
