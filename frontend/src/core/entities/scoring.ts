@@ -228,15 +228,52 @@ export interface UpdatePhaseInput {
   topNOnly?: boolean;
 }
 
+/** Body of `POST …/scores/import(/preview)`: the picked criteria and the rows as typed. */
 export interface ImportAutomaticScoresInput {
-  categoryId: string;
-  criterionName: string;
-  rows: { id: string; score: number }[];
+  /** At most one per category, never in a group category. */
+  criteria: { categoryId: string; criterionName: string }[];
+  /** In file order; the first is line 2 of the file. */
+  rows: { code: string; points: string }[];
 }
 
-export interface ImportAutomaticScoresResult {
+export type ImportScoresErrorKind =
+  | "duplicateCode"
+  | "invalidRow"
+  | "tooManyDecimals"
+  | "unknownCode"
+  | "inSeveralCategories"
+  | "inactive"
+  | "notComing"
+  | "aboveMax";
+
+export type ImportScoresWarningKind = "notInPickedCategories" | "missingFromFile";
+
+/**
+ * One problem of an import, per category where it has one. `items` are
+ * participant codes, or line numbers for `invalidRow` and `tooManyDecimals`.
+ */
+export interface ImportScoresIssue<K extends string> {
+  kind: K;
+  categoryId: string | null;
+  categoryName: string | null;
+  items: string[];
+}
+
+/** The check of an import: errors block it, warnings do not. */
+export interface ImportScoresCheck {
+  errors: ImportScoresIssue<ImportScoresErrorKind>[];
+  warnings: ImportScoresIssue<ImportScoresWarningKind>[];
+  categories: {
+    categoryId: string;
+    categoryName: string;
+    criterionName: string;
+    toWrite: number;
+    overwrites: number;
+  }[];
+}
+
+export interface ImportAutomaticScoresResult extends ImportScoresCheck {
   written: number;
-  unmatchedIds: string[];
 }
 
 // ---- Results / ranking (read-only) ----

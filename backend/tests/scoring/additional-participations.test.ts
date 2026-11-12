@@ -4,8 +4,8 @@ import { NotComingLockedError } from "../../src/app/accommodation/logisticsFns";
 import { setRegistrationTurnedInFn } from "../../src/app/registration/turnInFns";
 import { computeCategoryResults } from "../../src/app/scoring/computeCategoryResults";
 import { getCategoryResultsFn } from "../../src/app/scoring/getCategoryResultsFn";
+import { importAutomaticScoresFn } from "../../src/app/scoring/importAutomaticScoresFn";
 import {
-  importAutomaticScoresFn,
   ingestExternalScoresFn,
   IngestValidationError,
 } from "../../src/app/scoring/ingestExternalScoresFn";
@@ -813,7 +813,37 @@ describe("external scores go to the right category", () => {
     ).rejects.toBeInstanceOf(IngestValidationError);
   });
 
-  test("the CSV import resolves people through the requested category's participation", async () => {
+  test("points inserted before the turn-in show on the board at once and in the ranking after it", async () => {
+    const { deps, registrations } = world({
+      registrations: [
+        person("r1", { categoryId: "main" }, [{ categoryId: "extra" }]),
+      ],
+      automatic: ["extra"],
+    });
+    await importAutomaticScoresFn(
+      {
+        eventId: "e1",
+        criteria: [{ categoryId: "extra", criterionName: "Критерий extra" }],
+        rows: [{ code: "101", points: "7,5" }],
+        write: true,
+      },
+      deps,
+    );
+
+    const before = (await boardOf(deps, "extra")).participants[0];
+    expect(before?.turnedIn).toBe(false);
+    expect(before?.externalTotal).toBe(7.5);
+    expect((await resultsOf(deps, "extra")).registrations).toEqual([]);
+
+    participationIn(registrations[0]!, "extra")!.turnedInAt = TURNED_IN;
+    const after = await resultsOf(deps, "extra");
+    expect(after.registrations.map((r) => r.id)).toEqual(["r1"]);
+    expect(
+      after.results.participants.map((p) => [p.registrationId, p.externalTotal]),
+    ).toEqual([["r1", 7.5]]);
+  });
+
+  test("the CSV import resolves people through the picked category's participation", async () => {
     const { deps, scores } = world({
       registrations: [
         person("r1", { categoryId: "main" }, [{ categoryId: "extra", turnedIn: true }]),
@@ -824,16 +854,18 @@ describe("external scores go to the right category", () => {
     const result = await importAutomaticScoresFn(
       {
         eventId: "e1",
-        categoryId: "extra",
-        criterionName: "Критерий extra",
+        criteria: [{ categoryId: "extra", criterionName: "Критерий extra" }],
         rows: [
-          { id: "101", score: 5 },
-          { id: "102", score: 6 },
+          { code: "101", points: "5" },
+          { code: "102", points: "6" },
         ],
+        write: true,
       },
       deps,
     );
-    expect(result.unmatchedIds).toEqual(["102"]);
+    expect(result.warnings).toEqual([
+      { kind: "notInPickedCategories", categoryId: null, categoryName: null, items: ["102"] },
+    ]);
     expect(scores.map((s) => s.registrationId)).toEqual(["r1"]);
   });
 });

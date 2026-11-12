@@ -5,6 +5,7 @@ import type {
   EventScoringConfigDto,
   ImportAutomaticScoresInput,
   ImportAutomaticScoresResult,
+  ImportScoresCheck,
   ImportJurorsInput,
   Judge,
   JurorImportPreviewRow,
@@ -99,6 +100,11 @@ export interface ScoringAdminGateway {
    */
   assignGroup(registrationId: string, groupId: string | null, categoryId?: string): Promise<void>;
 
+  /** Checks an import of automatic points without writing anything. */
+  previewAutomaticScores(
+    eventId: string,
+    input: ImportAutomaticScoresInput,
+  ): Promise<ImportScoresCheck>;
   importAutomaticScores(
     eventId: string,
     input: ImportAutomaticScoresInput,

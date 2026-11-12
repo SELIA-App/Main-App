@@ -143,6 +143,15 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
       );
     },
 
+    async previewAutomaticScores(eventId, input) {
+      return unwrap(
+        api.events[":eventId"].scores.import.preview.$post({
+          param: { eventId },
+          json: input,
+        }),
+      );
+    },
+
     async importAutomaticScores(eventId, input) {
       return unwrap(
         api.events[":eventId"].scores.import.$post({

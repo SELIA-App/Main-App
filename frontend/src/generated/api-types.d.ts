@@ -7284,15 +7284,17 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         };
     };
 } & {
-    "/events/:eventId/scores/import": {
+    "/events/:eventId/scores/import/preview": {
         $post: {
             input: {
                 json: {
-                    categoryId: string;
-                    criterionName: string;
+                    criteria: {
+                        categoryId: string;
+                        criterionName: string;
+                    }[];
                     rows: {
-                        id: string;
-                        score: number;
+                        code: string;
+                        points: string;
                     }[];
                 };
             } & {
@@ -7301,8 +7303,70 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 };
             };
             output: {
+                errors: {
+                    categoryId: string | null;
+                    categoryName: string | null;
+                    items: string[];
+                    kind: "inactive" | "duplicateCode" | "invalidRow" | "tooManyDecimals" | "unknownCode" | "inSeveralCategories" | "notComing" | "aboveMax";
+                }[];
+                warnings: {
+                    categoryId: string | null;
+                    categoryName: string | null;
+                    items: string[];
+                    kind: "notInPickedCategories" | "missingFromFile";
+                }[];
+                categories: {
+                    categoryId: string;
+                    categoryName: string;
+                    criterionName: string;
+                    toWrite: number;
+                    overwrites: number;
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/events/:eventId/scores/import": {
+        $post: {
+            input: {
+                json: {
+                    criteria: {
+                        categoryId: string;
+                        criterionName: string;
+                    }[];
+                    rows: {
+                        code: string;
+                        points: string;
+                    }[];
+                };
+            } & {
+                param: {
+                    eventId: string;
+                };
+            };
+            output: {
+                errors: {
+                    categoryId: string | null;
+                    categoryName: string | null;
+                    items: string[];
+                    kind: "inactive" | "duplicateCode" | "invalidRow" | "tooManyDecimals" | "unknownCode" | "inSeveralCategories" | "notComing" | "aboveMax";
+                }[];
+                warnings: {
+                    categoryId: string | null;
+                    categoryName: string | null;
+                    items: string[];
+                    kind: "notInPickedCategories" | "missingFromFile";
+                }[];
+                categories: {
+                    categoryId: string;
+                    categoryName: string;
+                    criterionName: string;
+                    toWrite: number;
+                    overwrites: number;
+                }[];
                 written: number;
-                unmatchedIds: string[];
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;

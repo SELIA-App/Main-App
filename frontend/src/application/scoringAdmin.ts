@@ -268,6 +268,14 @@ export function useAssignParticipantGroup(eventId: string, categoryId: string) {
   });
 }
 
+/** Checks an import of automatic points; nothing is written. */
+export function usePreviewAutomaticScores(eventId: string) {
+  return useMutation({
+    mutationFn: (input: ImportAutomaticScoresInput) =>
+      gateways.scoringAdmin.previewAutomaticScores(eventId, input),
+  });
+}
+
 export function useImportAutomaticScores(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -275,6 +283,7 @@ export function useImportAutomaticScores(eventId: string) {
       gateways.scoringAdmin.importAutomaticScores(eventId, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["events", eventId, "results"] });
+      void qc.invalidateQueries({ queryKey: qk.scoringBoards });
     },
   });
 }

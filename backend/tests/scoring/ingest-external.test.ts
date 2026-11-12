@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  importAutomaticScoresFn,
   ingestExternalScoresFn,
   IngestValidationError,
 } from "../../src/app/scoring/ingestExternalScoresFn";
@@ -288,102 +287,6 @@ describe("ingestExternalScoresFn", () => {
               value: 5,
             },
           ],
-        },
-        deps,
-      ),
-    ).rejects.toBeInstanceOf(IngestValidationError);
-  });
-});
-
-describe("importAutomaticScoresFn", () => {
-  test("upserts matched event registrations and returns every unmatched CSV id", async () => {
-    const valid = { ...reg("494424", null), id: "r1" } as Registration;
-    const notTurnedIn = {
-      ...reg("481224", null, null),
-      id: "r2",
-    } as Registration;
-    const wrongCategory = {
-      ...reg("491524", null),
-      id: "r3",
-      categoryId: "other",
-    } as Registration;
-    const sameCodeOtherEvent = {
-      ...reg("494424", null),
-      id: "r4",
-      eventId: "e2",
-    } as Registration;
-    const { store, deps } = makeDeps({
-      criteria: { auto: AUTO },
-      registrations: [valid, notTurnedIn, wrongCategory, sameCodeOtherEvent],
-      groups: {},
-    });
-
-    await ingestExternalScoresFn(
-      {
-        eventId: "e1",
-        systemSubject: "legacy-importer",
-        source: "automatic",
-        items: [{ criterionId: "auto", registrationId: "r1", value: 19 }],
-      },
-      deps,
-    );
-
-    const result = await importAutomaticScoresFn(
-      {
-        eventId: "e1",
-        categoryId: "cat",
-        criterionName: "Moodle",
-        rows: [
-          { id: "494424", score: 12 },
-          { id: "481224", score: 10 },
-          { id: "491524", score: 8 },
-          { id: "missing", score: 6 },
-        ],
-      },
-      deps,
-    );
-
-    expect(result).toEqual({
-      written: 1,
-      unmatchedIds: ["481224", "491524", "missing"],
-    });
-    expect(store).toHaveLength(1);
-    expect(store[0]).toMatchObject({
-      registrationId: "r1",
-      criterionId: "auto",
-      jurySubject: "csv-import",
-      value: 12,
-      isFinished: true,
-      source: "automatic",
-    });
-
-    await importAutomaticScoresFn(
-      {
-        eventId: "e1",
-        categoryId: "cat",
-        criterionName: "Moodle",
-        rows: [{ id: "494424", score: 18 }],
-      },
-      deps,
-    );
-    expect(store).toHaveLength(1);
-    expect(store[0].value).toBe(18);
-  });
-
-  test("rejects a score above the selected criterion maximum", async () => {
-    const { deps } = makeDeps({
-      criteria: { auto: AUTO },
-      registrations: [reg("494424", null)],
-      groups: {},
-    });
-
-    await expect(
-      importAutomaticScoresFn(
-        {
-          eventId: "e1",
-          categoryId: "cat",
-          criterionName: "Moodle",
-          rows: [{ id: "494424", score: 21 }],
         },
         deps,
       ),

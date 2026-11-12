@@ -1,11 +1,14 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import {
-  importAutomaticScoresFn,
-  ingestExternalScoresFn,
-} from "../../app/scoring/ingestExternalScoresFn";
+import { importAutomaticScoresFn } from "../../app/scoring/importAutomaticScoresFn";
+import { ingestExternalScoresFn } from "../../app/scoring/ingestExternalScoresFn";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
-import { importAutomaticScoresSchema, ingestScoresSchema } from "../../core";
+import {
+  importAutomaticScoresSchema,
+  importScoresCheckSchema,
+  importScoresResultSchema,
+  ingestScoresSchema,
+} from "../../core";
 import { requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
@@ -15,10 +18,7 @@ import {
   Tags,
   validateJson,
 } from "../openapi/helpers";
-import {
-  importScoresResultSchema,
-  ingestResultSchema,
-} from "../openapi/schemas";
+import { ingestResultSchema } from "../openapi/schemas";
 import type { AppEnv } from "../types";
 
 /**
@@ -66,25 +66,62 @@ export function scoringIngestRoutes(dependencies: ServerDependencies) {
       },
     )
     .post(
-      "/events/:eventId/scores/import",
+      "/events/:eventId/scores/import/preview",
       describeRoute({
         tags: [Tags.scoringIngest],
-        summary: "Import automatic scores parsed from CSV",
+        summary: "Check automatic points parsed from CSV",
         description:
-          "Admin import by participant code for one automatic criterion. " +
-          "Only registrations in this event and criterion category are matched. " +
-          "Requires `scoring:admin`.",
+          "Checks a CSV import of automatic points without writing anything: " +
+          "the errors that block it, the warnings, and how many points land " +
+          "on each picked criterion. Requires `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
-          200: jsonResponse("Import summary", importScoresResultSchema),
-          400: errors[400]("Invalid score import"),
+          200: jsonResponse("Import check", importScoresCheckSchema),
+          400: errors[400]("Invalid criteria picked"),
           401: errors[401](),
           403: errors[403](),
         },
       }),
       requireScopes("scoring:admin"),
-      validateJson(importAutomaticScoresSchema, "Невалидни данни за импорт"),
+      validateJson(importAutomaticScoresSchema, "Невалидни данни за вмъкване"),
+      async (c) => {
+        const body = c.req.valid("json");
+        const result = await importAutomaticScoresFn(
+          {
+            eventId: c.req.param("eventId"),
+            criteria: body.criteria,
+            rows: body.rows,
+            write: false,
+          },
+          dependencies,
+        );
+        return c.json(result);
+      },
+    )
+    .post(
+      "/events/:eventId/scores/import",
+      describeRoute({
+        tags: [Tags.scoringIngest],
+        summary: "Import automatic points parsed from CSV",
+        description:
+          "Admin import by participant code for the picked automatic " +
+          "criteria, at most one per individual category. Each row lands on " +
+          "the picked criterion of the one picked category its participant " +
+          "takes part in; prior automatic points are replaced. Refused (400) " +
+          "while the check (`/scores/import/preview`) has errors. Requires " +
+          "`scoring:admin`.",
+        security: bearer,
+        parameters: [pathParam("eventId", "Event id.")],
+        responses: {
+          200: jsonResponse("Import summary", importScoresResultSchema),
+          400: errors[400]("Invalid import, or the file has errors"),
+          401: errors[401](),
+          403: errors[403](),
+        },
+      }),
+      requireScopes("scoring:admin"),
+      validateJson(importAutomaticScoresSchema, "Невалидни данни за вмъкване"),
       async (c) => {
         const body = c.req.valid("json");
         const result = await dependencies.unitOfWork.run(
@@ -92,9 +129,9 @@ export function scoringIngestRoutes(dependencies: ServerDependencies) {
             importAutomaticScoresFn(
               {
                 eventId: c.req.param("eventId"),
-                categoryId: body.categoryId,
-                criterionName: body.criterionName,
+                criteria: body.criteria,
                 rows: body.rows,
+                write: true,
               },
               scope,
             ),

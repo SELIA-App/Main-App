@@ -157,8 +157,12 @@ Two or more participants (or Participant groups) in one ranking with the same to
 _Avoid_: Tie (in UI copy), collision
 
 **Points**:
-What a Juror gives for a criterion (at most one decimal), and every average and total built from them (rounded to two decimals). Wherever points are shown — screens, awards, protocols — they have exactly two decimals; an input keeps what the juror typed. In the UI: „Точки“.
+What is given for a criterion, by a Juror (at most one decimal) or for an Automatic criterion, and every average and total built from them (rounded to two decimals). Wherever points are shown — screens, awards, protocols — they have exactly two decimals; an input keeps what the juror typed. In the UI: „Точки“.
 _Avoid_: Score (in UI copy), marks
+
+**Automatic criterion**:
+A criterion whose Points come from an outside test, not from jurors. Staff insert them from a file („Вмъкване на автоматични точки“), or an outside service sends them. In a group category only the service can; a file cannot. In the UI: „Автоматичен критерий“.
+_Avoid_: Computed criterion, „Изчислен критерий“, import (in UI copy)
 
 **Pending result**:
 A participant who has turned in but whose result is not yet official, because fewer jurors than required have finished. It has no place. In the UI: „В очакване“.

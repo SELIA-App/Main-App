@@ -77,6 +77,11 @@ const NOT_AUDITED: { method: string; path: RegExp }[] = [
     method: "POST",
     path: /^\/events\/:eventId\/accommodation\/placement-preview$/,
   },
+  // The check of a CSV of automatic points before anything is written.
+  {
+    method: "POST",
+    path: /^\/events\/:eventId\/scores\/import\/preview$/,
+  },
   // The check of a juror CSV before anything is made.
   { method: "POST", path: /^\/judges\/import\/preview$/ },
   // A read-only account lookup by e-mail or phone.

@@ -112,7 +112,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "POST /registrations/:registrationId/scoring/turn-in":
     "Отбелязване на предадена работа от жури",
   "POST /events/:eventId/scores/ingest": "Автоматично импортиране на оценки",
-  "POST /events/:eventId/scores/import": "CSV импорт на автоматични оценки",
+  "POST /events/:eventId/scores/import": "Вмъкване на автоматични точки",
   "POST /events/:eventId/phases": "Създаване на етап",
   "PATCH /phases/:id": "Редактиране на етап",
   "DELETE /phases/:id": "Изтриване на етап",

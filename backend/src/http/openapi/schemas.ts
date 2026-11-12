@@ -385,11 +385,6 @@ export const ingestResultSchema = z.object({
   written: z.number().int().nonnegative(),
 });
 
-/** Result of an admin CSV score import. */
-export const importScoresResultSchema = ingestResultSchema.extend({
-  unmatchedIds: z.array(z.string()),
-});
-
 // ---------------------------------------------------------------------------
 // Accommodation & logistics read models
 // ---------------------------------------------------------------------------

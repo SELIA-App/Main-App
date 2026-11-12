@@ -1,9 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { useImportAutomaticScores } from "@/application/scoringAdmin";
-import type { CategoryDto, ImportAutomaticScoresResult } from "@/core/entities";
+import {
+  useImportAutomaticScores,
+  usePreviewAutomaticScores,
+} from "@/application/scoringAdmin";
+import type {
+  CategoryDto,
+  ImportAutomaticScoresInput,
+  ImportScoresCheck,
+  ImportScoresErrorKind,
+  ImportScoresIssue,
+  ImportScoresWarningKind,
+} from "@/core/entities";
 import { parseCsv, type ParsedCsv } from "@/lib/csv";
+import { cn } from "@/lib/utils";
+import { formatPoints } from "@/ui/lib/scoringBoard";
 import { Button } from "@/ui/components/ui/button";
+import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +35,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/ui/components/ui/tooltip";
+
+export const IMPORT_AUTOMATIC_POINTS_TITLE = "Вмъкване на автоматични точки";
+
+/** Up to this many participants an issue lists them; past it, only the count. */
+const MAX_LISTED = 5;
+
+const GROUP_CATEGORY_HINT =
+  "Точките в групови категории не могат да се вмъкват от файл.";
 
 interface AutomaticCriterionOption {
   key: string;
@@ -28,6 +55,47 @@ interface AutomaticCriterionOption {
   categoryName: string;
   criterionName: string;
   maxPoints: number;
+  isGroup: boolean;
+}
+
+const ERROR_LABELS: Record<ImportScoresErrorKind, string> = {
+  duplicateCode: "Кодове, които са повече от веднъж във файла",
+  invalidRow: "Редове без код или с невалидни точки",
+  tooManyDecimals: "Точки с повече от два знака след запетаята",
+  unknownCode: "Непознати кодове",
+  inSeveralCategories: "Участници в повече от една отметната категория",
+  inactive: "Отказани регистрации",
+  notComing: "Отбелязани „Няма да дойде“",
+  aboveMax: "Точки над максимума на критерия",
+};
+
+const WARNING_LABELS: Record<ImportScoresWarningKind, string> = {
+  notInPickedCategories:
+    "Не са в отметнатите категории и няма да бъдат вмъкнати",
+  missingFromFile: "Няма ги във файла; точките им остават същите",
+};
+
+/** Kinds whose items are file line numbers, not participant codes. */
+const LINE_KINDS = new Set<string>(["invalidRow", "tooManyDecimals"]);
+
+const keyOf = (categoryId: string, criterionName: string) =>
+  `${categoryId}\u0000${criterionName}`;
+
+/** The first automatic criterion of every individual category. */
+function defaultSelection(options: AutomaticCriterionOption[]): Set<string> {
+  const picked = new Map<string, string>();
+  for (const option of options) {
+    if (!option.isGroup && !picked.has(option.categoryId)) {
+      picked.set(option.categoryId, option.key);
+    }
+  }
+  return new Set(picked.values());
+}
+
+/** A header that names the column, or the fallback index. */
+function findColumn(headers: string[], pattern: RegExp, fallback: string) {
+  const index = headers.findIndex((header) => pattern.test(header));
+  return index >= 0 ? String(index) : fallback;
 }
 
 export function ImportScoresDialog({
@@ -41,18 +109,19 @@ export function ImportScoresDialog({
   eventId: string;
   categories: CategoryDto[];
 }) {
-  const criteria = useMemo<AutomaticCriterionOption[]>(
+  const options = useMemo<AutomaticCriterionOption[]>(
     () =>
       categories.flatMap((category) =>
-        (category.criteria ?? []).flatMap((criterion, index) =>
+        (category.criteria ?? []).flatMap((criterion) =>
           criterion.computed
             ? [
                 {
-                  key: `${category.id}:${index}`,
+                  key: keyOf(category.id, criterion.label),
                   categoryId: category.id,
                   categoryName: category.name,
                   criterionName: criterion.label,
                   maxPoints: criterion.maxPoints,
+                  isGroup: category.isGroup,
                 },
               ]
             : [],
@@ -60,28 +129,82 @@ export function ImportScoresDialog({
       ),
     [categories],
   );
-  const [criterionKey, setCriterionKey] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(() =>
+    defaultSelection(options),
+  );
   const [csv, setCsv] = useState<ParsedCsv | null>(null);
   const [fileName, setFileName] = useState("");
-  const [idColumn, setIdColumn] = useState("");
-  const [scoreColumn, setScoreColumn] = useState("");
-  const [localError, setLocalError] = useState<string>();
-  const [result, setResult] = useState<ImportAutomaticScoresResult>();
+  const [codeColumn, setCodeColumn] = useState("");
+  const [pointsColumn, setPointsColumn] = useState("");
+  const [fileError, setFileError] = useState<string>();
+  const [check, setCheck] = useState<ImportScoresCheck>();
+  const [checkError, setCheckError] = useState<string>();
+  const [written, setWritten] = useState<number>();
+  const preview = usePreviewAutomaticScores(eventId);
   const importScores = useImportAutomaticScores(eventId);
+  const checkRun = useRef(0);
 
+  // Every time the dialog opens, all individual categories start picked; a
+  // refetch that leaves the criteria as they were keeps the picks.
+  const optionsSignature = options
+    .map((option) => `${option.key}\u0000${option.isGroup}`)
+    .join("\u0001");
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
   useEffect(() => {
-    if (!criteria.some((criterion) => criterion.key === criterionKey)) {
-      setCriterionKey(criteria[0]?.key ?? "");
-    }
-  }, [criteria, criterionKey]);
+    if (open) setSelected(defaultSelection(optionsRef.current));
+  }, [open, optionsSignature]);
+
+  const input = useMemo<ImportAutomaticScoresInput | null>(() => {
+    if (!csv || codeColumn === "" || pointsColumn === "") return null;
+    const criteria = options
+      .filter((option) => selected.has(option.key))
+      .map(({ categoryId, criterionName }) => ({ categoryId, criterionName }));
+    if (criteria.length === 0) return null;
+    const codeIndex = Number(codeColumn);
+    const pointsIndex = Number(pointsColumn);
+    return {
+      criteria,
+      rows: csv.rows.map((row) => ({
+        code: row[codeIndex] ?? "",
+        points: row[pointsIndex] ?? "",
+      })),
+    };
+  }, [csv, codeColumn, pointsColumn, options, selected]);
+
+  // The check runs again on every change; only the latest answer counts.
+  const runPreview = preview.mutateAsync;
+  useEffect(() => {
+    const run = ++checkRun.current;
+    setCheck(undefined);
+    setCheckError(undefined);
+    if (!input) return;
+    runPreview(input).then(
+      (result) => {
+        if (run === checkRun.current) setCheck(result);
+      },
+      (error: unknown) => {
+        if (run === checkRun.current) {
+          setCheckError(
+            error instanceof Error
+              ? error.message
+              : "Проверката на файла е неуспешна.",
+          );
+        }
+      },
+    );
+  }, [input, runPreview]);
 
   const reset = () => {
+    checkRun.current += 1;
     setCsv(null);
     setFileName("");
-    setIdColumn("");
-    setScoreColumn("");
-    setLocalError(undefined);
-    setResult(undefined);
+    setCodeColumn("");
+    setPointsColumn("");
+    setFileError(undefined);
+    setCheck(undefined);
+    setCheckError(undefined);
+    setWritten(undefined);
   };
 
   const setOpen = (next: boolean) => {
@@ -94,76 +217,63 @@ export function ImportScoresDialog({
     reset();
     if (!file) return;
     try {
-      const parsed = parseCsv(await file.text());
+      const parsed = parseCsv(await file.text(), "auto");
       if (parsed.headers.length === 0 || parsed.rows.length === 0) {
-        setLocalError("CSV файлът няма заглавен ред или редове с данни.");
+        setFileError("Файлът няма заглавен ред или редове с данни.");
         return;
       }
       setCsv(parsed);
       setFileName(file.name);
-      setIdColumn("0");
-      const receivedPoints = parsed.headers.findIndex(
-        (header) => header === "Получени точки",
-      );
-      setScoreColumn(receivedPoints >= 0 ? String(receivedPoints) : "");
+      setCodeColumn(findColumn(parsed.headers, /^(код|id)$/i, "0"));
+      setPointsColumn(findColumn(parsed.headers, /^получени точки$/i, ""));
     } catch {
-      setLocalError("CSV файлът не може да бъде прочетен.");
+      setFileError("Файлът не може да бъде прочетен.");
     }
   };
 
-  const submit = async () => {
-    const criterion = criteria.find((item) => item.key === criterionKey);
-    if (!criterion || !csv || idColumn === "" || scoreColumn === "") return;
-    const idIndex = Number(idColumn);
-    const scoreIndex = Number(scoreColumn);
-    const invalidRows: number[] = [];
-    const rows = csv.rows.flatMap((row, index) => {
-      const id = (row[idIndex] ?? "").trim();
-      const rawScore = (row[scoreIndex] ?? "")
-        .trim()
-        .replace(/[\s\u00a0]/g, "")
-        .replace(",", ".");
-      const score = Number(rawScore);
-      if (!id || rawScore === "" || !Number.isFinite(score) || score < 0) {
-        invalidRows.push(index + 2);
-        return [];
+  const toggle = (option: AutomaticCriterionOption, checked: boolean) => {
+    setWritten(undefined);
+    setSelected((current) => {
+      const next = new Set(current);
+      // At most one criterion per category: picking one drops the other.
+      for (const other of options) {
+        if (other.categoryId === option.categoryId) next.delete(other.key);
       }
-      return [{ id, score }];
+      if (checked) next.add(option.key);
+      return next;
     });
-    if (invalidRows.length > 0) {
-      setLocalError(
-        `Невалиден идентификатор или резултат на редове: ${invalidRows.join(", ")}.`,
-      );
-      return;
-    }
+  };
 
-    setLocalError(undefined);
-    setResult(undefined);
+  const toWrite = check?.categories.reduce((sum, c) => sum + c.toWrite, 0) ?? 0;
+  const canImport =
+    !!input &&
+    !!check &&
+    check.errors.length === 0 &&
+    toWrite > 0 &&
+    !importScores.isPending &&
+    written === undefined;
+
+  const submit = async () => {
+    if (!input || !canImport) return;
     try {
-      const imported = await importScores.mutateAsync({
-        categoryId: criterion.categoryId,
-        criterionName: criterion.criterionName,
-        rows,
-      });
-      setResult(imported);
-      toast.success(`Импортирани оценки: ${imported.written}`);
+      const result = await importScores.mutateAsync(input);
+      setWritten(result.written);
+      toast.success(`Вмъкнати точки: ${result.written}`);
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Импортът на оценки е неуспешен",
+        error instanceof Error ? error.message : "Вмъкването е неуспешно.",
       );
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Import Scores</DialogTitle>
+          <DialogTitle>{IMPORT_AUTOMATIC_POINTS_TITLE}</DialogTitle>
           <DialogDescription>
-            Файлът се прочита локално. Към сървъра се изпращат само избраните
-            колони за идентификатор и резултат.
+            Файлът се прочита на вашия компютър. Изпращат се само колоните с
+            кода и точките.
           </DialogDescription>
         </DialogHeader>
 
@@ -185,74 +295,70 @@ export function ImportScoresDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Criteria</Label>
-            <Select
-              value={criterionKey}
-              onValueChange={setCriterionKey}
-              disabled={importScores.isPending || criteria.length === 0}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Изберете автоматичен критерий" />
-              </SelectTrigger>
-              <SelectContent>
-                {criteria.map((criterion) => (
-                  <SelectItem key={criterion.key} value={criterion.key}>
-                    {criterion.categoryName} — {criterion.criterionName} (до{" "}
-                    {criterion.maxPoints} т.)
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {criteria.length === 0 && (
+            <Label>Автоматични критерии</Label>
+            {options.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 Събитието няма автоматични критерии.
               </p>
+            ) : (
+              <ul className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2">
+                {options.map((option) => (
+                  <CriterionRow
+                    key={option.key}
+                    option={option}
+                    checked={selected.has(option.key)}
+                    disabled={importScores.isPending}
+                    onChange={(checked) => toggle(option, checked)}
+                  />
+                ))}
+              </ul>
             )}
+            <p className="text-xs text-muted-foreground">
+              Във всяка категория може да е отметнат само един критерий. Всеки
+              ред от файла отива в отметнатия критерий от категорията на
+              участника.
+            </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <ColumnSelect
-              label="Id column"
+              label="Колона с код"
               headers={csv?.headers ?? []}
-              value={idColumn}
-              onChange={setIdColumn}
+              value={codeColumn}
+              onChange={(value) => {
+                setWritten(undefined);
+                setCodeColumn(value);
+              }}
               disabled={importScores.isPending}
             />
             <ColumnSelect
-              label="Score column"
+              label="Колона с точки"
               headers={csv?.headers ?? []}
-              value={scoreColumn}
-              onChange={setScoreColumn}
+              value={pointsColumn}
+              onChange={(value) => {
+                setWritten(undefined);
+                setPointsColumn(value);
+              }}
               disabled={importScores.isPending}
             />
           </div>
 
-          {localError && (
+          {fileError && (
             <p role="alert" className="text-sm text-destructive">
-              {localError}
+              {fileError}
             </p>
           )}
+          {checkError && (
+            <p role="alert" className="text-sm text-destructive">
+              {checkError}
+            </p>
+          )}
+          {input && !check && !checkError && (
+            <p className="text-sm text-muted-foreground">Проверка на файла…</p>
+          )}
 
-          {result && (
-            <div className="rounded-md border p-3 text-sm">
-              <p className="font-medium">
-                Успешно записани оценки: {result.written}
-              </p>
-              {result.unmatchedIds.length > 0 ? (
-                <div className="mt-2 space-y-1">
-                  <p className="font-medium text-amber-700 dark:text-amber-400">
-                    Неразпознати идентификатори ({result.unmatchedIds.length}):
-                  </p>
-                  <div className="max-h-36 overflow-y-auto rounded bg-muted p-2 font-mono text-xs">
-                    {result.unmatchedIds.join(", ")}
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-1 text-muted-foreground">
-                  Всички редове съвпадат с регистрации.
-                </p>
-              )}
-            </div>
+          {check && (
+            <CheckSummary check={check} written={written} />
           )}
         </div>
 
@@ -267,21 +373,167 @@ export function ImportScoresDialog({
           </Button>
           <Button
             type="button"
-            disabled={
-              importScores.isPending ||
-              !csv ||
-              !criterionKey ||
-              idColumn === "" ||
-              scoreColumn === ""
-            }
+            disabled={!canImport}
             onClick={() => void submit()}
           >
-            {importScores.isPending ? "Импортиране…" : "Импортирай"}
+            {importScores.isPending ? "Вмъкване…" : "Вмъкни"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+function CriterionRow({
+  option,
+  checked,
+  disabled,
+  onChange,
+}: {
+  option: AutomaticCriterionOption;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = `import-criterion-${option.key.replace(/\W/g, "-")}`;
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-2 rounded px-1 py-1 text-sm",
+        option.isGroup && "text-muted-foreground",
+      )}
+    >
+      <Checkbox
+        id={id}
+        checked={checked && !option.isGroup}
+        disabled={disabled || option.isGroup}
+        onCheckedChange={(value) => onChange(value === true)}
+      />
+      <label htmlFor={id} className="flex-1">
+        <span className="font-medium">{option.categoryName}</span> —{" "}
+        {option.criterionName}{" "}
+        <span className="tabular-nums text-muted-foreground">
+          (до {formatPoints(option.maxPoints)} т.)
+        </span>
+      </label>
+      {option.isGroup && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              role="img"
+              tabIndex={0}
+              aria-label={GROUP_CATEGORY_HINT}
+              className="inline-flex shrink-0 text-warning"
+            >
+              <TriangleAlert className="size-4" aria-hidden />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-xs">
+            {GROUP_CATEGORY_HINT}
+          </TooltipContent>
+        </Tooltip>
+      )}
+    </li>
+  );
+}
+
+function CheckSummary({
+  check,
+  written,
+}: {
+  check: ImportScoresCheck;
+  written: number | undefined;
+}) {
+  return (
+    <div
+      className={cn(
+        "space-y-3 rounded-md border p-3 text-sm",
+        (check.errors.length > 0 || check.warnings.length > 0) &&
+          "border-warning/40 bg-warning/10",
+      )}
+    >
+      {written !== undefined ? (
+        <p className="font-medium">Вмъкнати точки: {written}</p>
+      ) : (
+        <ul className="space-y-1">
+          {check.categories.map((category) => (
+            <li key={category.categoryId}>
+              <span className="font-medium">
+                {category.categoryName} — {category.criterionName}:
+              </span>{" "}
+              ще бъдат записани {category.toWrite}
+              {category.overwrites > 0 &&
+                `, от тях ${category.overwrites} ще презапишат съществуващи точки`}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {check.errors.length > 0 && (
+        <IssueList
+          title="Грешки — поправете файла, за да може да се вмъкне"
+          tone="error"
+          issues={check.errors}
+          labels={ERROR_LABELS}
+        />
+      )}
+      {check.warnings.length > 0 && (
+        <IssueList
+          title="Предупреждения"
+          tone="warning"
+          issues={check.warnings}
+          labels={WARNING_LABELS}
+        />
+      )}
+    </div>
+  );
+}
+
+function IssueList<K extends string>({
+  title,
+  tone,
+  issues,
+  labels,
+}: {
+  title: string;
+  tone: "error" | "warning";
+  issues: ImportScoresIssue<K>[];
+  labels: Record<K, string>;
+}) {
+  return (
+    <div className="space-y-1" role={tone === "error" ? "alert" : undefined}>
+      <p
+        className={cn(
+          "font-medium",
+          tone === "error"
+            ? "text-destructive"
+            : "text-amber-700 dark:text-amber-400",
+        )}
+      >
+        {title}
+      </p>
+      <ul className="space-y-1">
+        {issues.map((issue) => (
+          <li key={`${issue.kind}:${issue.categoryId ?? ""}`}>
+            {issue.categoryName && (
+              <span className="font-medium">{issue.categoryName}: </span>
+            )}
+            {issueText(labels[issue.kind], issue)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** „Label (3): a, b, c“, or just „Label: 12“ past {@link MAX_LISTED}. */
+function issueText(label: string, issue: ImportScoresIssue<string>) {
+  const count = issue.items.length;
+  if (count > MAX_LISTED) return `${label}: ${count}`;
+  const items = issue.items.join(", ");
+  return LINE_KINDS.has(issue.kind)
+    ? `${label} (${count}): ${count === 1 ? "ред" : "редове"} ${items}`
+    : `${label} (${count}): ${items}`;
 }
 
 function ColumnSelect({

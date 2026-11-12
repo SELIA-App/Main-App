@@ -437,6 +437,8 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     object: participant,
   },
   "POST /events/:eventId/scores/import": { module: "scoring" },
+  // A read-only check of the file (not recorded, see the audit middleware).
+  "POST /events/:eventId/scores/import/preview": { module: "scoring" },
   "POST /events/:eventId/scores/ingest": { module: "scoring" },
 
   // --- Schedule ---

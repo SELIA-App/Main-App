@@ -28,7 +28,10 @@ import { fromDateTimeLocal, toDateTimeLocal } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
-import { ImportScoresDialog } from "@/ui/components/admin/ImportScoresDialog";
+import {
+  IMPORT_AUTOMATIC_POINTS_TITLE,
+  ImportScoresDialog,
+} from "@/ui/components/admin/ImportScoresDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -218,7 +221,7 @@ function SetupForm({
             className="gap-2"
             onClick={() => setImportOpen(true)}
           >
-            <Upload className="size-4" /> Import Scores
+            <Upload className="size-4" /> {IMPORT_AUTOMATIC_POINTS_TITLE}
           </Button>
         }
       />

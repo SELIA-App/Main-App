@@ -406,13 +406,25 @@ given, middle and family name, birthdate, and gender via
 `PATCH /registrations/:id/profile`. The registration identifies the Logto
 subject; the profile remains in Logto and no local profile copy is written.
 
-The admin scoring page imports CSV scores through
-`POST /events/:eventId/scores/import` (`scoring:admin`). The browser parses the
-file and sends only a selected participant-code column and score column for one
-automatic criterion. The backend synchronizes that category's template-backed
-criteria, resolves codes strictly among eligible registrations in the requested
-event and category, replaces prior automatic scores for the selected criterion,
-and returns unmatched codes as warnings instead of failing the batch.
+The admin scoring page inserts automatic points from a CSV
+(„Вмъкване на автоматични точки“) through `POST /events/:eventId/scores/import`
+(`scoring:admin`). The browser parses the file and sends, for every data row in
+file order, only the chosen participant-code and points columns as typed, plus
+the picked automatic criteria — at most one per category, never in a group
+category. Each row's code is looked up among the event's registrations and the
+row lands on the picked criterion of the one picked category the person takes
+part in. `POST /events/:eventId/scores/import/preview` runs the same check
+without writing (and is not audited): errors (a code repeated in the file, a row
+without a code or with invalid points or more than two decimals, an unknown
+code, a person in two picked categories, a cancelled registration, „Няма да
+дойде“, points above the maximum; a missing turn-in is not one) block the import, and the import
+itself refuses (400) while any remain; warnings (codes outside the picked
+categories, participants of a picked category missing from the file unless
+marked „Няма да дойде“) do not. The check also
+counts, per criterion, how many points will be written and how many replace
+earlier automatic points. Writing replaces prior automatic points for the
+criterion. Points may be inserted before the turn-in: the scoring board shows
+them at once, the ranking and protocols once the work is turned in.
 
 ### Audit trail
 
@@ -441,7 +453,7 @@ value, so a field's previous value is the previous entry for the same target.
   (`POST /judges/import/preview`) is not recorded.
 - **The expanded table's Excel export** (`POST …/export/participant-table`)
   is recorded without its body, which holds the exported participants' data.
-- Compute-only POSTs (`…/placement-preview`) are not recorded; bodies over
+- Compute-only POSTs (`…/placement-preview`, `…/scores/import/preview`) are not recorded; bodies over
   16 KB are stored as `{ truncated, bytes }`.
 - A write whose handler sets `auditSkip` on the context because it changed
   nothing is not recorded — the jury draft auto-save
