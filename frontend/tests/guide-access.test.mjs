@@ -57,7 +57,7 @@ test("registry and event staff can read the replacement guide", () => {
     assert.deepEqual(
       readableGuideArticles([scope]).map((article) => article.slug),
       scope === "events:admin"
-        ? ["participant-substitution", "categories", "personal-data", "expanded-participant-table", "event-team"]
+        ? ["participant-substitution", "categories", "personal-data", "expanded-participant-table", "event-team", "portal-schedule-link"]
         : ["participant-substitution", "registry-additional-categories"],
     );
   }
@@ -112,4 +112,14 @@ test("adding guidance preserves a sole operational landing page", () => {
     soleOperationalModule([{ id: "guide" }, logistics, { id: "schedule" }]),
     undefined,
   );
+});
+
+test("schedule and event admins can read the Portal schedule link guide", () => {
+  for (const scope of ["schedule:admin", "events:admin"]) {
+    assert.equal(
+      readableGuideArticles([scope]).some((article) => article.slug === "portal-schedule-link"),
+      true,
+      scope,
+    );
+  }
 });
