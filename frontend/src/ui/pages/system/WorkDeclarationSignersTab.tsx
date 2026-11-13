@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useRoleAccountSearch } from "@/application/roleAccounts";
+import { useRoleAccountSearch, useRoleAccounts } from "@/application/roleAccounts";
 import {
   useChangeWorkDeclarationSignedOn,
   useRemoveWorkDeclarationSignature,
@@ -11,6 +11,7 @@ import {
 } from "@/application/workDeclarations";
 import {
   teamMemberName,
+  type RoleHolder,
   type WorkDeclarationSignatureView,
   type WorkDeclarationSigner,
   type WorkDeclarationStatus,
@@ -30,6 +31,7 @@ import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
+import { Checkbox } from "@/ui/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -508,7 +510,10 @@ function SignDialog({
   const [signedOn, setSignedOn] = useState(today);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
-  const found = useRoleAccountSearch(person ? "" : query);
+  /** Off: only people with a role, filtered here; on: everyone, searched on the server. */
+  const [withoutRoles, setWithoutRoles] = useState(false);
+  const withRoles = useRoleAccounts();
+  const found = useRoleAccountSearch(person || !withoutRoles ? "" : query);
 
   // Search once typing pauses, not on every key.
   useEffect(() => {
@@ -566,33 +571,40 @@ function SignDialog({
                   id="sign-person"
                   autoFocus
                   value={text}
-                  placeholder="Име, имейл или телефон — поне 3 знака"
+                  placeholder={
+                    withoutRoles
+                      ? "Име, имейл или телефон — поне 3 знака"
+                      : "Име, имейл или телефон"
+                  }
                   onChange={(e) => setText(e.target.value)}
                 />
-                {query.trim().length < 3 ? null : found.isLoading ? (
-                  <Skeleton className="h-16 w-full" />
-                ) : (found.data ?? []).length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Няма намерени профили. Профил се създава от „Потребители с роли“.
-                  </p>
-                ) : (
-                  <ul className="max-h-60 space-y-1 overflow-y-auto">
-                    {(found.data ?? []).map((account) => (
-                      <li key={account.subject}>
-                        <button
-                          type="button"
-                          className="flex min-h-11 w-full flex-col items-start rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
-                          onClick={() => setPerson(account)}
-                        >
-                          <span className="font-medium">{teamMemberName(account)}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {contactOf(account) || "—"}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={withoutRoles}
+                    onCheckedChange={(checked) => setWithoutRoles(checked === true)}
+                  />
+                  Зареди и хора без роли
+                </label>
+                <PersonResults
+                  {...(withoutRoles
+                    ? {
+                        loading: query.trim().length >= 3 && found.isFetching && !found.data,
+                        failed: found.isError,
+                        people:
+                          query.trim().length < 3 ? null : (found.data ?? []),
+                        hint: "Въведете поне 3 знака, за да търсите сред всички профили.",
+                        empty: "Няма намерени профили. Профил се създава от „Потребители с роли“.",
+                      }
+                    : {
+                        loading: withRoles.isLoading,
+                        failed: withRoles.isError,
+                        people: matching(withRoles.data ?? [], text),
+                        hint: "",
+                        empty: "Няма хора с роли по това търсене.",
+                      })}
+                  refreshing={withoutRoles && found.isFetching && Boolean(found.data)}
+                  onPick={setPerson}
+                />
               </>
             )}
           </div>
@@ -650,5 +662,85 @@ function SignDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Accounts whose name, username, e-mail or phone holds every typed word. */
+function matching(accounts: RoleHolder[], text: string): RoleHolder[] {
+  const tokens = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return accounts.filter((account) => {
+    const haystack = [account.name, account.username, account.email, account.phone]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
+}
+
+/**
+ * The people to pick from, in a box of fixed height so the dialog keeps its
+ * size while results load or change.
+ */
+function PersonResults({
+  loading,
+  refreshing,
+  failed,
+  people,
+  hint,
+  empty,
+  onPick,
+}: {
+  loading: boolean;
+  refreshing: boolean;
+  failed: boolean;
+  /** null: nothing searched yet, show the hint. */
+  people: RoleHolder[] | null;
+  hint: string;
+  empty: string;
+  onPick: (person: Person) => void;
+}) {
+  const message = (text: string, alert = false) => (
+    <p
+      className={`flex h-full items-center justify-center px-4 text-center text-sm ${alert ? "text-destructive" : "text-muted-foreground"}`}
+      role={alert ? "alert" : undefined}
+    >
+      {text}
+    </p>
+  );
+
+  return (
+    <div className="relative h-60 overflow-y-auto rounded-md border" aria-busy={loading || refreshing}>
+      {loading ? (
+        <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Зареждане…
+        </div>
+      ) : failed ? (
+        message("Хората не могат да се заредят. Опитайте отново.", true)
+      ) : people === null ? (
+        message(hint)
+      ) : people.length === 0 ? (
+        message(empty)
+      ) : (
+        <ul className="space-y-1 p-1">
+          {people.map((account) => (
+            <li key={account.subject}>
+              <button
+                type="button"
+                className="flex min-h-11 w-full flex-col items-start rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                onClick={() => onPick(account)}
+              >
+                <span className="font-medium">{teamMemberName(account)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {contactOf(account) || "—"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {refreshing ? (
+        <Loader2 className="absolute top-2 right-2 h-4 w-4 animate-spin text-muted-foreground" />
+      ) : null}
+    </div>
   );
 }
