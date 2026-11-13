@@ -529,9 +529,15 @@ function SignDialog({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!person || !declarationId) return;
+    const declaration = declarations.find((d) => d.id === declarationId);
+    if (!person || !declaration) return;
     try {
-      await sign.mutateAsync({ declarationId, subject: person.subject, signedOn });
+      await sign.mutateAsync({
+        declarationId: declaration.id,
+        declarationName: declaration.name,
+        subject: person.subject,
+        signedOn,
+      });
     } catch {
       return; // shown by the mutation
     }

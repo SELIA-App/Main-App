@@ -353,7 +353,7 @@ All routes are `system:admin`; the writes run serializable:
 | `PATCH /work-declarations/:id` `{ name?, description?, validityDays?, archived? }` | `archived: true` sets `archived_at` (it can no longer be signed), `false` clears it; 404, 409 for a name in use |
 | `DELETE /work-declarations/:id` | 204; 409 `WorkDeclarationInUseError` once anyone signed it (archive it instead) |
 | `GET /work-declarations/signers` | Every account with a signature, by name, with all of its signatures newest first (`validUntil`, `status`, `current`, `active`); `{ signers }` |
-| `POST /work-declaration-signatures` `{ declarationId, subject, signedOn }` | 201 `{ signature }`; 400 for a date in the future or an unknown account, 404 for an unknown declaration, 409 for an archived one or a date already recorded for that person and declaration |
+| `POST /work-declaration-signatures` `{ declarationId, declarationName, subject, signedOn }` | 201 `{ signature }`; the name is there for the audit trail; 400 for a date in the future or an unknown account, 404 for an unknown declaration or a name that is not its own, 409 for an archived one or a date already recorded for that person and declaration |
 | `PATCH /work-declaration-signatures/:id` `{ signedOn }` | Corrects the date, same rules; `{ signature }` |
 | `DELETE /work-declaration-signatures/:id` | 204; for a signature recorded by mistake |
 

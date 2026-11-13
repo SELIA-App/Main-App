@@ -332,6 +332,8 @@ export async function createWorkDeclarationSignatureFn(
   },
 ): Promise<WorkDeclarationSignature> {
   const declaration = await requireDeclaration(payload.declarationId, dependencies);
+  // The name is in the body for the audit trail; a stale one is refused like an unknown id.
+  if (declaration.name !== payload.declarationName) throw new WorkDeclarationNotFoundError();
   if (declaration.archivedAt) throw new WorkDeclarationArchivedError();
   requireSignedOn(payload.signedOn, dependencies);
   await dependencies.participantDirectory.ensureAllIds([payload.subject]);

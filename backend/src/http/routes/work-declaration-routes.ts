@@ -184,13 +184,13 @@ export function workDeclarationRoutes(dependencies: ServerDependencies) {
       describeRoute({
         tags: [T],
         summary: "Record a signature",
-        description: `An account signed a declaration on a date (not in the future). An earlier signing stays as history. Refused with 409 for an archived declaration or a date already recorded for that person and declaration. ${adminScope}`,
+        description: `An account signed a declaration on a date (not in the future). The declaration is named by id and its current name, so the audit trail shows which one was signed. An earlier signing stays as history. Refused with 404 for an unknown declaration or a name that is not its own, 409 for an archived declaration or a date already recorded for that person and declaration. ${adminScope}`,
         security: bearer,
         responses: {
           201: envelope("Recorded signature", "signature", workDeclarationSignatureSchema),
           400: errors[400]("Invalid body, a date in the future or an unknown account"),
           ...authErrors,
-          404: errors[404]("Work declaration"),
+          404: errors[404]("Work declaration (unknown id or not its name)"),
           409: errors[409]("Archived declaration or the date is already recorded"),
         },
       }),

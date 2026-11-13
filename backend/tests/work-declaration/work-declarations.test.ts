@@ -90,14 +90,25 @@ const create = (
   validityDays: number | null = null,
 ) => createWorkDeclarationFn({ name, description: "", validityDays }, dependencies);
 
-const sign = (
+const sign = async (
   dependencies: ReturnType<typeof world>["dependencies"],
   declarationId: string,
   subject: string,
   signedOn: string,
+  declarationName?: string,
 ) =>
   createWorkDeclarationSignatureFn(
-    { declarationId, subject, signedOn, actor: "admin" },
+    {
+      declarationId,
+      // Its own name unless a test gives another.
+      declarationName:
+        declarationName ??
+        (await dependencies.workDeclarationRepository.get(declarationId))?.name ??
+        "unknown",
+      subject,
+      signedOn,
+      actor: "admin",
+    },
     dependencies,
   );
 
@@ -194,7 +205,7 @@ describe("work declarations", () => {
 });
 
 describe("signatures", () => {
-  test("a date in the future, an unknown account and a repeated date are refused", async () => {
+  test("a date in the future, an unknown account, a wrong name and a repeated date are refused", async () => {
     const { dependencies } = world();
     const declaration = await create(dependencies, "Конфиденциалност");
     await expect(sign(dependencies, declaration.id, "ana", "2026-11-14")).rejects.toThrow(
@@ -206,6 +217,9 @@ describe("signatures", () => {
     await expect(sign(dependencies, "nope", "ana", "2026-11-13")).rejects.toThrow(
       WorkDeclarationNotFoundError,
     );
+    await expect(
+      sign(dependencies, declaration.id, "ana", "2026-11-13", "Друга декларация"),
+    ).rejects.toThrow(WorkDeclarationNotFoundError);
     await sign(dependencies, declaration.id, "ana", "2026-11-13");
     await expect(sign(dependencies, declaration.id, "ana", "2026-11-13")).rejects.toThrow(
       WorkDeclarationSignatureExistsError,

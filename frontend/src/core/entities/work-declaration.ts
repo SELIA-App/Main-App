@@ -71,6 +71,8 @@ export type WorkDeclarationChange = Partial<WorkDeclarationInput> & {
 
 export interface WorkDeclarationSignatureInput {
   declarationId: string;
+  /** Its current name, for the audit trail. */
+  declarationName: string;
   subject: string;
   signedOn: string;
 }

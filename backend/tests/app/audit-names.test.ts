@@ -395,7 +395,12 @@ describe("audit object names, one per kind", () => {
       await objectNameOf({
         method: "POST",
         route: "/work-declaration-signatures",
-        body: { declarationId: "wd-1", subject: "alice", signedOn: "2026-11-13" },
+        body: {
+          declarationId: "wd-1",
+          declarationName: "Конфиденциалност",
+          subject: "alice",
+          signedOn: "2026-11-13",
+        },
       }),
     ).toBe("Name alice");
   });

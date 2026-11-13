@@ -11473,6 +11473,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     declarationId: string;
+                    declarationName: string;
                     subject: string;
                     signedOn: string;
                 };

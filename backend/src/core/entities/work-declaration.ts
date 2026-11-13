@@ -159,6 +159,8 @@ export type UpdateWorkDeclarationBody = z.infer<
 
 export const createWorkDeclarationSignatureBodySchema = z.object({
   declarationId: z.uuid(),
+  /** Its current name, so the audit trail shows which one was signed. */
+  declarationName: z.string().min(1),
   subject: z.string().min(1),
   signedOn: scheduleDateSchema,
 });
