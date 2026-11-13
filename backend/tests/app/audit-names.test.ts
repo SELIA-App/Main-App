@@ -41,6 +41,10 @@ const rows = {
     { id: "se-1", date: "2026-11-12", startTime: "09:30:00", title: "Откриване" },
     { id: "se-2", date: "2026-11-12", startTime: null, title: "Свободно време" },
   ],
+  workDeclarationRepository: [{ id: "wd-1", name: "Конфиденциалност" }],
+  workDeclarationSignatureRepository: [
+    { id: "wds-1", declarationId: "wd-1", subject: "alice" },
+  ],
 };
 
 async function objectNameOf(
@@ -370,6 +374,30 @@ describe("audit object names, one per kind", () => {
         params: { date: "2026-11-13" },
       }),
     ).toBe("13.11.2026");
+  });
+
+  test("work declaration; a signature: the person and the declaration", async () => {
+    expect(
+      await objectNameOf({
+        method: "PATCH",
+        route: "/work-declarations/:id",
+        params: { id: "wd-1" },
+      }),
+    ).toBe("Конфиденциалност");
+    expect(
+      await objectNameOf({
+        method: "PATCH",
+        route: "/work-declaration-signatures/:id",
+        params: { id: "wds-1" },
+      }),
+    ).toBe("Name alice · Конфиденциалност");
+    expect(
+      await objectNameOf({
+        method: "POST",
+        route: "/work-declaration-signatures",
+        body: { declarationId: "wd-1", subject: "alice", signedOn: "2026-11-13" },
+      }),
+    ).toBe("Name alice");
   });
 
   test("scoring config: its category", async () => {

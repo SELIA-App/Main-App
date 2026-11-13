@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { activeWorkDeclarationSchema } from "./work-declaration";
 
 /**
  * One Team member of an event: a Logto account added by hand. Being on the
@@ -49,6 +50,8 @@ export const teamMemberViewSchema = z.object({
   ownerOf: z.number().int(),
   /** The coach of the event they escort, if any. */
   escortOf: z.string().nullable(),
+  /** Their active Work declarations, by name. */
+  workDeclarations: z.array(activeWorkDeclarationSchema),
 });
 export type TeamMemberView = z.infer<typeof teamMemberViewSchema>;
 

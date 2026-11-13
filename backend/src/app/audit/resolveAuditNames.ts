@@ -20,6 +20,8 @@ import type {
   Subcategory,
   TransportOptionGroup,
   TravelGroup,
+  WorkDeclaration,
+  WorkDeclarationSignature,
 } from "../../core";
 import {
   auditDetailsKindOf,
@@ -51,6 +53,8 @@ export interface AuditNameDependencies {
   participantGroupRepository: ById<ParticipantGroup>;
   transportOptionGroupRepository: ById<TransportOptionGroup>;
   scheduleEntryRepository: ById<ScheduleEntry>;
+  workDeclarationRepository: ById<WorkDeclaration>;
+  workDeclarationSignatureRepository: ById<WorkDeclarationSignature>;
 }
 
 /** Usually one id; a write that adds several rows at once names them all. */
@@ -199,12 +203,17 @@ export async function resolveAuditNames(
       ref && "kind" in ref && ref.kind === kind ? ref.ids : [],
     );
 
-  const [rooms, directEventHotels, registrations, juries] = await Promise.all([
-    byId(dependencies.roomRepository, idsOf("room")),
-    byId(dependencies.eventHotelRepository, idsOf("eventHotel")),
-    byId(dependencies.registrationRepository, idsOf("participant")),
-    byId(dependencies.juryAssignmentRepository, idsOf("jury")),
-  ]);
+  const [rooms, directEventHotels, registrations, juries, signatures] =
+    await Promise.all([
+      byId(dependencies.roomRepository, idsOf("room")),
+      byId(dependencies.eventHotelRepository, idsOf("eventHotel")),
+      byId(dependencies.registrationRepository, idsOf("participant")),
+      byId(dependencies.juryAssignmentRepository, idsOf("jury")),
+      byId(
+        dependencies.workDeclarationSignatureRepository,
+        idsOf("workDeclarationSignature"),
+      ),
+    ]);
   const eventHotels = new Map([
     ...directEventHotels,
     ...(await byId(
@@ -228,6 +237,7 @@ export async function resolveAuditNames(
     participantGroups,
     transportOptions,
     scheduleEntries,
+    workDeclarations,
     accountNames,
   ] = await Promise.all([
     byId(dependencies.eventRepository, [
@@ -259,9 +269,14 @@ export async function resolveAuditNames(
     byId(dependencies.participantGroupRepository, idsOf("participantGroup")),
     byId(dependencies.transportOptionGroupRepository, idsOf("transportOption")),
     byId(dependencies.scheduleEntryRepository, idsOf("scheduleEntry")),
+    byId(dependencies.workDeclarationRepository, [
+      ...idsOf("workDeclaration"),
+      ...[...signatures.values()].map((row) => row.declarationId),
+    ]),
     resolveActorNames(
       [
         ...idsOf("account"),
+        ...[...signatures.values()].map((row) => row.subject),
         ...accountsInDetails.filter((id): id is string => !!id),
         ...[...registrations.values()].map((row) => row.logtoSubject),
         ...[...juries.values()].map((row) => row.jurySubject),
@@ -319,6 +334,17 @@ export async function resolveAuditNames(
       return [dayName(entry.date), start, entry.title].filter(Boolean).join(" · ");
     },
     scheduleDay: dayName,
+    workDeclaration: (id) => workDeclarations.get(id)?.name,
+    workDeclarationSignature: (id) => {
+      const signature = signatures.get(id);
+      if (!signature) return undefined;
+      return [
+        accountNames.get(signature.subject) ?? signature.subject,
+        workDeclarations.get(signature.declarationId)?.name,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    },
   };
 
   /** The names that still resolve, comma-separated; null when none does. */

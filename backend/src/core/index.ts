@@ -38,6 +38,7 @@ export * from "./entities/sign-in-account";
 export * from "./entities/juror-import";
 export * from "./entities/account-roles";
 export * from "./entities/live-changes";
+export * from "./entities/work-declaration";
 
 // Service Ports
 export * from "./ports/services/database-service";
@@ -80,6 +81,7 @@ export * from "./ports/repositories/accommodation-repository";
 export * from "./ports/repositories/audit-log-repository";
 export * from "./ports/repositories/schedule-repository";
 export * from "./ports/repositories/event-team-repository";
+export * from "./ports/repositories/work-declaration-repository";
 
 // Repository Host
 export * from "./ports/repositories/repository-host";

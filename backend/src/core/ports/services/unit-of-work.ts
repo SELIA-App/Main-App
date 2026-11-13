@@ -36,6 +36,10 @@ import type {
   ScheduleRepository,
 } from "../repositories/schedule-repository";
 import type { EventTeamRepository } from "../repositories/event-team-repository";
+import type {
+  WorkDeclarationRepository,
+  WorkDeclarationSignatureRepository,
+} from "../repositories/work-declaration-repository";
 import type { TransactionOptions } from "./database-service";
 
 /**
@@ -84,6 +88,9 @@ export interface TransactionScope {
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
   scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
   eventTeamRepository: EventTeamRepository;
+  // Work declarations
+  workDeclarationRepository: WorkDeclarationRepository;
+  workDeclarationSignatureRepository: WorkDeclarationSignatureRepository;
 }
 
 /**

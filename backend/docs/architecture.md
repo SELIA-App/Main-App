@@ -323,6 +323,44 @@ pencil opening `RolesSheet`). „Добави“ searches any account and opens 
 roles; „Създай профил“ there opens `NewAccountDialog`, and once its password is
 handed over the new account's roles open.
 
+„Служебни декларации“ (`/system/work-declarations`, `WorkDeclarationsPage`;
+terms in [GLOSSARY.md](../../GLOSSARY.md)) keeps the Work declarations people
+sign because they work on our contests and every signing of them, recorded by
+staff from the paper. They belong to no event. Code:
+`core/entities/work-declaration.ts`, `app/work-declaration/workDeclarationFns.ts`,
+`repositories/work-declaration-repository.ts`,
+`http/routes/work-declaration-routes.ts`, migration `0038_work_declarations`.
+
+**Entities.** `work_declarations` (`name` unique, `description`,
+`validity_days` — null: never expires — and `archived_at`) and
+`work_declaration_signatures` (`declaration_id` → restrict, `subject`,
+`signed_on` date, `recorded_by`; unique on declaration, subject and date). A new
+signing is a new row; for one person and one declaration the one with the
+latest `signed_on` is `current`, the others are history. Validity is computed,
+never stored: a signature is valid through `signed_on + validity_days - 1`
+(`validUntilOf`), so changing the term moves every signature already recorded.
+Today is the Europe/Sofia date; with 14 days or fewer left
+(`WORK_DECLARATION_EXPIRING_SOON_DAYS`) it is `expiring_soon`, past its last
+day `expired`. A signature is `active` when it is current, not expired, and
+its declaration is not archived.
+
+All routes are `system:admin`; the writes run serializable:
+
+| Route | |
+|---|---|
+| `GET /work-declarations` | Every declaration, archived last, each by name, with `counts` of people whose current signature is `valid`, `expiringSoon` or `expired`; `{ declarations }` |
+| `POST /work-declarations` `{ name, description?, validityDays? }` | 201 `{ declaration }`; 409 for a name in use |
+| `PATCH /work-declarations/:id` `{ name?, description?, validityDays?, archived? }` | `archived: true` sets `archived_at` (it can no longer be signed), `false` clears it; 404, 409 for a name in use |
+| `DELETE /work-declarations/:id` | 204; 409 `WorkDeclarationInUseError` once anyone signed it (archive it instead) |
+| `GET /work-declarations/signers` | Every account with a signature, by name, with all of its signatures newest first (`validUntil`, `status`, `current`, `active`); `{ signers }` |
+| `POST /work-declaration-signatures` `{ declarationId, subject, signedOn }` | 201 `{ signature }`; 400 for a date in the future or an unknown account, 404 for an unknown declaration, 409 for an archived one or a date already recorded for that person and declaration |
+| `PATCH /work-declaration-signatures/:id` `{ signedOn }` | Corrects the date, same rules; `{ signature }` |
+| `DELETE /work-declaration-signatures/:id` | 204; for a signature recorded by mistake |
+
+The Event team page shows each member's active declarations
+(`workDeclarations` in `GET /events/:eventId/team`), read only. The history
+names a declaration by its name and a signature as `person · declaration`.
+
 `GET /logto-notifications` (`system:admin`) is the System screen „Известия от
 Logto“: a read-only proxy to the webhooks-handler service's `GET /audit-log`
 (port `LogtoNotificationLog`, adapter `infrastructure/logto/notification-log.ts`,
@@ -1435,7 +1473,7 @@ held are skipped.
 
 | Route | Who |
 |---|---|
-| `GET /events/:eventId/team`: each member with name, contacts, our `roles` (id, name and permissions), `staff` (holds a permission that makes them Staff), `escortRole`, `registered` (a non-cancelled registration for the event), `ownerOf` (live entries) and `escortOf` (coach name); sorted by name; body `{ members }` | `events:admin`, `schedule:admin` or `logistics:admin` |
+| `GET /events/:eventId/team`: each member with name, contacts, our `roles` (id, name and permissions), `staff` (holds a permission that makes them Staff), `escortRole`, `registered` (a non-cancelled registration for the event), `ownerOf` (live entries), `escortOf` (coach name) and `workDeclarations` (their active Work declarations by name, each with `validUntil` and `expiringSoon`; see „Служебни декларации“ above); sorted by name; body `{ members }` | `events:admin`, `schedule:admin` or `logistics:admin` |
 | `GET …/team/candidates?q=` (≥ 3 characters): up to 20 accounts whose name, username, e-mail or phone contains `q`, without those registered for the event (non-cancelled), each with `inTeam` | `events:admin` |
 | `POST …/team` `{ subjects }`: adds; members already on the team stay; an unknown account is a 400. Also how a team is copied from another event. Returns the whole team | `events:admin` |
 | `POST …/team/accounts` `{ givenName, familyName, email, phone }`: for someone with no account, makes one in Logto with a generated password and puts it on the team (no role); returns `{ credentials: { subject, name, email, phone, password } }` once, 201. Only the names of the body are kept in the audit trail | `events:admin` |

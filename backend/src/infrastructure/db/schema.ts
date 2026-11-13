@@ -1497,3 +1497,73 @@ export const eventTeamMembers = pgTable(
   },
   (table) => [primaryKey({ columns: [table.eventId, table.memberSubject] })],
 );
+
+/**
+ * Work declarations: the kinds of declaration people sign because they work on
+ * our contests. They belong to no event. Limits mirror
+ * `WORK_DECLARATION_LIMITS` in core.
+ */
+export const workDeclarations = pgTable(
+  "work_declarations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    /** A signature expires this many days after it was signed; null: never. */
+    validityDays: integer("validity_days"),
+    /** Archived: can no longer be signed. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("work_declarations_name_unique").on(table.name),
+    check(
+      "work_declarations_name_len",
+      sql`char_length(${table.name}) between 1 and 200`,
+    ),
+    check(
+      "work_declarations_description_len",
+      sql`char_length(${table.description}) <= 2000`,
+    ),
+    check(
+      "work_declarations_validity_days_range",
+      sql`${table.validityDays} is null or ${table.validityDays} between 1 and 36500`,
+    ),
+  ],
+);
+
+/**
+ * Every signing of a Work declaration by one account, recorded by staff from
+ * the paper. Signing again adds a row; the latest `signed_on` counts.
+ */
+export const workDeclarationSignatures = pgTable(
+  "work_declaration_signatures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    declarationId: uuid("declaration_id")
+      .notNull()
+      .references(() => workDeclarations.id, { onDelete: "restrict" }),
+    subject: text("subject").notNull(),
+    signedOn: date("signed_on", { mode: "string" }).notNull(),
+    recordedBy: text("recorded_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("work_declaration_signatures_unique").on(
+      table.declarationId,
+      table.subject,
+      table.signedOn,
+    ),
+    index("work_declaration_signatures_subject_idx").on(table.subject),
+  ],
+);

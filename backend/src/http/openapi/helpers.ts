@@ -33,6 +33,7 @@ export const Tags = {
   logtoNotifications: "Logto notifications",
   schedule: "Schedule",
   team: "Event team",
+  workDeclarations: "Work declarations",
   protocols: "Protocols (export)",
 } as const;
 

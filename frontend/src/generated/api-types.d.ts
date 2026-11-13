@@ -1531,6 +1531,35 @@ declare const eventTeamMemberSchema: z.ZodObject<{
 }, z.core.$strip>;
 type EventTeamMember = z.infer<typeof eventTeamMemberSchema>;
 
+declare const workDeclarationSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    name: z.ZodString;
+    description: z.ZodString;
+    validityDays: z.ZodNullable<z.ZodNumber>;
+    archivedAt: z.ZodNullable<z.ZodDate>;
+}, z.core.$strip>;
+type WorkDeclaration = z.infer<typeof workDeclarationSchema>;
+type CreateWorkDeclarationInput = Pick<WorkDeclaration, "name" | "description" | "validityDays">;
+declare const workDeclarationSignatureDataSchema: z.ZodObject<{
+    declarationId: z.ZodUUID;
+    subject: z.ZodString;
+    signedOn: z.ZodString;
+    recordedBy: z.ZodString;
+}, z.core.$strip>;
+declare const workDeclarationSignatureSchema: z.ZodObject<{
+    id: z.ZodString;
+    createdAt: z.ZodDate;
+    updatedAt: z.ZodDate;
+    declarationId: z.ZodUUID;
+    subject: z.ZodString;
+    signedOn: z.ZodString;
+    recordedBy: z.ZodString;
+}, z.core.$strip>;
+type WorkDeclarationSignature = z.infer<typeof workDeclarationSignatureSchema>;
+type CreateWorkDeclarationSignatureInput = z.infer<typeof workDeclarationSignatureDataSchema>;
+
 /**
  * Generic, storage-agnostic data-access port. Inner layers depend only on this
  * interface and its plain types — never on a concrete driver (Postgres/Drizzle
@@ -2276,6 +2305,11 @@ interface EventTeamRepository {
     remove(eventId: string, subject: string): Promise<void>;
 }
 
+/** Work declarations: the kinds of declaration people sign. */
+type WorkDeclarationRepository = GenericRepository<WorkDeclaration, CreateWorkDeclarationInput>;
+/** Every signing of a Work declaration, history included. */
+type WorkDeclarationSignatureRepository = GenericRepository<WorkDeclarationSignature, CreateWorkDeclarationSignatureInput>;
+
 /**
  * The full set of repositories, all bound to the SAME transaction. A use case
  * that must write several rows atomically receives one of these (via
@@ -2320,6 +2354,8 @@ interface TransactionScope {
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
     scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
     eventTeamRepository: EventTeamRepository;
+    workDeclarationRepository: WorkDeclarationRepository;
+    workDeclarationSignatureRepository: WorkDeclarationSignatureRepository;
 }
 /**
  * Atomic unit of work. `run` executes `work` inside a single transaction with
@@ -2394,6 +2430,8 @@ interface RepositoryHost {
     getScheduleEntryOwnerRepository(databaseService: DatabaseService): ScheduleEntryOwnerRepository;
     getScheduleEntryChangeRepository(databaseService: DatabaseService): ScheduleEntryChangeRepository;
     getEventTeamRepository(databaseService: DatabaseService): EventTeamRepository;
+    getWorkDeclarationRepository(databaseService: DatabaseService): WorkDeclarationRepository;
+    getWorkDeclarationSignatureRepository(databaseService: DatabaseService): WorkDeclarationSignatureRepository;
 }
 
 /**
@@ -2452,6 +2490,8 @@ interface ServerDependencies {
     scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
     scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
     eventTeamRepository: EventTeamRepository;
+    workDeclarationRepository: WorkDeclarationRepository;
+    workDeclarationSignatureRepository: WorkDeclarationSignatureRepository;
     /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
     scheduleCache: ScheduleCache;
     /** The current time; injectable so Schedule marks are testable. */
@@ -11068,6 +11108,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     registered: boolean;
                     ownerOf: number;
                     escortOf: string | null;
+                    workDeclarations: {
+                        declarationId: string;
+                        name: string;
+                        validUntil: string | null;
+                        expiringSoon: boolean;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -11157,6 +11203,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     registered: boolean;
                     ownerOf: number;
                     escortOf: string | null;
+                    workDeclarations: {
+                        declarationId: string;
+                        name: string;
+                        validUntil: string | null;
+                        expiringSoon: boolean;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -11192,6 +11244,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     registered: boolean;
                     ownerOf: number;
                     escortOf: string | null;
+                    workDeclarations: {
+                        declarationId: string;
+                        name: string;
+                        validUntil: string | null;
+                        expiringSoon: boolean;
+                    }[];
                 }[];
             };
             outputFormat: "json";
@@ -11287,6 +11345,191 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             output: never;
             outputFormat: "body";
             status: 200;
+        };
+    };
+}, "/"> | hono_types.MergeSchemaPath<{
+    "/work-declarations": {
+        $get: {
+            input: {};
+            output: {
+                declarations: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                    description: string;
+                    validityDays: number | null;
+                    archivedAt: string | null;
+                    counts: {
+                        valid: number;
+                        expiringSoon: number;
+                        expired: number;
+                    };
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/work-declarations": {
+        $post: {
+            input: {
+                json: {
+                    name: string;
+                    description?: string | undefined;
+                    validityDays?: number | null | undefined;
+                };
+            };
+            output: {
+                declaration: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                    description: string;
+                    validityDays: number | null;
+                    archivedAt: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/work-declarations/:id": {
+        $patch: {
+            input: {
+                param: {
+                    id: string;
+                };
+            } & {
+                json: {
+                    name?: string | undefined;
+                    description?: string | undefined;
+                    validityDays?: number | null | undefined;
+                    archived?: boolean | undefined;
+                };
+            };
+            output: {
+                declaration: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    name: string;
+                    description: string;
+                    validityDays: number | null;
+                    archivedAt: string | null;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/work-declarations/:id": {
+        $delete: {
+            input: {
+                param: {
+                    id: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
+        };
+    };
+} & {
+    "/work-declarations/signers": {
+        $get: {
+            input: {};
+            output: {
+                signers: {
+                    subject: string;
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    username: string | null;
+                    signatures: {
+                        id: string;
+                        declarationId: string;
+                        signedOn: string;
+                        validUntil: string | null;
+                        status: "valid" | "expiring_soon" | "expired";
+                        current: boolean;
+                        active: boolean;
+                        recordedBy: string;
+                        createdAt: string;
+                    }[];
+                }[];
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/work-declaration-signatures": {
+        $post: {
+            input: {
+                json: {
+                    declarationId: string;
+                    subject: string;
+                    signedOn: string;
+                };
+            };
+            output: {
+                signature: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    declarationId: string;
+                    subject: string;
+                    signedOn: string;
+                    recordedBy: string;
+                };
+            };
+            outputFormat: "json";
+            status: 201;
+        };
+    };
+} & {
+    "/work-declaration-signatures/:id": {
+        $patch: {
+            input: {
+                param: {
+                    id: string;
+                };
+            } & {
+                json: {
+                    signedOn: string;
+                };
+            };
+            output: {
+                signature: {
+                    id: string;
+                    createdAt: string;
+                    updatedAt: string;
+                    declarationId: string;
+                    subject: string;
+                    signedOn: string;
+                    recordedBy: string;
+                };
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
+} & {
+    "/work-declaration-signatures/:id": {
+        $delete: {
+            input: {
+                param: {
+                    id: string;
+                };
+            };
+            output: null;
+            outputFormat: "body";
+            status: 204;
         };
     };
 }, "/">, "/", "*">;

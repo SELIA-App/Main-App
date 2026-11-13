@@ -41,7 +41,7 @@ const base = endpoint.replace(/\/+$/, "");
 const DESCRIPTIONS: Record<Permission, string> = {
   "events:admin": "Events module: events, categories, participants, export, event history",
   "events:delete": "Delete an empty event",
-  "system:admin": "System module: schools, event types, hotel catalog, empty accounts, global history, Logto notifications",
+  "system:admin": "System module: schools, event types, hotel catalog, empty accounts, work declarations, global history, Logto notifications",
   "accommodation:admin": "Accommodation module: hotels, travel groups, placement, every desk",
   "accommodation:rooms": "Reception desk: rooms and who sleeps in them",
   "accommodation:arrivals": "Registry desk: arrivals and badges",
