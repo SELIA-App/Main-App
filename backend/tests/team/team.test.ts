@@ -35,6 +35,8 @@ function teamWorld(options: {
   withdrawn?: string[];
   escorts?: string[];
   registrations?: { logtoSubject: string; status: string }[];
+  declarations?: object[];
+  signatures?: object[];
 } = {}) {
   let members: EventTeamMember[] = (options.team ?? []).map((memberSubject) => ({
     eventId: EVENT,
@@ -87,6 +89,13 @@ function teamWorld(options: {
       searchAccounts: async () =>
         [...known].map((id) => ({ id, name: `Име ${id}`, email: null, phone: null, username: null })) as never,
     },
+    workDeclarationRepository: {
+      getAll: async () => (options.declarations ?? []) as never,
+    },
+    workDeclarationSignatureRepository: {
+      getAll: async () => (options.signatures ?? []) as never,
+    },
+    clock: { now: () => new Date("2026-11-13T10:00:00Z") },
   };
   return { dependencies, members: () => members };
 }
@@ -121,6 +130,51 @@ describe("listTeamFn", () => {
     expect(by.juror).toMatchObject({ staff: false, registered: false });
     expect(by.escort).toMatchObject({ staff: true, escortRole: true, escortOf: "А1" });
     expect(by.volunteer).toMatchObject({ roles: [], staff: false, registered: true });
+  });
+
+  test("shows each member's active work declarations only", async () => {
+    const declaration = (id: string, name: string, validityDays: number | null, archived = false) => ({
+      id,
+      name,
+      validityDays,
+      archivedAt: archived ? new Date() : null,
+    });
+    const signature = (id: string, declarationId: string, subject: string, signedOn: string) => ({
+      id,
+      declarationId,
+      subject,
+      signedOn,
+      createdAt: new Date(`${signedOn}T12:00:00Z`),
+    });
+    const { dependencies } = teamWorld({
+      team: ["org", "volunteer"],
+      declarations: [
+        declaration("forever", "Безсрочна", null),
+        declaration("year", "Годишна", 365),
+        declaration("month", "Месечна", 30),
+        declaration("old", "Архивирана", null, true),
+      ],
+      signatures: [
+        signature("s1", "forever", "org", "2020-01-01"),
+        // Expired long ago, then signed again: the latest counts.
+        signature("s2", "year", "org", "2024-01-01"),
+        signature("s3", "year", "org", "2026-01-01"),
+        // Expires on 2026-11-20: 7 days left.
+        signature("s4", "month", "org", "2026-10-22"),
+        signature("s5", "old", "org", "2026-11-01"),
+        // Expired.
+        signature("s6", "month", "volunteer", "2026-09-01"),
+      ],
+    });
+    const team = await listTeamFn({ eventId: EVENT }, dependencies);
+    const by = Object.fromEntries(team.map((m) => [m.subject, m]));
+
+    expect(by.org!.workDeclarations).toEqual([
+      { declarationId: "forever", name: "Безсрочна", validUntil: null, expiringSoon: false },
+      { declarationId: "year", name: "Годишна", validUntil: "2026-12-31", expiringSoon: false },
+      { declarationId: "month", name: "Месечна", validUntil: "2026-11-20", expiringSoon: true },
+    ]);
+    expect(by.volunteer!.workDeclarations).toEqual([]);
   });
 
   test("an unknown event is a 404", async () => {

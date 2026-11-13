@@ -267,6 +267,13 @@
       "when": 1794561457850,
       "tag": "0037_drop_split_transport_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794563272250,
+      "tag": "0038_work_declarations",
+      "breakpoints": true
     }
   ]
 }

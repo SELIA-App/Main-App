@@ -41,6 +41,8 @@ import type {
   ScheduleEntryChangeRepository,
   ScheduleEntryOwnerRepository,
   EventTeamRepository,
+  WorkDeclarationRepository,
+  WorkDeclarationSignatureRepository,
   ScheduleEntryRepository,
   ScheduleLocationRepository,
   ScheduleRepository,
@@ -99,6 +101,8 @@ export interface ServerDependencies {
   scheduleEntryOwnerRepository: ScheduleEntryOwnerRepository;
   scheduleEntryChangeRepository: ScheduleEntryChangeRepository;
   eventTeamRepository: EventTeamRepository;
+  workDeclarationRepository: WorkDeclarationRepository;
+  workDeclarationSignatureRepository: WorkDeclarationSignatureRepository;
   /** The stored Schedule per event, cleared by every Schedule write (see `app/schedule/snapshot.ts`). */
   scheduleCache: ScheduleCache;
   /** The current time; injectable so Schedule marks are testable. */
@@ -216,6 +220,10 @@ export function createServerDependencies(): ServerDependencies {
     scheduleEntryChangeRepository:
       repositoryHost.getScheduleEntryChangeRepository(databaseService),
     eventTeamRepository: repositoryHost.getEventTeamRepository(databaseService),
+    workDeclarationRepository:
+      repositoryHost.getWorkDeclarationRepository(databaseService),
+    workDeclarationSignatureRepository:
+      repositoryHost.getWorkDeclarationSignatureRepository(databaseService),
     scheduleCache: createInMemoryScheduleCache(),
     clock: systemClock,
     substitutionStrategy: new StudentToStudentSubstitutionStrategy(),

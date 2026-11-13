@@ -3,6 +3,7 @@ import {
   STAFF_MAKING_PERMISSIONS,
   canGrantPermission,
   type BusRepository,
+  type Clock,
   type DirectoryRole,
   type EventRepository,
   type EventTeamRepository,
@@ -17,9 +18,12 @@ import {
   type SignInCredentials,
   type TeamCandidate,
   type TeamMemberView,
+  type WorkDeclarationRepository,
+  type WorkDeclarationSignatureRepository,
 } from "../../core";
 import { changeRolesFn } from "../shared/roleFns";
 import { createSignInAccountFn } from "../shared/signInAccountFns";
+import { activeWorkDeclarationsOf } from "../work-declaration/workDeclarationFns";
 
 /**
  * The Event team (ADR 0009): the accounts the Organizer adds by hand to one
@@ -95,6 +99,9 @@ export interface TeamDependencies {
     ParticipantDirectory,
     "ensureAllIds" | "findById" | "listRoles" | "searchAccounts"
   >;
+  workDeclarationRepository: Pick<WorkDeclarationRepository, "getAll">;
+  workDeclarationSignatureRepository: Pick<WorkDeclarationSignatureRepository, "getAll">;
+  clock: Clock;
 }
 
 async function requireEvent(
@@ -157,10 +164,11 @@ export async function listTeamFn(
   if (members.length === 0) return [];
   const subjects = members.map((member) => member.memberSubject);
   const { participantDirectory } = dependencies;
-  const [roles, registrations, uses] = await Promise.all([
+  const [roles, registrations, uses, declarations] = await Promise.all([
     participantDirectory.listRoles(),
     dependencies.registrationRepository.listByEvent(payload.eventId),
     assignments(payload.eventId, dependencies),
+    activeWorkDeclarationsOf(subjects, dependencies),
     participantDirectory.ensureAllIds(subjects),
   ]);
   const registered = new Set(
@@ -186,6 +194,7 @@ export async function listTeamFn(
         registered: registered.has(subject),
         ownerOf: uses.ownerOf.get(subject) ?? 0,
         escortOf: uses.escortOf.get(subject) ?? null,
+        workDeclarations: declarations.get(subject) ?? [],
       };
     }),
   );

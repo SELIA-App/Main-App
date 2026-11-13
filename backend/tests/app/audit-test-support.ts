@@ -36,6 +36,8 @@ export function auditNameDependencies(
     "participantGroupRepository",
     "transportOptionGroupRepository",
     "scheduleEntryRepository",
+    "workDeclarationRepository",
+    "workDeclarationSignatureRepository",
   ];
   const repositories = Object.fromEntries(
     keys.map((key) => [

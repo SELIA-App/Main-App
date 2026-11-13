@@ -82,6 +82,9 @@ export const qk = {
   accountLinking: ["account", "linking-options"] as const,
   emptyAccounts: ["accounts", "empty"] as const,
   roleAccounts: ["accounts", "with-roles"] as const,
+  /** Work declarations and their signers; the team pages show them too. */
+  workDeclarations: ["work-declarations"] as const,
+  workDeclarationSigners: ["work-declarations", "signers"] as const,
   hotelCatalog: ["hotels"] as const,
   accommodationParticipants: (eventId: string) =>
     ["events", eventId, "accommodation", "participants"] as const,

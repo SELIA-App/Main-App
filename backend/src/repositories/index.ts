@@ -38,6 +38,10 @@ import {
   getScheduleRepository,
 } from "./schedule-repository";
 import { getEventTeamRepository } from "./event-team-repository";
+import {
+  getWorkDeclarationRepository,
+  getWorkDeclarationSignatureRepository,
+} from "./work-declaration-repository";
 
 export const repositoryHost: RepositoryHost = {
   getEventTypeRepository(databaseService: DatabaseService) {
@@ -141,6 +145,12 @@ export const repositoryHost: RepositoryHost = {
   },
   getEventTeamRepository(databaseService: DatabaseService) {
     return getEventTeamRepository(databaseService);
+  },
+  getWorkDeclarationRepository(databaseService: DatabaseService) {
+    return getWorkDeclarationRepository(databaseService);
+  },
+  getWorkDeclarationSignatureRepository(databaseService: DatabaseService) {
+    return getWorkDeclarationSignatureRepository(databaseService);
   },
   getAuditLogRepository(databaseService: DatabaseService) {
     return getAuditLogRepository(databaseService);

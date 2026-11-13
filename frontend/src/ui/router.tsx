@@ -26,6 +26,7 @@ import { SchoolsPage } from "./pages/system/SchoolsPage";
 import { HotelsPage } from "./pages/system/HotelsPage";
 import { HistoryPage } from "./pages/system/HistoryPage";
 import { LogtoNotificationsPage } from "./pages/system/LogtoNotificationsPage";
+import { WorkDeclarationsPage } from "./pages/system/WorkDeclarationsPage";
 import { EventOverviewPage } from "./pages/events/EventOverviewPage";
 import { ParticipantsPage } from "./pages/events/ParticipantsPage";
 import { validateParticipantsSearch } from "./lib/participantsSearch";
@@ -383,6 +384,13 @@ const systemUsersRoute = createRoute({
   getParentRoute: () => systemRoute,
   path: "users",
   component: RoleAccountsPage,
+});
+
+// Work declarations people sign for working on our contests, and who signed them.
+const systemWorkDeclarationsRoute = createRoute({
+  getParentRoute: () => systemRoute,
+  path: "work-declarations",
+  component: WorkDeclarationsPage,
 });
 
 const systemEmptyAccountsRoute = createRoute({
@@ -896,6 +904,7 @@ const routeTree = rootRoute.addChildren([
     systemHotelsRoute,
     systemUsersRoute,
     systemEmptyAccountsRoute,
+    systemWorkDeclarationsRoute,
     systemHistoryRoute,
     systemLogtoNotificationsRoute,
   ]),

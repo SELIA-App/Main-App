@@ -44,7 +44,7 @@ The module for creating and running every event: its configuration, categories, 
 _Avoid_: Admin (as a module name), backoffice (that is all modules together)
 
 **System**:
-The module for everything not tied to one event: schools, event types, the hotel catalog, empty accounts, the change history across all events and the Logto notifications.
+The module for everything not tied to one event: schools, event types, the hotel catalog, empty accounts, Work declarations, the change history across all events and the Logto notifications.
 _Avoid_: Settings, catalog (as a module name)
 
 **Accommodation**:
@@ -197,6 +197,16 @@ _Avoid_: Placeholder, tag, variable (in UI copy)
 **Payment status**:
 Whether a participant has paid a part of their fees. The parts are accommodation, transport paid in advance and transport paid on the bus; each is recorded independently.
 _Avoid_: Payment info (that is who pays and how, not whether they paid)
+
+## Work declarations
+
+**Work declaration**:
+A declaration that people sign because they work on our contests (jurors, Team members, escorts), not because they take part in one. It belongs to no event: someone who signed it has it for every event. Only someone with an account can sign it. It may expire a set number of days after it was signed; without that it never expires. One that is no longer used is archived: it can no longer be signed, and what was signed stays. In the UI: „Служебна декларация“.
+_Avoid_: Team declaration, „Декларация за екип“ (Event team is one event's list, and jurors are not on it), declaration (alone, since participants have their own)
+
+**Work declaration signature**:
+The fact that one person signed one Work declaration on one date, recorded by staff from the paper they signed; the date cannot be in the future. Signing again adds another one, so earlier ones stay as history, and only the one with the latest date counts. Counted from it, the person's declaration is valid, expiring soon (14 days or fewer left) or expired; active means valid or expiring soon. A signature of an archived declaration is never active. In the UI: „Подпис на служебна декларация“, and the people who have one are „Подписали“.
+_Avoid_: Signature (alone, since jurors sign protocols), signed declaration (participants sign theirs too), consent
 
 ## Schedule
 

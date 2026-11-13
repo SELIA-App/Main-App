@@ -2,6 +2,10 @@ import type { DatabaseService } from "../services/database-service";
 import type { AuditLogRepository } from "./audit-log-repository";
 import type { EventTeamRepository } from "./event-team-repository";
 import type {
+  WorkDeclarationRepository,
+  WorkDeclarationSignatureRepository,
+} from "./work-declaration-repository";
+import type {
   ScheduleEntryChangeRepository,
   ScheduleEntryOwnerRepository,
   ScheduleEntryRepository,
@@ -120,4 +124,10 @@ export interface RepositoryHost {
     databaseService: DatabaseService,
   ): ScheduleEntryChangeRepository;
   getEventTeamRepository(databaseService: DatabaseService): EventTeamRepository;
+  getWorkDeclarationRepository(
+    databaseService: DatabaseService,
+  ): WorkDeclarationRepository;
+  getWorkDeclarationSignatureRepository(
+    databaseService: DatabaseService,
+  ): WorkDeclarationSignatureRepository;
 }

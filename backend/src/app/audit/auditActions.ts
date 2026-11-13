@@ -32,7 +32,10 @@ export type AuditObjectKind =
   /** A Schedule entry, shown by its day, start time and title. */
   | "scheduleEntry"
   /** A day of the Schedule (`YYYY-MM-DD`), shown as a date; nothing to look up. */
-  | "scheduleDay";
+  | "scheduleDay"
+  | "workDeclaration"
+  /** A signing of a Work declaration, shown by the person and the declaration. */
+  | "workDeclarationSignature";
 
 /**
  * Where an entry's object is named: by a path parameter, by an id in the
@@ -125,6 +128,28 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
   "PATCH /hotels/:hotelId": {
     module: "system",
     object: param("hotel", "hotelId"),
+  },
+  "POST /work-declarations": { module: "system", object: bodyName("name") },
+  "PATCH /work-declarations/:id": {
+    module: "system",
+    object: param("workDeclaration", "id"),
+  },
+  "DELETE /work-declarations/:id": {
+    module: "system",
+    object: param("workDeclaration", "id"),
+  },
+  // Who signed is the object; the declaration and the date are in the body.
+  "POST /work-declaration-signatures": {
+    module: "system",
+    object: bodyId("account", "subject"),
+  },
+  "PATCH /work-declaration-signatures/:id": {
+    module: "system",
+    object: param("workDeclarationSignature", "id"),
+  },
+  "DELETE /work-declaration-signatures/:id": {
+    module: "system",
+    object: param("workDeclarationSignature", "id"),
   },
 
   // --- Events ---

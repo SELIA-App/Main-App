@@ -18,3 +18,4 @@ export * from "./schedule-gateway";
 export * from "./team-gateway";
 export * from "./role-accounts-gateway";
 export * from "./participations-gateway";
+export * from "./work-declarations-gateway";
