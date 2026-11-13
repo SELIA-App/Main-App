@@ -264,7 +264,7 @@ test('prepared views group own transport and own accommodation last', () => {
   assert.deepEqual(bySchool.notices, []);
 });
 
-test('badges and certificates list short names by the participant\'s city, school and name', () => {
+test('badges, awards and certificates list short names by the participant\'s city, school and name', () => {
   const person = (row, shortName, settlement, school, additionalCategories = []) =>
     ({ ...row, basics: { ...row.basics, shortName, settlement, school, additionalCategories } });
   const SMG = rows[0].basics.school;
@@ -275,26 +275,23 @@ test('badges and certificates list short names by the participant\'s city, schoo
     person(rows[2], 'Елена Д. Димитрова', 'София', PMG),
     person(rows[3], 'Ана П. Стоянова', 'София', SMG),
   ]);
-  const view = (id) => renderExpandedTable(EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === id).config, list);
+  const view = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === 'badgesCertificates').config, list);
 
-  const badges = view('badges');
-  assert.deepEqual(badges.headers, [
-    'Код', 'Имена със съкратено бащино', 'Роля', 'Училище', 'Населено място на участника', 'Категория', 'Клас',
+  assert.deepEqual(view.headers, [
+    'Код', 'Имена със съкратено бащино', 'Роля', 'Училище', 'Населено място на участника', 'Категория',
+    'Категории (всички)', 'Клас',
   ]);
   // Враца before София; in София ПМГ Враца before СМГ; in СМГ Ана before Мария.
-  assert.deepEqual(badges.codes, ['A02', 'A03', 'A04', 'A01']);
-
-  const certificates = view('certificates');
-  assert.equal(certificates.headers[5], 'Категории (всички)');
-  assert.deepEqual(certificates.codes, badges.codes);
-  const maria = certificates.rows[certificates.codes.indexOf('A01')];
-  assert.equal(maria[5], `${context.categoryName('cat-math')}, Информатика`);
+  assert.deepEqual(view.codes, ['A02', 'A03', 'A04', 'A01']);
+  const maria = view.rows[view.codes.indexOf('A01')];
+  assert.equal(maria[5], context.categoryName('cat-math'));
+  assert.equal(maria[6], `${context.categoryName('cat-math')}, Информатика`);
 });
 
 test('a view grouped by a field the viewer cannot see is not offered', () => {
   const ids = (list) => availableViews(availableColumns(list.groups)).map((view) => view.id);
-  assert.deepEqual(ids(organizer), ['schools', 'schoolsHighlighted', 'transport', 'placement', 'badges', 'certificates']);
-  assert.deepEqual(ids(logistics), ['schools', 'schoolsHighlighted', 'transport', 'badges', 'certificates']);
+  assert.deepEqual(ids(organizer), ['schools', 'schoolsHighlighted', 'transport', 'placement', 'badgesCertificates']);
+  assert.deepEqual(ids(logistics), ['schools', 'schoolsHighlighted', 'transport', 'badgesCertificates']);
   const settings = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'transport').config, organizer).settings;
   assert.equal(currentView({ ...settings, widths: { name: 300 } }, availableColumns(organizer.groups), organizer.groups)?.id, 'transport');
 });

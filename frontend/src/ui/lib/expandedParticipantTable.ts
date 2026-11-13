@@ -150,20 +150,12 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     },
   },
   {
-    id: "badges",
-    label: "Баджове",
+    // The main category for the badge, every category for the awards and certificates.
+    id: "badgesCertificates",
+    label: "Баджове, грамоти и сертификати",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "shortName", "role", "school", "participantSettlement", "category", "grade"],
-      sorting: BY_CITY_SCHOOL_AND_NAME,
-    },
-  },
-  {
-    id: "certificates",
-    label: "Грамоти и сертификати",
-    config: {
-      v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "shortName", "role", "school", "participantSettlement", "allCategories", "grade"],
+      columns: ["code", "shortName", "role", "school", "participantSettlement", "category", "allCategories", "grade"],
       sorting: BY_CITY_SCHOOL_AND_NAME,
     },
   },
