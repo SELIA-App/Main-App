@@ -340,7 +340,7 @@ export function ExpandedParticipantsView({
         </div>
       </div>
 
-      {list && (narrowed || settings.sorting.length > 0 || settings.grouping.length > 0) && (
+      {list && narrowed && (
         <ActiveConditions
           settings={settings}
           available={available}
@@ -493,30 +493,12 @@ function ActiveConditions({
             onChange({ ...settings, filters: { ...filters, items: filters.items.filter((_, other) => other !== index) } })}
         />
       ))}
-      {settings.grouping.length > 0 && <span className="text-muted-foreground">Групирани по:</span>}
-      {settings.grouping.map((id, index) => (
-        <Chip
-          key={id}
-          label={`${index + 1}. ${available.find((column) => column.id === id)?.label ?? id}${
-            settings.groupOrder[id] ? ` (${GROUP_ORDER_LABELS[settings.groupOrder[id]]})` : ""}`}
-          onRemove={() =>
-            onChange({ ...settings, grouping: settings.grouping.filter((_, other) => other !== index), collapsed: [] })}
-        />
-      ))}
-      {settings.sorting.length > 0 && <span className="text-muted-foreground">Подредени по:</span>}
-      {settings.sorting.map((criterion, index) => (
-        <Chip
-          key={criterion.id}
-          label={`${index + 1}. ${describeCriterion(criterion, available)}`}
-          onRemove={() => onChange({ ...settings, sorting: settings.sorting.filter((_, other) => other !== index) })}
-        />
-      ))}
       <Button
         type="button"
         variant="ghost"
         size="sm"
         className="h-7 px-2"
-        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter(), sorting: [], grouping: [], collapsed: [] })}
+        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter() })}
       >
         Изчисти всички
       </Button>
@@ -538,11 +520,6 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
       </button>
     </span>
   );
-}
-
-function describeCriterion(criterion: SortCriterion, available: ParticipantColumn[]): string {
-  const column = available.find((candidate) => candidate.id === criterion.id);
-  return column ? `${column.label} (${DIRECTION_LABELS[column.type][criterion.desc ? 1 : 0]})` : criterion.id;
 }
 
 /** Choose any of `columns`, listed under the viewer's field groups. */
