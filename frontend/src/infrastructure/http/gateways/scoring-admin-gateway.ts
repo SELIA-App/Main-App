@@ -160,5 +160,13 @@ export function createScoringAdminGateway(api: ApiClient): ScoringAdminGateway {
         }),
       );
     },
+    async turnInCategory(eventId, categoryId, input) {
+      return unwrap(
+        api.events[":eventId"].categories[":categoryId"]["turn-in"].$post({
+          param: { eventId, categoryId },
+          json: input,
+        }),
+      );
+    },
   };
 }

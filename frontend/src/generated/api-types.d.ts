@@ -7540,6 +7540,30 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             status: hono_utils_http_status.ContentfulStatusCode;
         };
     };
+} & {
+    "/events/:eventId/categories/:categoryId/turn-in": {
+        $post: {
+            input: {
+                json: {
+                    subcategoryId: string | null;
+                    categoryName: string;
+                    subcategoryName: string | null;
+                    count: number;
+                };
+            } & {
+                param: {
+                    eventId: string;
+                } & {
+                    categoryId: string;
+                };
+            };
+            output: {
+                turnedIn: number;
+            };
+            outputFormat: "json";
+            status: hono_utils_http_status.ContentfulStatusCode;
+        };
+    };
 }, "/"> | hono_types.MergeSchemaPath<{
     "/events/:eventId/certificates/changes": {
         $get: {

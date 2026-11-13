@@ -200,6 +200,16 @@ nothing mixes. Consequences:
   optional `categoryId` in the body (absent: the main participation); a group
   turns in together within its category only, and clearing looks only at that
   category's scores.
+- `POST /events/:eventId/categories/:categoryId/turn-in` (`scoring:admin`,
+  „Настройка“ → „Отбележи категория като предадена“) turns in a whole category,
+  or one age group of an individual category, in one serializable transaction:
+  every active participation in it whose person the Registry marked as arrived
+  and who is not „Няма да дойде“; in a group category each group whose members
+  all came, no one without a group. All or nothing (`turnInCategoryFn`): 409 if
+  anything in it is turned in already, if no one is left, or if the number
+  differs from the body's `count` (what the confirmation showed). The body also
+  carries `categoryName` and `subcategoryName`, which the history shows as the
+  object, with the age group and the count as its lines. There is no bulk clear.
 - Jury scoring takes the category from the scored criteria (all of one
   category, else 400): `POST …/scores`, `PUT …/my-scores` and the organizer's
   correction. The calls without criteria (`GET …/scoring`, `GET …/my-scores`,

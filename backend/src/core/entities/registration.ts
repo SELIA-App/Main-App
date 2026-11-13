@@ -674,6 +674,27 @@ export const setTurnedInSchema = z.object({
 });
 export type SetTurnedIn = z.infer<typeof setTurnedInSchema>;
 
+/**
+ * Body of `POST /events/:eventId/categories/:categoryId/turn-in`: turn in
+ * everyone who came. The names are there for the history, which keeps the
+ * body; `count` is what the confirmation showed.
+ */
+export const turnInCategorySchema = z.object({
+  /** One age group; null: the whole category. */
+  subcategoryId: z.uuid().nullable(),
+  categoryName: z.string().trim().min(1).max(200),
+  /** The age group's name; null with the whole category. */
+  subcategoryName: z.string().trim().min(1).max(200).nullable(),
+  count: z.number().int().min(1),
+});
+export type TurnInCategory = z.infer<typeof turnInCategorySchema>;
+
+/** Response of `POST /events/:eventId/categories/:categoryId/turn-in`. */
+export const turnInCategoryResultSchema = z.object({
+  /** How many people were turned in. */
+  turnedIn: z.number().int(),
+});
+
 /** Dedicated certificate write; guarded by `scoring:certificates`. */
 export const setCertificateSchema = z.object({
   certificateWritten: z.boolean(),

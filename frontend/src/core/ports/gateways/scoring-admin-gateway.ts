@@ -13,6 +13,7 @@ import type {
   JurorImportRow,
   JuryAssignmentDto,
   NewAccountInput,
+  TurnInCategoryInput,
   ParticipantGroupDto,
   PhaseDto,
   CategoryGroupingInput,
@@ -109,4 +110,11 @@ export interface ScoringAdminGateway {
     eventId: string,
     input: ImportAutomaticScoresInput,
   ): Promise<ImportAutomaticScoresResult>;
+
+  /** Turns in everyone who came in a category or age group; how many. */
+  turnInCategory(
+    eventId: string,
+    categoryId: string,
+    input: TurnInCategoryInput,
+  ): Promise<{ turnedIn: number }>;
 }
