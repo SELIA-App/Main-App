@@ -50,7 +50,7 @@ import { PageTitle } from "@/ui/components/ui/typography";
 import { LeavingRing } from "@/ui/components/LeavingRing";
 import { CategoryWithExtras } from "@/ui/components/accommodation/CategoryWithExtras";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
-import { TABLE_MIN_HEIGHT, useFitToViewport } from "@/ui/hooks/useFitToViewport";
+import { useFitToViewport } from "@/ui/hooks/useFitToViewport";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import {
   AWAITING_PLACEMENT,
@@ -110,6 +110,13 @@ const HEADERS = [
   "Действия",
 ];
 
+/**
+ * The least height of the table. Kept low so that on short screens (laptops,
+ * scaled displays) the table still ends at the window's bottom and only it
+ * scrolls, not the page as well; it gives way only below a handful of rows.
+ */
+const REGISTRY_TABLE_MIN_HEIGHT = 240;
+
 const bgCollator = new Intl.Collator("bg");
 
 /**
@@ -141,7 +148,7 @@ export function RegistryPage() {
   const mayGroupNote = canWriteGroupNote(me.data);
   const [noteGroup, setNoteGroup] = useState<NoteGroup | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const tableBox = useFitToViewport<HTMLDivElement>(TABLE_MIN_HEIGHT);
+  const tableBox = useFitToViewport<HTMLDivElement>(REGISTRY_TABLE_MIN_HEIGHT);
   const toggleGroup = (id: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
