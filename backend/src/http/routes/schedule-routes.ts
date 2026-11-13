@@ -30,6 +30,7 @@ import {
   createScheduleLocationBodySchema,
   moveScheduleEntryBodySchema,
   portalScheduleSchema,
+  principalHasScopes,
   scheduleCopyResultSchema,
   scheduleCopySourceQuerySchema,
   scheduleCopySourceSchema,
@@ -162,7 +163,7 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
         tags: [T],
         summary: "Get the Schedule as a participant reads it in the Portal",
         description:
-          "Tabs of days: `mine` (the caller's own Audiences, from the roles of their non-cancelled registrations) and, unless the caller is a student, `students`. Only while the Schedule is visible; hidden and out-of-period entries, notes, owners and the Locations list are never included. 404 when the caller has no non-cancelled registration for the event or the Schedule is not visible.",
+          "Tabs of days: `mine` (the caller's own Audiences, from the roles of their non-cancelled registrations) and, unless the caller is a student, `students`. Only while the Schedule is visible; hidden and out-of-period entries, notes, owners and the Locations list are never included. A caller with `events:admin` also reads it as teachers/directors and chaperones (`mine` adds the `teachers` and `chaperones` Audiences), registered for the event or not. 404 when the caller has no non-cancelled registration for the event (and no `events:admin`) or the Schedule is not visible.",
         security: bearer,
         parameters: [eventIdParam],
         responses: {
@@ -177,8 +178,13 @@ export function scheduleRoutes(dependencies: ServerDependencies) {
       validateParam(eventParams),
       async (c) => {
         const { eventId } = c.req.valid("param");
+        const principal = c.get("principal");
         const schedule = await getPortalScheduleFn(
-          { eventId, subject: c.get("principal").subject },
+          {
+            eventId,
+            subject: principal.subject,
+            asEventAdmin: principalHasScopes(principal, ["events:admin"]),
+          },
           dependencies,
         );
         const etag = bodyEtag(JSON.stringify({ schedule }));

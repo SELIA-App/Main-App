@@ -97,7 +97,9 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   use-case lets only Staff in (a juror gets 403).
   `GET /me/events/:eventId/schedule` (the Portal's Schedule) takes `requireUser()`
   and the use-case answers only a caller with a non-cancelled registration for
-  the event, and only while the Schedule is visible (otherwise 404).
+  the event or with `events:admin` (who reads it as teachers/directors and
+  chaperones, registered or not), and only while the Schedule is visible
+  (otherwise 404).
   Every Schedule write is `schedule:admin` (the scope table below). Nothing in
   the Schedule is public.
 - **Permission-gated (roles required):** staff and other services only — see

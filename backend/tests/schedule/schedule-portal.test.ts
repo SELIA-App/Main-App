@@ -229,3 +229,36 @@ describe("the Portal tabs", () => {
     });
   }
 });
+
+describe("the Portal for an events:admin", () => {
+  const asAdmin = { eventId: EVENT_ID, subject: SUBJECT, asEventAdmin: true };
+  const mineTitles = (view: { tabs: { days: { entries: { title: string }[] }[] }[] }) =>
+    view.tabs[0]!.days.flatMap((d) => d.entries.map((e) => e.title)).sort();
+
+  test("reads the teachers' and chaperones' programme without a registration", async () => {
+    const { dependencies } = await portal([]);
+    const view = await getPortalScheduleFn(asAdmin, dependencies);
+    expect(mineTitles(view)).toEqual(["chaperones", "everyone", "teachers"]);
+    expect(view.tabs.map((t) => t.key)).toEqual(["mine", "students"]);
+  });
+
+  test("keeps the Audiences of their own registration too", async () => {
+    const { dependencies } = await portal([registration("parent")]);
+    const view = await getPortalScheduleFn(asAdmin, dependencies);
+    expect(mineTitles(view)).toEqual(["chaperones", "everyone", "parents", "teachers"]);
+  });
+
+  test("still gets nothing while the Schedule is not visible", async () => {
+    const { dependencies } = await portal([], false);
+    await expect(getPortalScheduleFn(asAdmin, dependencies)).rejects.toBeInstanceOf(
+      ScheduleNotAvailableError,
+    );
+  });
+
+  test("without the permission, no registration still means no Schedule", async () => {
+    const { dependencies } = await portal([]);
+    await expect(
+      getPortalScheduleFn({ ...asAdmin, asEventAdmin: false }, dependencies),
+    ).rejects.toBeInstanceOf(ScheduleNotAvailableError);
+  });
+});

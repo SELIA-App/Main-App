@@ -42,19 +42,35 @@ export function audiencesOf(
 }
 
 /**
+ * The Audiences an `events:admin` reads the Portal as, registered or not:
+ * those of teachers and directors (`teachers`) and of chaperones and drivers
+ * (`chaperones`).
+ */
+const EVENT_ADMIN_AUDIENCES: ScheduleAudience[] = ["teachers", "chaperones"];
+
+/**
  * The Portal's Schedule for a participant: "Моята програма" (their own
  * Audiences) and, unless they are a student, "Програма на учениците". Only
  * while the Schedule is `visible`; otherwise (or with no non-cancelled
  * registration for the event) a 404, the same for both.
+ *
+ * `asEventAdmin` (the caller holds `events:admin`) adds the teachers' and
+ * chaperones' Audiences to the caller's own, so an admin sees the adults'
+ * Portal even without a registration for the event.
  */
 export async function getPortalScheduleFn(
-  payload: { eventId: string; subject: string },
+  payload: { eventId: string; subject: string; asEventAdmin?: boolean },
   dependencies: PortalScheduleDependencies,
 ): Promise<PortalSchedule> {
   const registrations = (
     await dependencies.registrationRepository.listBySubject(payload.subject)
   ).filter((r) => r.eventId === payload.eventId);
-  const audiences = audiencesOf(registrations);
+  const audiences = [
+    ...new Set([
+      ...audiencesOf(registrations),
+      ...(payload.asEventAdmin ? EVENT_ADMIN_AUDIENCES : []),
+    ]),
+  ];
   if (audiences.length === 0) throw new ScheduleNotAvailableError();
 
   const event = await dependencies.eventRepository.get(payload.eventId);

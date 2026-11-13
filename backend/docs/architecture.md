@@ -1259,7 +1259,7 @@ answer `304` with no body to a matching `If-None-Match` (`http/etag.ts`).
 | `DELETE …/entries/:entryId` (withdraw), `POST …/entries/:entryId/restore`, `DELETE …/entries/:entryId/purge` (withdrawn only) | `schedule:admin` |
 | `GET …/schedule/entries/:entryId/history`: the entry's writes, newest first, with the actor's name and the changed fields (Owners as „Име — задача“; notes changes only for those who see the notes); body `{ history }`. Staff also get `updatedBy { subject, name }` on every entry of the Schedule | Staff (`requireUser` + use-case check; anyone else gets 403) |
 | `GET …/schedule/my-tasks`: the caller's own entries with their Task and `overlapsWith`, by date and time; withdrawn ones until their date passes; body `{ days }`, no envelope | Staff (`requireUser` + use-case check; anyone else, a juror included, gets 403) |
-| `GET /me/events/:eventId/schedule`: the Portal's Schedule, body `{ schedule: { tabs } }`; tab `mine` („Моята програма“, the caller's Audiences) and, unless the caller is a student, `students` („Програма на учениците“) | `requireUser` (own registration checked in the use-case: 404 `ScheduleNotAvailableError` without a non-cancelled registration for the event, or while the Schedule is not visible) |
+| `GET /me/events/:eventId/schedule`: the Portal's Schedule, body `{ schedule: { tabs } }`; tab `mine` („Моята програма“, the caller's Audiences) and, unless the caller is a student, `students` („Програма на учениците“) | `requireUser` (own registration checked in the use-case: 404 `ScheduleNotAvailableError` without a non-cancelled registration for the event — unless the caller holds `events:admin` — or while the Schedule is not visible) |
 | `GET …/schedule/locations` (with usage) | `schedule:admin` |
 | `POST …/schedule/locations`, `PATCH`/`DELETE …/schedule/locations/:locationId` | `schedule:admin` |
 | `GET …/schedule/copy-source?sourceEventId=`: the source event's live entries (withdrawn left out) with their Day labels, and its Locations | `schedule:admin` |
@@ -1270,13 +1270,16 @@ answer `304` with no body to a matching `If-None-Match` (`http/etag.ts`).
 from the `participationRole` of their non-cancelled registrations for the event
 (`cancelled_by_*` do not count, `waitlisted` does): student -> `students`,
 teacher and director -> `teachers`, parent -> `parents`, chaperone and driver ->
-`chaperones`; several registrations give the union. The projection takes
+`chaperones`; several registrations give the union. A caller with
+`events:admin` also gets `teachers` and `chaperones`, registered for the event
+or not, so an admin sees the adults' Portal (with „Програма на учениците“);
+still only while the Schedule is visible. The projection takes
 `{ kind: "audience", audiences }` (a juror is `["jury"]`), so the Portal gets
 only visible, non-hidden, in-period entries for those Audiences or for everyone,
 withdrawn ones struck through until their date passes, marks, and just
 `locationName` (never notes, Owners, Tasks or the Locations list).
 
-**Portal SPA** (`/me/$eventId/schedule`, `pages/PortalSchedulePage.tsx` +
+**Portal SPA** (`/me/$eventSlug/schedule`, `pages/PortalSchedulePage.tsx` +
 `pages/participant/PortalScheduleView.tsx`, data hook `usePortalSchedule` in
 `application/me.ts`): built in the registration page's own frame (heading,
 bordered card panel, Portal buttons), not with backoffice components. Tabs
