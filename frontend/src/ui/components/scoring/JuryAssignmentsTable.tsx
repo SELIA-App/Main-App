@@ -15,6 +15,24 @@ import { WarningHint } from "./WarningHint";
 
 const ALL_GROUPS = "Всички възрастови групи";
 
+/** Confirmed registrations in a category or age group: who came, who won't. */
+export interface RegistrationCounts {
+  registered: number;
+  arrived: number;
+  notComing: number;
+}
+
+/** „24 регистрирани · 18 дошли · 2 няма да дойдат“, muted. */
+function CountsLine({ counts }: { counts: RegistrationCounts | null }) {
+  if (!counts) return null;
+  return (
+    <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+      {counts.registered} регистрирани · {counts.arrived} дошли ·{" "}
+      {counts.notComing} няма да дойдат
+    </span>
+  );
+}
+
 export function JuryGroupingToggle({
   value,
   onChange,
@@ -83,6 +101,11 @@ interface TableProps {
   phaseName: (id: string | null) => string;
   /** Asks first; `label` says who and what, for the confirmation. */
   onRemove: (assignmentId: string, label: string) => void;
+  /**
+   * The registrations of a category (`subcategoryId` undefined) or of one of
+   * its age groups; null while they load.
+   */
+  counts: (categoryId: string, subcategoryId?: string) => RegistrationCounts | null;
 }
 
 /** The jury of one category: a heading row, then a row per age group. */
@@ -93,6 +116,7 @@ function CategoryRows({
   judgeWarning,
   phaseName,
   onRemove,
+  counts,
 }: Omit<TableProps, "categories"> & { category: { id: string; name: string } }) {
   const subcategories = useSubcategories(category.id);
   const order = (subcategories.data ?? []).map((s) => s.id);
@@ -111,11 +135,15 @@ function CategoryRows({
       <TableRow className="bg-muted/50 hover:bg-muted/50">
         <TableCell colSpan={2} className="font-semibold">
           {category.name}
+          <CountsLine counts={counts(category.id)} />
         </TableCell>
       </TableRow>
       {keys.map((key) => (
         <TableRow key={key ?? "all"}>
-          <TableCell className="w-56 align-top text-muted-foreground">{groupName(key)}</TableCell>
+          <TableCell className="w-56 align-top text-muted-foreground">
+            {groupName(key)}
+            {key !== null && <CountsLine counts={counts(category.id, key)} />}
+          </TableCell>
           <TableCell>
             <div className="flex flex-col items-start gap-1.5">
               {assignments

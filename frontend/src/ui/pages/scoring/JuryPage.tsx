@@ -3,6 +3,7 @@ import { FileUp, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useCategories } from "@/application/events";
+import { useParticipantRows } from "@/application/registrations";
 import {
   useAssignJury,
   useCreateJudge,
@@ -20,6 +21,7 @@ import { ImportJurorsDialog } from "@/ui/components/scoring/ImportJurorsDialog";
 import {
   JuryAssignmentsTable,
   JuryGroupingToggle,
+  type RegistrationCounts,
 } from "@/ui/components/scoring/JuryAssignmentsTable";
 import { useJuryGrouping } from "@/ui/hooks/useJuryGrouping";
 import { Button } from "@/ui/components/ui/button";
@@ -53,6 +55,7 @@ export function JuryPage() {
   const assignments = useJuryAssignments(eventId || undefined);
   const assignedJurors = useAssignedJurors(eventId || undefined);
   const phases = usePhases(eventId || undefined);
+  const participants = useParticipantRows(eventId || undefined);
   const assign = useAssignJury(eventId);
   const remove = useRemoveJury(eventId);
 
@@ -93,6 +96,40 @@ export function JuryPage() {
       return "Профилът няма роля „Жури“, затова не може да оценява. Дайте му ролята от „Система → Потребители с роли“ или премахнете разпределенията му.";
     };
   }, [assignedJurors.data]);
+
+  // Confirmed registrations only. Every participation counts in its own
+  // category (main and additional), its age group being that participation's;
+  // „дошли“ is the Registry's arrival, „няма да дойдат“ the mark that they won't.
+  const counts = useMemo(() => {
+    const rows = participants.data?.participants;
+    if (!rows) return () => null;
+    const map = new Map<string, RegistrationCounts>();
+    const add = (key: string, arrived: boolean, notComing: boolean) => {
+      const entry = map.get(key) ?? { registered: 0, arrived: 0, notComing: 0 };
+      entry.registered += 1;
+      if (arrived) entry.arrived += 1;
+      if (notComing) entry.notComing += 1;
+      map.set(key, entry);
+    };
+    for (const row of rows) {
+      if (row.basics.status !== "confirmed") continue;
+      const arrived = row.turnIn?.attended ?? false;
+      const notComing = row.turnIn?.willAttend === false;
+      for (const part of row.turnIn?.participations ?? []) {
+        if (!part.categoryId) continue;
+        add(part.categoryId, arrived, notComing);
+        if (part.subcategoryId) {
+          add(`${part.categoryId}/${part.subcategoryId}`, arrived, notComing);
+        }
+      }
+    }
+    return (categoryId: string, subcategoryId?: string): RegistrationCounts =>
+      map.get(subcategoryId ? `${categoryId}/${subcategoryId}` : categoryId) ?? {
+        registered: 0,
+        arrived: 0,
+        notComing: 0,
+      };
+  }, [participants.data]);
 
   const judgeOptions = useMemo(
     () =>
@@ -263,6 +300,7 @@ export function JuryPage() {
               judgeName={judgeName}
               judgeWarning={judgeWarning}
               phaseName={phaseName}
+              counts={counts}
               onRemove={(id, label) => setToRemove({ id, label })}
             />
           )}
