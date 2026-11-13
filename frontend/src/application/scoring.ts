@@ -11,6 +11,7 @@ import { mergeActivity, mergeBoardChanges } from "@/ui/lib/scoringBoard";
 import { type LiveStatus, useLiveChanges } from "./liveChanges";
 import { useCategories } from "./events";
 import { canScore, canWatchAllScoring, useMe } from "./me";
+import { refetchWhenOverdue } from "./polling";
 import { qk } from "./queryKeys";
 
 /** The jury member's scoring context for one registration (criteria + own values). */
@@ -79,6 +80,7 @@ export function useScoringOverview(eventId: string | undefined, enabled = true) 
     enabled: Boolean(eventId) && enabled,
     // The window opens/closes on its own; re-check now and then.
     refetchInterval: 60_000,
+    refetchOnWindowFocus: refetchWhenOverdue(60_000),
   });
 }
 

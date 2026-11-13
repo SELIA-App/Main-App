@@ -8,6 +8,7 @@ import type {
 } from "@/core/entities";
 import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
+import { refetchWhenOverdue } from "./polling";
 import { qk } from "./queryKeys";
 
 /** The stale-write message shown for a 409 on an entry. */
@@ -39,6 +40,7 @@ export function useMyTasks(eventId: string | undefined) {
     queryFn: () => gateways.schedule.myTasks(eventId!),
     enabled: Boolean(eventId),
     refetchInterval: 60_000,
+    refetchOnWindowFocus: refetchWhenOverdue(60_000),
   });
 }
 

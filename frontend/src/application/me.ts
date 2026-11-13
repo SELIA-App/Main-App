@@ -1,7 +1,8 @@
-import { STAFF_PERMISSIONS } from "@/core/entities/staff-permissions";
-import { useQuery } from "@tanstack/react-query";
 import type { Principal } from "@/core/entities";
+import { STAFF_PERMISSIONS } from "@/core/entities/staff-permissions";
 import { gateways } from "@/services/container";
+import { useQuery } from "@tanstack/react-query";
+import { refetchWhenOverdue } from "./polling";
 import { qk } from "./queryKeys";
 
 export function useMe(enabled = true) {
@@ -21,11 +22,14 @@ export function usePortalSchedule(
   eventId: string | undefined,
   { enabled = true, live = false }: { enabled?: boolean; live?: boolean } = {},
 ) {
+  const refetchInterval = live ? 30_000 : false;
   return useQuery({
     queryKey: qk.portalSchedule(eventId ?? ""),
     queryFn: () => gateways.me.getPortalSchedule(eventId!),
     enabled: Boolean(eventId) && enabled,
-    refetchInterval: live ? 30_000 : false,
+    refetchInterval,
+    refetchOnWindowFocus:
+      refetchInterval && refetchWhenOverdue(refetchInterval),
     retry: false,
   });
 }
@@ -73,7 +77,9 @@ export function isScoringAdmin(principal: Principal | undefined): boolean {
 }
 
 /** `scoring:coordinator`: every category read-only, groups, turned-in work. */
-export function isScoringCoordinator(principal: Principal | undefined): boolean {
+export function isScoringCoordinator(
+  principal: Principal | undefined,
+): boolean {
   return has(principal, "scoring:coordinator");
 }
 
@@ -88,7 +94,9 @@ export function canManageGroups(principal: Principal | undefined): boolean {
 }
 
 /** The certificates page: its own permission, or a scoring admin. */
-export function canManageCertificates(principal: Principal | undefined): boolean {
+export function canManageCertificates(
+  principal: Principal | undefined,
+): boolean {
   return has(principal, "scoring:certificates") || isScoringAdmin(principal);
 }
 
@@ -163,7 +171,9 @@ export function canEditSchedule(principal: Principal | undefined): boolean {
  * Adding and removing a person's additional participations: scoring admins,
  * coordinators and event admins.
  */
-export function canManageParticipations(principal: Principal | undefined): boolean {
+export function canManageParticipations(
+  principal: Principal | undefined,
+): boolean {
   return (
     isScoringAdmin(principal) ||
     isScoringCoordinator(principal) ||
@@ -172,7 +182,9 @@ export function canManageParticipations(principal: Principal | undefined): boole
 }
 
 /** Adding one is also for the Registry; removing it deletes scores, so it is not. */
-export function canAddParticipations(principal: Principal | undefined): boolean {
+export function canAddParticipations(
+  principal: Principal | undefined,
+): boolean {
   return (
     canManageParticipations(principal) ||
     has(principal, "accommodation:arrivals") ||

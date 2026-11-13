@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import type { LiveChangesDto } from "@/core/entities";
+import { refetchWhenOverdue } from "./polling";
 
 /** What a desk's page tells the poll about itself. */
 export interface LiveChangeOptions {
@@ -35,7 +36,7 @@ interface PollState {
  * a small endpoint for the rows changed since the last poll and hands them to
  * `apply`. The first poll has no `since` and brings every row once. Polling
  * pauses while the page is hidden (TanStack Query stops intervals in the
- * background). A poll whose `travelGroupsVersion` differs from the previous
+ * background); coming back after a missed turn polls at once. A poll whose `travelGroupsVersion` differs from the previous
  * one reloads the list: a group move or note is not a change of one row.
  */
 export function useLiveChanges<T>({
@@ -60,6 +61,7 @@ export function useLiveChanges<T>({
     queryKey,
     enabled,
     refetchInterval: LIVE_POLL_MS,
+    refetchOnWindowFocus: refetchWhenOverdue(LIVE_POLL_MS),
     staleTime: 0,
     // The previous poll's cursor and group fingerprint are this query's data.
     queryFn: async (): Promise<PollState> => {
