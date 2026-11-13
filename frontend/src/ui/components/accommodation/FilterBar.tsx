@@ -21,6 +21,12 @@ interface FilterBarProps {
    * like the whole set.
    */
   activeFilterCount?: number;
+  /**
+   * How many rows the filters leave and how many there are in all. While the
+   * search or a filter narrows the list, the bar says „Показани 12 от 600
+   * участници“ — also on a phone with the filters folded away.
+   */
+  resultCount?: { shown: number; total: number };
 }
 
 /**
@@ -41,6 +47,7 @@ export function FilterBar({
   children,
   onClear,
   activeFilterCount = 0,
+  resultCount,
 }: FilterBarProps) {
   const isMobile = useIsMobile();
   const [expanded, setExpanded] = useState(false);
@@ -115,6 +122,14 @@ export function FilterBar({
             ИЗЧИСТИ
           </Button>
         </div>
+      ) : null}
+
+      {resultCount && (activeFilterCount > 0 || search.trim() !== "") ? (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          Показани{" "}
+          <span className="font-semibold text-foreground">{resultCount.shown}</span>{" "}
+          от {resultCount.total} участници
+        </p>
       ) : null}
     </div>
   );

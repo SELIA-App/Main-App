@@ -435,6 +435,7 @@ export function RegistryPage() {
         activeFilterCount={
           countActiveFilters(filters) + (arrivalStatus ? 1 : 0)
         }
+        resultCount={{ shown: rows.length, total: sorted.length }}
         search={filters.search ?? ""}
         onSearchChange={(search) => setFilters((f) => ({ ...f, search }))}
         onClear={() => {
