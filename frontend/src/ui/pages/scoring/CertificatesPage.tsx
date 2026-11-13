@@ -19,8 +19,6 @@ import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
-import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
-import { Tabs } from "@/ui/components/ui/tabs";
 import { LeavingRing } from "@/ui/components/LeavingRing";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
 import { useIsMobile } from "@/ui/hooks/use-mobile";
@@ -418,7 +416,8 @@ export function CertificatesPage() {
         title="Сертификати"
         // On a phone beside the title; on a computer beside the count.
         badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
-        description="Списък за писане на сертификати: по един ред за всяко участие в категория, с класиране, училище и отметка за написан сертификат. В „Не ученици“ е сертификатът за участие на всеки, който не е ученик, без екипа и журито. „Всички“ събира всички сертификати за събитието."
+        descriptionAsInfo
+        description="Списък за писане на сертификати: по един ред за всяко участие в категория, с класиране, училище и отметка за написан сертификат. В „Не ученици“ е сертификатът за участие на всеки, който не е ученик, без екипа и журито. „Всички категории“ събира всички сертификати за събитието."
         actions={
           <div className="flex items-center gap-2">
             {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
@@ -429,21 +428,6 @@ export function CertificatesPage() {
         }
       />
 
-      {/* On a phone the tab is a dropdown in the filters instead. */}
-      {isMobile ? null : (
-        <Tabs value={tab} onValueChange={changeTab}>
-          <ModuleTabsList>
-            <ModuleTabsTrigger value={ALL}>Всички</ModuleTabsTrigger>
-            {tabs.map((t) => (
-              <ModuleTabsTrigger key={t.key} value={t.key}>
-                {t.label}
-              </ModuleTabsTrigger>
-            ))}
-            <ModuleTabsTrigger value={OTHERS}>Не ученици</ModuleTabsTrigger>
-          </ModuleTabsList>
-        </Tabs>
-      )}
-
       <FilterBar
         search={{
           value: filters.search ?? "",
@@ -451,18 +435,17 @@ export function CertificatesPage() {
           placeholder: "Търсене по ИД, име, град, училище, категория…",
         }}
       >
-        {isMobile ? (
-          <FilterSelect
-            label="Категория"
-            allLabel="Всички категории"
-            value={tab === ALL ? undefined : tab}
-            onChange={(id) => changeTab(id ?? ALL)}
-            options={[
-              ...tabs.map((t) => ({ value: t.key, label: t.label })),
-              { value: OTHERS, label: "Не ученици" },
-            ]}
-          />
-        ) : null}
+        {/* The list's category (or age group) comes first. */}
+        <FilterSelect
+          label="Категория"
+          allLabel="Всички категории"
+          value={tab === ALL ? undefined : tab}
+          onChange={(id) => changeTab(id ?? ALL)}
+          options={[
+            ...tabs.map((t) => ({ value: t.key, label: t.label })),
+            { value: OTHERS, label: "Не ученици" },
+          ]}
+        />
         {roles.length > 1 ? (
           <FilterSelect
             label="Роля"
