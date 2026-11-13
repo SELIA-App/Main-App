@@ -236,6 +236,19 @@ export interface ImportAutomaticScoresInput {
   rows: { code: string; points: string }[];
 }
 
+/**
+ * Body of `POST /events/:eventId/categories/:categoryId/turn-in`: everyone who
+ * came, turned in at once. The names are for the history; `count` is what the
+ * confirmation showed.
+ */
+export interface TurnInCategoryInput {
+  /** One age group; null: the whole category. */
+  subcategoryId: string | null;
+  categoryName: string;
+  subcategoryName: string | null;
+  count: number;
+}
+
 export type ImportScoresErrorKind =
   | "duplicateCode"
   | "invalidRow"

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, Plus, Save, Trash2, Undo2, Upload } from "lucide-react";
+import { ChevronRight, PackageCheck, Plus, Save, Trash2, Undo2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
   useAdminEvents,
@@ -32,6 +32,10 @@ import {
   IMPORT_AUTOMATIC_POINTS_TITLE,
   ImportScoresDialog,
 } from "@/ui/components/admin/ImportScoresDialog";
+import {
+  TURN_IN_CATEGORY_TITLE,
+  TurnInCategoryDialog,
+} from "@/ui/components/admin/TurnInCategoryDialog";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -95,6 +99,7 @@ function SetupForm({
   const setCurrentPhase = useSetCurrentPhase(eventId);
   const updatePhase = useUpdatePhase(eventId);
   const [importOpen, setImportOpen] = useState(false);
+  const [turnInOpen, setTurnInOpen] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, CategoryDraft>>({});
   const [openRows, setOpenRows] = useState<ReadonlySet<string>>(() => new Set());
   /** `undefined`: left as saved; `null`: „Без етап“. */
@@ -215,15 +220,32 @@ function SetupForm({
         title="Настройка"
         description="Настройте оценяването за всяка категория: параметри, етапи и критерии."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            className="gap-2"
-            onClick={() => setImportOpen(true)}
-          >
-            <Upload className="size-4" /> {IMPORT_AUTOMATIC_POINTS_TITLE}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload className="size-4" /> {IMPORT_AUTOMATIC_POINTS_TITLE}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => setTurnInOpen(true)}
+            >
+              <PackageCheck className="size-4" /> {TURN_IN_CATEGORY_TITLE}
+            </Button>
+          </div>
         }
+      />
+
+      <TurnInCategoryDialog
+        open={turnInOpen}
+        onOpenChange={setTurnInOpen}
+        eventId={eventId}
+        categories={categories.data ?? []}
       />
 
       <ImportScoresDialog

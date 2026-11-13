@@ -6,6 +6,7 @@ import type {
   ImportJurorsInput,
   JurorImportRow,
   NewAccountInput,
+  TurnInCategoryInput,
   CategoryGroupingInput,
   ScoreCriterion,
   UpdatePhaseInput,
@@ -283,6 +284,22 @@ export function useImportAutomaticScores(eventId: string) {
       gateways.scoringAdmin.importAutomaticScores(eventId, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["events", eventId, "results"] });
+      void qc.invalidateQueries({ queryKey: qk.scoringBoards });
+    },
+  });
+}
+
+/** Turns in everyone who came in a category or age group, in one request. */
+export function useTurnInCategory(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { categoryId: string; input: TurnInCategoryInput }) =>
+      gateways.scoringAdmin.turnInCategory(eventId, vars.categoryId, vars.input),
+    onSettled: () => {
+      // Also after a refusal: the counts in the dialog are read again.
+      void qc.invalidateQueries({ queryKey: qk.participantRows(eventId) });
+      void qc.invalidateQueries({ queryKey: qk.turnIns(eventId) });
+      void qc.invalidateQueries({ queryKey: ["events", eventId, "results"] });
       void qc.invalidateQueries({ queryKey: qk.scoringBoards });
     },
   });
