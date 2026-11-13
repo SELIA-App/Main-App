@@ -206,6 +206,10 @@ const STATUS_OPTIONS = {
 export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({ id: "code", individual: true, label: "Код", groups: BASICS, size: 90, value: (row) => row.basics.code }),
   text({ id: "name", individual: true, label: "Име", groups: BASICS, size: 240, value: (row) => row.basics.name }),
+  text({
+    id: "shortName", individual: true, label: "Имена със съкратено бащино", groups: BASICS, size: 220,
+    value: (row) => row.basics.shortName,
+  }),
   text({ id: "givenName", individual: true, label: "Собствено име", groups: BASICS, value: (row) => row.basics.givenName }),
   text({ id: "middleName", individual: true, label: "Бащино име", groups: BASICS, value: (row) => row.basics.middleName }),
   text({ id: "familyName", individual: true, label: "Фамилия", groups: BASICS, value: (row) => row.basics.familyName }),
@@ -228,6 +232,14 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row) => row.basics.additionalCategories?.map((c) => c.name).join(", ") || null,
   }),
   text({
+    // The main category first, then the additional ones in the order they were added.
+    id: "allCategories", label: "Категории (всички)", groups: BASICS, size: 220,
+    value: (row, context) => [
+      row.basics.categoryId ? context.categoryName(row.basics.categoryId) : null,
+      ...(row.basics.additionalCategories ?? []).map((category) => category.name),
+    ].filter(Boolean).join(", ") || null,
+  }),
+  text({
     id: "subcategory", label: "Група по клас", groups: BASICS, size: 140, groupable: true,
     value: (row, context) => (row.basics.subcategoryId ? context.subcategoryName(row.basics.subcategoryId) : null),
   }),
@@ -244,6 +256,11 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({
     id: "settlement", label: "Населено място", groups: BASICS, size: 150, groupable: true,
     value: (row) => row.basics.school?.settlement ?? row.basics.settlement,
+  }),
+  text({
+    // The city given on the form, whatever the school's.
+    id: "participantSettlement", label: "Населено място на участника", groups: BASICS, size: 150, groupable: true,
+    value: (row) => row.basics.settlement,
   }),
 
   text({ id: "phone", individual: true, label: "Телефон", groups: TRAVEL, size: 150, value: (row) => row.travel?.phone ?? null }),

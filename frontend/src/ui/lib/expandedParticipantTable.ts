@@ -98,6 +98,9 @@ export interface ExpandedTableView {
 /** Students, then the adults, each role in order and students by grade. */
 const BY_ROLE_AND_GRADE = [{ id: "roleGrade" }, { id: "grade" }];
 
+/** Printing order: by the participant's city, then school, then name. */
+const BY_CITY_SCHOOL_AND_NAME = [{ id: "participantSettlement" }, { id: "school" }, { id: "shortName" }];
+
 /**
  * Views prepared for the desks. Columns outside the viewer's field groups are
  * left out; a view grouped by a field the viewer cannot see is not offered.
@@ -144,6 +147,24 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
       columns: ["code", "name", "roleGrade", "settlement", "accommodation"],
       grouping: ["placement"],
       sorting: BY_ROLE_AND_GRADE,
+    },
+  },
+  {
+    id: "badges",
+    label: "Баджове",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "shortName", "role", "school", "participantSettlement", "category", "grade"],
+      sorting: BY_CITY_SCHOOL_AND_NAME,
+    },
+  },
+  {
+    id: "certificates",
+    label: "Грамоти и сертификати",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "shortName", "role", "school", "participantSettlement", "allCategories", "grade"],
+      sorting: BY_CITY_SCHOOL_AND_NAME,
     },
   },
 ];
