@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
+import { turnInCategoryFn } from "../../app/registration/turnInCategoryFn";
 import { setRegistrationTurnedInFn } from "../../app/registration/turnInFns";
 import { listTurnInChangesFn } from "../../app/shared/liveChangesFns";
 import type { ServerDependencies } from "../../bootstrap/create-server-dependencies";
@@ -8,9 +9,11 @@ import {
   registrationResponseSchema,
   setTurnedInSchema,
   toRegistrationResponse,
+  turnInCategoryResultSchema,
+  turnInCategorySchema,
   turnInChangesSchema,
 } from "../../core";
-import { requireAnyScope } from "../middleware/auth-middleware";
+import { requireAnyScope, requireScopes } from "../middleware/auth-middleware";
 import {
   bearer,
   envelope,
@@ -105,6 +108,57 @@ export function turnInRoutes(dependencies: ServerDependencies) {
         return c.json({
           registration: toRegistrationResponse(result.registration),
         });
+      },
+    )
+    .post(
+      "/events/:eventId/categories/:categoryId/turn-in",
+      describeRoute({
+        tags: [Tags.turnIn],
+        summary: "Turn in everyone who came in a category or age group",
+        description:
+          "Turns in, in one step, every active registration with a participation in the category (main or additional), in `subcategoryId` when given, whom the Registry has marked as arrived and who is not marked „Няма да дойде“. In a group category it turns in each Participant group whose members all came and skips anyone without a group; there `subcategoryId` must be null (409). All or nothing: refused (409) if anything in the category or age group is turned in already, if no one is left to turn in, or if the number differs from `count` (what the confirmation showed). `categoryName` and `subcategoryName` are for the history, which keeps the body. Requires `scoring:admin`.",
+        security: bearer,
+        parameters: [
+          pathParam("eventId", "Event id."),
+          pathParam("categoryId", "Category id."),
+        ],
+        responses: {
+          200: jsonResponse("How many were turned in", turnInCategoryResultSchema),
+          400: errors[400](),
+          401: errors[401](),
+          403: errors[403](),
+          404: errors[404]("Category or age group"),
+          409: errors[409]("Something turned in already, no one who came, a changed count, or an age group of a group category"),
+        },
+      }),
+      requireScopes("scoring:admin"),
+      validateJson(turnInCategorySchema, "Невалидни данни за отбелязване"),
+      async (c) => {
+        const body = c.req.valid("json");
+        const actorSubject = c.get("principal").subject;
+        // „Nothing turned in yet“ is checked and written in one go.
+        const result = await dependencies.unitOfWork.run(
+          (scope) =>
+            turnInCategoryFn(
+              {
+                eventId: c.req.param("eventId"),
+                categoryId: c.req.param("categoryId"),
+                subcategoryId: body.subcategoryId,
+                count: body.count,
+                actorSubject,
+              },
+              scope,
+            ),
+          { isolationLevel: "serializable" },
+        );
+        for (const registrationId of result.registrationIds) {
+          dependencies.scoringActivityLog.scoringChanged({
+            registrationId,
+            kind: "turned_in",
+            actorSubject,
+          });
+        }
+        return c.json({ turnedIn: result.turnedIn });
       },
     );
 }

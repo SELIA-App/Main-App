@@ -48,14 +48,16 @@ export type AuditObjectSpec =
   | { kind: AuditObjectKind; param: string }
   | { kind: AuditObjectKind; bodyId: string }
   | { kind: AuditObjectKind; bodyIds: string; field?: string }
-  | { bodyName: string[] };
+  /** `separator` joins the fields (default: a space). */
+  | { bodyName: string[]; separator?: string };
 
 /**
  * A write whose body lists several things worth reading one per line in the
  * history, resolved to names: jury assignments (who → category · subcategory ·
- * phase), or the jurors added from a CSV (new and existing accounts).
+ * phase), the jurors added from a CSV (new and existing accounts), or a
+ * category turned in at once (its age group and how many were turned in).
  */
-export type AuditDetailsKind = "juryAssignments" | "jurorImport";
+export type AuditDetailsKind = "juryAssignments" | "jurorImport" | "categoryTurnIn";
 
 interface AuditAction {
   module: AuditModule;
@@ -450,6 +452,13 @@ export const AUDIT_ACTIONS: Record<string, AuditAction> = {
     object: participant,
   },
   "PATCH /registrations/:id/turn-in": { module: "scoring", object: registration },
+  // A whole category (or age group) turned in at once: its names and how many
+  // were confirmed are in the body.
+  "POST /events/:eventId/categories/:categoryId/turn-in": {
+    module: "scoring",
+    object: { bodyName: ["categoryName", "subcategoryName"], separator: " · " },
+    details: "categoryTurnIn",
+  },
   "PATCH /registrations/:id/certificate": { module: "scoring", object: registration },
   // An additional participation of a person; its category is in the body, or,
   // for a removal, in the participation id.

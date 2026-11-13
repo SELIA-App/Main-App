@@ -87,7 +87,7 @@ function objectRefOf(entry: AuditEntry): ObjectRef | null {
   if ("bodyName" in spec) {
     const text = spec.bodyName
       .flatMap((field) => asString(body[field]) ?? [])
-      .join(" ");
+      .join(spec.separator ?? " ");
     return text ? { text } : null;
   }
   const listed = "bodyIds" in spec ? body[spec.bodyIds] : undefined;
@@ -114,7 +114,8 @@ type DetailsRef =
         phaseId?: string;
       }[];
     }
-  | { kind: "jurorImport"; created: string[]; existing: string[] };
+  | { kind: "jurorImport"; created: string[]; existing: string[] }
+  | { kind: "categoryTurnIn"; subcategoryName?: string; count?: number };
 
 function detailsRefOf(entry: AuditEntry): DetailsRef | null {
   const body = bodyOf(entry);
@@ -141,6 +142,12 @@ function detailsRefOf(entry: AuditEntry): DetailsRef | null {
         existing: (Array.isArray(body.existing) ? body.existing : []).flatMap(
           (id) => asString(id) ?? [],
         ),
+      };
+    case "categoryTurnIn":
+      return {
+        kind: "categoryTurnIn",
+        subcategoryName: asString(body.subcategoryName),
+        count: typeof body.count === "number" ? body.count : undefined,
       };
     default:
       return null;
@@ -196,7 +203,9 @@ export async function resolveAuditNames(
   const accountsInDetails = [...details.values()].flatMap((ref) =>
     ref.kind === "juryAssignments"
       ? ref.assignments.map((a) => a.jurySubject)
-      : ref.existing,
+      : ref.kind === "jurorImport"
+        ? ref.existing
+        : [],
   );
   const idsOf = (kind: AuditObjectKind) =>
     [...refs.values()].flatMap((ref) =>
@@ -353,7 +362,12 @@ export async function resolveAuditNames(
 
   const accountName = (id: string) => accountNames.get(id) ?? id;
   const linesOf = (ref: DetailsRef): string[] =>
-    ref.kind === "juryAssignments"
+    ref.kind === "categoryTurnIn"
+      ? [
+          ref.subcategoryName ?? "Всички възрастови групи",
+          `Отбелязани като предадени: ${ref.count ?? "—"}`,
+        ]
+      : ref.kind === "juryAssignments"
       ? ref.assignments.map((a) =>
           [
             `${a.jurySubject ? accountName(a.jurySubject) : "—"} → ${

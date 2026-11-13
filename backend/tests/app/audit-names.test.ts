@@ -311,6 +311,30 @@ describe("audit object names, one per kind", () => {
     ]);
   });
 
+  test("a category turned in at once: its names, age group and count", async () => {
+    const whole = auditEntry({
+      method: "POST",
+      route: "/events/:eventId/categories/:categoryId/turn-in",
+      params: { eventId: "e1", categoryId: "cat-1" },
+      body: { subcategoryId: null, categoryName: "Математика", subcategoryName: null, count: 12 },
+    });
+    const one = auditEntry({
+      method: "POST",
+      route: "/events/:eventId/categories/:categoryId/turn-in",
+      params: { eventId: "e1", categoryId: "cat-1" },
+      body: { subcategoryId: "sub-1", categoryName: "Математика", subcategoryName: "5–7 клас", count: 3 },
+    });
+    const { dependencies } = auditNameDependencies(rows);
+    const { objectNames, objectDetails } = await resolveAuditNames([whole, one], dependencies);
+    expect(objectNames.get(whole.id)).toBe("Математика");
+    expect(objectDetails.get(whole.id)).toEqual([
+      "Всички възрастови групи",
+      "Отбелязани като предадени: 12",
+    ]);
+    expect(objectNames.get(one.id)).toBe("Математика · 5–7 клас");
+    expect(objectDetails.get(one.id)).toEqual(["5–7 клас", "Отбелязани като предадени: 3"]);
+  });
+
   test("other writes have no details", async () => {
     const entry = auditEntry({ method: "PATCH", route: "/schools/:id", params: { id: "sch-1" } });
     const { dependencies } = auditNameDependencies(rows);
