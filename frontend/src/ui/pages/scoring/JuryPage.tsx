@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FileUp, UserPlus } from "lucide-react";
+import { ChevronDown, FileUp, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useSubcategories } from "@/application/categories";
 import { useCategories } from "@/application/events";
@@ -65,6 +65,8 @@ export function JuryPage() {
   /** The new juror's form, started from what the search was; null when closed. */
   const [creating, setCreating] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  /** On a phone the form is folded until opened; wider screens always show it. */
+  const [formOpen, setFormOpen] = useState(false);
   const createJudge = useCreateJudge();
   const [categoryId, setCategoryId] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(ALL);
@@ -180,20 +182,41 @@ export function JuryPage() {
         title="Жури"
         description="Разпределете журито към категориите, възрастовите групи и етапите, които ще оценява."
         actions={
-          <Button variant="outline" onClick={() => setImporting(true)}>
+          // Not on a phone: the CSV import is desk work.
+          <Button
+            variant="outline"
+            className="max-sm:hidden"
+            onClick={() => setImporting(true)}
+          >
             <FileUp /> Добави много от CSV
           </Button>
         }
       />
 
       <Card>
-        <CardContent className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+        <CardHeader className="sm:hidden">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-2 text-left"
+            aria-expanded={formOpen}
+            aria-controls="jury-assign-form"
+            onClick={() => setFormOpen((open) => !open)}
+          >
+            <CardTitle className="text-base">Разпредели жури</CardTitle>
+            <ChevronDown
+              className={`size-4 shrink-0 transition-transform ${formOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+        </CardHeader>
+        <CardContent
+          id="jury-assign-form"
+          className={`${formOpen ? "" : "max-sm:hidden"} grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]`}>
           <Field label="Член на журито">
             <Combobox
               value={judge}
               onChange={setJudge}
               className="w-full"
-              popoverClassName="w-80"
+              popoverClassName="w-80 max-w-[calc(100vw-2rem)]"
               placeholder={judges.isLoading ? "Зареждане…" : "Изберете жури"}
               searchPlaceholder="Търсене на член на журито…"
               options={judgeOptions}
@@ -279,9 +302,10 @@ export function JuryPage() {
       </Card>
 
       <Card>
-        <CardHeader>
+        {/* On a phone the grouping toggle goes under the title. */}
+        <CardHeader className="max-sm:grid-cols-1!">
           <CardTitle className="text-base">Разпределения</CardTitle>
-          <CardAction>
+          <CardAction className="max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-2 max-sm:justify-self-start">
             <JuryGroupingToggle value={grouping} onChange={setGrouping} />
           </CardAction>
         </CardHeader>

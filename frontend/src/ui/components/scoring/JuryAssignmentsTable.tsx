@@ -15,6 +15,12 @@ import { WarningHint } from "./WarningHint";
 
 const ALL_GROUPS = "Всички възрастови групи";
 
+// On a phone each row stacks: its heading cell above its chips, full width,
+// wrapping instead of scrolling sideways; the column headings are left out.
+const STACKED_ROW = "max-sm:flex max-sm:flex-col max-sm:py-1";
+const STACKED_CELL = "whitespace-normal max-sm:w-full max-sm:px-4";
+const STACKED_HEADER = "max-sm:hidden";
+
 /** Confirmed registrations in a category or age group: who came, who won't. */
 export interface RegistrationCounts {
   registered: number;
@@ -133,18 +139,18 @@ function CategoryRows({
   return (
     <>
       <TableRow className="bg-muted/50 hover:bg-muted/50">
-        <TableCell colSpan={2} className="font-semibold">
+        <TableCell colSpan={2} className={`font-semibold ${STACKED_CELL}`}>
           {category.name}
           <CountsLine counts={counts(category.id)} />
         </TableCell>
       </TableRow>
       {keys.map((key) => (
-        <TableRow key={key ?? "all"}>
-          <TableCell className="w-56 align-top text-muted-foreground">
+        <TableRow key={key ?? "all"} className={STACKED_ROW}>
+          <TableCell className={`align-top text-muted-foreground sm:w-56 ${STACKED_CELL}`}>
             {groupName(key)}
             {key !== null && <CountsLine counts={counts(category.id, key)} />}
           </TableCell>
-          <TableCell>
+          <TableCell className={STACKED_CELL}>
             <div className="flex flex-col items-start gap-1.5">
               {assignments
                 .filter((a) => a.subcategoryId === key)
@@ -221,7 +227,7 @@ export function JuryAssignmentsTable({
       .map((id) => categories.find((c) => c.id === id) ?? { id, name: "Категория" });
     return (
       <Table>
-        <TableHeader>
+        <TableHeader className={STACKED_HEADER}>
           <TableRow>
             <TableHead>Възрастова група</TableHead>
             <TableHead>Жури</TableHead>
@@ -247,7 +253,7 @@ export function JuryAssignmentsTable({
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? "—";
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className={STACKED_HEADER}>
         <TableRow>
           <TableHead>Член на журито</TableHead>
           <TableHead>Оценява</TableHead>
@@ -255,8 +261,8 @@ export function JuryAssignmentsTable({
       </TableHeader>
       <TableBody>
         {judges.map((subject) => (
-          <TableRow key={subject}>
-            <TableCell className="w-56 align-top font-medium">
+          <TableRow key={subject} className={STACKED_ROW}>
+            <TableCell className={`align-top font-medium sm:w-56 ${STACKED_CELL}`}>
               <span className="inline-flex items-center gap-1.5">
                 {judgeName(subject)}
                 {judgeWarning(subject) && (
@@ -264,7 +270,7 @@ export function JuryAssignmentsTable({
                 )}
               </span>
             </TableCell>
-            <TableCell>
+            <TableCell className={STACKED_CELL}>
               <div className="flex flex-col items-start gap-1.5">
                 {assignments
                   .filter((a) => a.jurySubject === subject)
