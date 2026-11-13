@@ -12,8 +12,8 @@ same configuration over the opener's own list.
 ## Decisions
 
 - **The URL is the saved state.** `expanded` holds `{ v, columns, widths,
-  search, filters, includeCancelled, sorting, grouping, groupOrder, collapsed,
-  highlight, studentsOnly, compared }`. Only what
+  search, filters, sorting, grouping, groupOrder, collapsed, highlight,
+  studentsOnly, compared }`. Only what
   differs from the default view is written, so a plain table has a short link.
   Bookmarks, Back/Forward and refresh all work because nothing is kept anywhere
   else. The simple table keeps its own parameters, and closing the expanded
@@ -23,6 +23,12 @@ same configuration over the opener's own list.
   dropped. Cancelled registrations are included only for the `admin` group.
   Whatever is dropped or unreadable falls back to the default and is explained
   in a notice. A different `v` restores what is compatible.
+- **Cancelled registrations are left out by an ordinary filter.** The table
+  starts with the condition „Статус е някое от Потвърдена, В изчакване“.
+  Removing or widening it lets cancelled registrations through; they are loaded
+  only when the status conditions may admit them. Version 1 links had a
+  separate `includeCancelled` switch instead; they are read with that condition
+  added unless they included the cancelled registrations.
 - **One column catalog** (`frontend/src/ui/lib/participantColumns.ts`). Each
   column has a stable id (links refer to it), its field groups, a type that
   decides its filter operators, and a `value` for filtering, sorting and

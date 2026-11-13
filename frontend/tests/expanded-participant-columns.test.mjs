@@ -37,7 +37,7 @@ import {
 
 const organizer = listFor(GROUPS.organizer);
 const logistics = listFor(GROUPS.logistics);
-const DEFAULT_HEADERS = renderExpandedTable({ v: 1 }, organizer).headers;
+const DEFAULT_HEADERS = renderExpandedTable({ v: 2 }, organizer).headers;
 
 async function expandedRouter(url = `${PARTICIPANTS_PATH}?search=Мария&filter=confirmed`) {
   const router = await participantsRouter(url);
@@ -86,7 +86,7 @@ test('every field the viewer may see is selectable, and nothing else', () => {
   );
 
   // Every available column can be shown and reads the viewer's rows.
-  const all = renderExpandedTable({ v: 1, columns: organizerIds }, organizer);
+  const all = renderExpandedTable({ v: 2, columns: organizerIds }, organizer);
   assert.equal(all.headers.length, organizerIds.length);
   assert.deepEqual(all.notices, []);
   const email = all.headers.indexOf('Имейл');
@@ -122,10 +122,10 @@ test('shown, reordered and resized columns round-trip through the URL, refresh a
 test('only settings that differ from the defaults are written to the URL', async () => {
   const router = await expandedRouter();
   await changeSettings(router, organizer, (settings) => setColumnShown(setColumnShown(settings, 'email', true), 'email', false));
-  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  assert.deepEqual(searchOf(router).expanded, { v: 2 });
   await changeSettings(router, organizer, (settings) => setColumnShown(settings, 'code', false));
   assert.deepEqual(searchOf(router).expanded, {
-    v: 1,
+    v: 2,
     columns: defaultSettings(availableColumns(GROUPS.organizer)).columns.filter((id) => id !== 'code'),
   });
 });
@@ -142,7 +142,7 @@ test('reset restores the defaults, and closing keeps the simple table unchanged'
   assert.notDeepEqual(shown(router).headers, DEFAULT_HEADERS);
 
   await changeSettings(router, organizer, () => defaultSettings(availableColumns(GROUPS.organizer)));
-  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  assert.deepEqual(searchOf(router).expanded, { v: 2 });
   assert.deepEqual(shown(router).headers, DEFAULT_HEADERS);
 
   await changeSettings(router, organizer, (settings) => setColumnShown(settings, 'email', true));
@@ -214,7 +214,7 @@ test('the first change to a recovered view writes a clean configuration', async 
     `${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"columns":["email","name","bogus"],"filters":[]}')}`,
   );
   await changeSettings(router, logistics, (settings) => setColumnShown(settings, 'phone', true));
-  assert.deepEqual(searchOf(router).expanded, { v: 1, columns: ['name', 'phone'] });
+  assert.deepEqual(searchOf(router).expanded, { v: 2, columns: ['name', 'phone'] });
   assert.deepEqual(shown(router, logistics).notices, []);
 });
 
@@ -278,13 +278,12 @@ test('badges, awards and certificates list short names by the participant\'s cit
   const view = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === 'badgesCertificates').config, list);
 
   assert.deepEqual(view.headers, [
-    'Код', 'Имена със съкратено бащино', 'Роля', 'Училище', 'Населено място на участника', 'Категория',
-    'Категории (всички)', 'Клас',
+    'Код', 'Имена със съкратено бащино', 'Училище', 'Клас', 'Роля', 'Населено място на участника',
+    'Категории (всички)',
   ]);
   // Враца before София; in София ПМГ Враца before СМГ; in СМГ Ана before Мария.
   assert.deepEqual(view.codes, ['A02', 'A03', 'A04', 'A01']);
   const maria = view.rows[view.codes.indexOf('A01')];
-  assert.equal(maria[5], context.categoryName('cat-math'));
   assert.equal(maria[6], `${context.categoryName('cat-math')}, Информатика`);
 });
 
@@ -309,7 +308,7 @@ test('role and grade share a cell; prepared views list students by grade, then t
 
 test('who still awaits a bus or a hotel can be filtered', () => {
   const awaiting = (field) => renderExpandedTable(
-    { v: 1, filters: { join: 'and', items: [{ field, op: 'isTrue' }] } },
+    { v: 2, filters: { join: 'and', items: [{ field, op: 'isTrue' }] } },
     organizer,
   ).codes;
   // A04 travels from Plovdiv with no bus, and their travel group has no hotel.

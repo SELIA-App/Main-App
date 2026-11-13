@@ -20,7 +20,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  isCancelledRegistrationStatus,
   type FieldGroup,
   type ParticipantListDto,
   type ParticipantTableReport,
@@ -42,7 +41,7 @@ import { useSidebar } from "@/ui/components/ui/sidebar-context";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
 import {
   availableViews,
-  canIncludeCancelled,
+  needsCancelledRegistrations,
   currentView,
   defaultSettings,
   expandedTableConfig,
@@ -74,7 +73,6 @@ import {
   OPERATOR_LABELS,
   countConditions,
   defaultCondition,
-  describeFilterNode,
   emptyFilter,
   isCompleteCondition,
   isFilterGroup,
@@ -210,11 +208,9 @@ export function ExpandedParticipantsView({
   const [dismissedNotices, setDismissedNotices] = useState<unknown>(null);
   const save = (next: ExpandedTableSettings) => onChange(expandedTableConfig(next, available));
 
-  const source = settings.includeCancelled ? withCancelled : list;
-  const total = useMemo(
-    () => source?.participants.filter((row) => settings.includeCancelled || !isCancelledRegistrationStatus(row.basics.status)).length ?? 0,
-    [source, settings.includeCancelled],
-  );
+  const withCancelledShown = needsCancelledRegistrations(settings, groups ?? []);
+  const source = withCancelledShown ? withCancelled : list;
+  const total = source?.participants.length ?? 0;
   const options = useMemo(
     () => source && expandedTableOptions({ rows: source.participants, available, settings, context }),
     [source, available, settings, context],
@@ -247,7 +243,7 @@ export function ExpandedParticipantsView({
     [settings.highlight, settings.studentsOnly, settings.grouping, settings.compared, tableGroups, shown, context],
   );
   const narrowed = Boolean(settings.search.trim()) || settings.filters.items.length > 0;
-  const registrations = settings.includeCancelled ? "регистрации" : "активни регистрации";
+  const registrations = withCancelledShown ? "регистрации" : "активни регистрации";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -255,7 +251,7 @@ export function ExpandedParticipantsView({
         <h1 className="text-xl font-extrabold tracking-tight">Участници</h1>
         {options && !error && (
           <p aria-live="polite" className="text-sm text-muted-foreground">
-            {narrowed ? (
+            {options.data.length < total ? (
               <>
                 <span className="font-semibold text-foreground">{options.data.length}</span> от {total} {registrations}
               </>
@@ -274,6 +270,7 @@ export function ExpandedParticipantsView({
                 groups={list.groups}
                 available={available}
                 filter={settings.filters}
+                start={defaultSettings(available).filters}
                 onApply={(filters) => save({ ...settings, filters })}
               />
               <SortEditor
@@ -294,15 +291,6 @@ export function ExpandedParticipantsView({
               />
               <HighlightPicker shown={shown} settings={settings} onChange={save} />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
-              {canIncludeCancelled(list.groups) && (
-                <label className="flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium">
-                  <Checkbox
-                    checked={settings.includeCancelled}
-                    onCheckedChange={(checked) => save({ ...settings, includeCancelled: checked === true })}
-                  />
-                  Включи отказаните
-                </label>
-              )}
               <ViewPicker groups={list.groups} available={available} settings={settings} onChange={save} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -339,14 +327,6 @@ export function ExpandedParticipantsView({
           )}
         </div>
       </div>
-
-      {list && narrowed && (
-        <ActiveConditions
-          settings={settings}
-          available={available}
-          onChange={save}
-        />
-      )}
 
       {list && notices.length > 0 && dismissedNotices !== param && (
         <div
@@ -390,14 +370,14 @@ export function ExpandedParticipantsView({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => save({ ...settings, search: "", filters: emptyFilter() })}
+                onClick={() => save({ ...settings, search: "", filters: defaultSettings(available).filters })}
               >
                 Изчисти търсенето и филтрите
               </Button>
             </div>
           ) : (
             <p className="p-6 text-sm text-muted-foreground">
-              {settings.includeCancelled ? "Няма регистрации за това събитие." : "Няма активни регистрации за това събитие."}
+              {withCancelledShown ? "Няма регистрации за това събитие." : "Няма активни регистрации за това събитие."}
             </p>
           )
         ) : (
@@ -461,64 +441,6 @@ function SearchBox({ value, onCommit }: { value: string; onCommit: (search: stri
         className="h-8 w-64 pl-8"
       />
     </div>
-  );
-}
-
-/** The search, the outermost filter conditions, the grouping levels and the sort criteria, each removable. */
-function ActiveConditions({
-  settings,
-  available,
-  onChange,
-}: {
-  settings: ExpandedTableSettings;
-  available: ParticipantColumn[];
-  onChange: (settings: ExpandedTableSettings) => void;
-}) {
-  const { filters } = settings;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Активни търсене и филтри" role="group">
-      {settings.search.trim() && (
-        <Chip label={`Търсене: „${settings.search.trim()}“`} onRemove={() => onChange({ ...settings, search: "" })} />
-      )}
-      {filters.items.length > 0 && (
-        <span className="text-muted-foreground">
-          {filters.join === "and" ? "Отговарят на всички условия:" : "Отговарят на поне едно условие:"}
-        </span>
-      )}
-      {filters.items.map((item, index) => (
-        <Chip
-          key={index}
-          label={describeFilterNode(item, available)}
-          onRemove={() =>
-            onChange({ ...settings, filters: { ...filters, items: filters.items.filter((_, other) => other !== index) } })}
-        />
-      ))}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="h-7 px-2"
-        onClick={() => onChange({ ...settings, search: "", filters: emptyFilter() })}
-      >
-        Изчисти всички
-      </Button>
-    </div>
-  );
-}
-
-function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-full border bg-muted/50 py-0.5 pr-1 pl-3">
-      <span className="truncate" title={label}>{label}</span>
-      <button
-        type="button"
-        aria-label={`Премахни ${label}`}
-        onClick={onRemove}
-        className="rounded-full p-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <X className="size-3.5" />
-      </button>
-    </span>
   );
 }
 
@@ -831,11 +753,14 @@ function FilterEditor({
   groups,
   available,
   filter,
+  start,
   onApply,
 }: {
   groups: readonly FieldGroup[];
   available: ParticipantColumn[];
   filter: FilterGroup;
+  /** The filter the table starts with, which leaves the cancelled registrations out. */
+  start: FilterGroup;
   onApply: (filter: FilterGroup) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -868,6 +793,9 @@ function FilterEditor({
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(emptyFilter())}>
             Изчисти условията
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(start)}>
+            Към началните условия
           </Button>
           <Button type="button" size="sm" onClick={() => onOpenChange(false)}>
             Приложи

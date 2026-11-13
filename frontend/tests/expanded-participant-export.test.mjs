@@ -10,6 +10,7 @@ import {
   participantsRouter,
   renderExpandedTable,
   searchOf,
+  activeConfig,
 } from './fixtures/expanded-participant-table.mjs';
 
 const organizer = listFor(GROUPS.organizer);
@@ -18,7 +19,7 @@ const logistics = listFor(GROUPS.logistics);
 const and = (...items) => ({ join: 'and', items });
 const where = (field, op, value) => (value === undefined ? { field, op } : { field, op, value });
 
-const view = (config, list = organizer) => renderExpandedTable({ v: 1, ...config }, list);
+const view = (config, list = organizer) => renderExpandedTable({ v: 2, ...activeConfig(config) }, list);
 
 /** The CSV as a spreadsheet opens it: rows of unquoted cells. */
 const csvRows = (csv) => csv.split('\r\n').map((line) => line.slice(1, -1).split('","'));
@@ -91,16 +92,16 @@ test('nested groups keep their levels in the Excel export', () => {
   );
 });
 
-test('exports follow the cancelled-registrations setting and never exceed the viewer’s field groups', () => {
+test('exports follow the status filter and never exceed the viewer’s field groups', () => {
   assert.deepEqual(rowCodes(view({ columns: ['code'] }).report), ['A01', 'A02', 'A03', 'A04', 'A05']);
-  const withCancelled = view({ columns: ['code', 'status', 'cancellationReason'], includeCancelled: true });
+  const withCancelled = view({ columns: ['code', 'status', 'cancellationReason'], withCancelled: true });
   assert.deepEqual(csvRows(withCancelled.csv).slice(-2), [
     ['C01', 'Отказана от участника', ''],
     ['C02', 'Отказана от администратор', 'Двойна регистрация'],
   ]);
 
   // A link made by an organizer, opened by a logistics desk.
-  const shared = view({ columns: ['code', 'email', 'phone', 'cancellationReason'], includeCancelled: true }, logistics);
+  const shared = view({ columns: ['code', 'email', 'phone', 'cancellationReason'], withCancelled: true }, logistics);
   assert.deepEqual(csvRows(shared.csv)[0], ['Код', 'Телефон']);
   assert.deepEqual(rowCodes(shared.report), ['A01', 'A02', 'A03', 'A04', 'A05']);
   assert.ok(!shared.csv.includes('@example.com'));
@@ -115,7 +116,7 @@ test('a saved view, configured step by step and reloaded, exports the same CSV a
   await changeSettings(router, organizer, (settings) => setColumnShown(settings, 'arrived', true));
   await changeSettings(router, organizer, (settings) => ({
     ...settings,
-    filters: and(where('role', 'anyOf', ['student'])),
+    filters: and(...settings.filters.items, where('role', 'anyOf', ['student'])),
   }));
   await changeSettings(router, organizer, (settings) => ({ ...settings, sorting: [{ id: 'grade', desc: true }] }));
   await changeSettings(router, organizer, (settings) => ({ ...settings, grouping: ['school'], collapsed: [['ПМГ Враца']] }));

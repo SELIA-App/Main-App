@@ -19,6 +19,7 @@ import {
   renderExpandedTable,
   rows,
   searchOf,
+  activeConfig,
 } from './fixtures/expanded-participant-table.mjs';
 
 const organizer = listFor(GROUPS.organizer);
@@ -26,7 +27,7 @@ const logistics = listFor(GROUPS.logistics);
 const DEFAULT_COLUMNS = defaultSettings(availableColumns(GROUPS.organizer)).columns;
 const WITH_ARRIVED = [...DEFAULT_COLUMNS, 'arrived'];
 
-const view = (config, list = organizer) => renderExpandedTable({ v: 1, ...config }, list);
+const view = (config, list = organizer) => renderExpandedTable({ v: 2, ...activeConfig(config) }, list);
 
 async function expandedRouter() {
   const router = await participantsRouter(`${PARTICIPANTS_PATH}?search=Мария&filter=confirmed`);
@@ -112,7 +113,7 @@ test('search and filters decide group membership and totals', () => {
   ]);
   assert.equal(filtered.total, 'Общо: 3 · Дошъл на място: 1');
   assert.deepEqual(view({ grouping: ['school'], search: 'Враца' }).lines, ['- Училище: ПМГ Враца, Враца · 2', '  A02', '  A04']);
-  assert.deepEqual(view({ grouping: ['status'], includeCancelled: true }).lines.filter((line) => line.startsWith('-')), [
+  assert.deepEqual(view({ grouping: ['status'], withCancelled: true }).lines.filter((line) => line.startsWith('-')), [
     '- Статус: Потвърдена · 4',
     '- Статус: В изчакване · 1',
     '- Статус: Отказана от участника · 1',
@@ -141,7 +142,7 @@ test('grouping and collapsed groups survive sharing, refresh and Back/Forward; r
   await changeSettings(router, organizer, (settings) => ({ ...settings, collapsed: toggleCollapsed(settings.collapsed, [null]) }));
 
   const expected = shown(router).lines;
-  assert.deepEqual(searchOf(router).expanded, { v: 1, grouping: ['school', 'role'], collapsed: [['school-smg'], [null]] });
+  assert.deepEqual(searchOf(router).expanded, { v: 2, grouping: ['school', 'role'], collapsed: [['school-smg'], [null]] });
   assert.deepEqual(expected.filter((line) => !line.startsWith(' ')), [
     '- Училище: ПМГ Враца, Враца · Роля: Ученик · 2', '+ Училище: СМГ, София · 2', '+ Училище: не е попълнено · Роля: Придружител · 1',
   ]);
@@ -158,7 +159,7 @@ test('grouping and collapsed groups survive sharing, refresh and Back/Forward; r
   assert.deepEqual(shown(router).lines, expected);
 
   await changeSettings(router, organizer, () => defaultSettings(availableColumns(GROUPS.organizer)));
-  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  assert.deepEqual(searchOf(router).expanded, { v: 2 });
   await changeSettings(router, organizer, (settings) => ({ ...settings, grouping: ['role'] }));
   await navigateSearch(router, closeExpandedTable);
   assert.deepEqual(searchOf(router), simple);
@@ -278,5 +279,5 @@ test('a count order is kept in the link only for a grouped level', () => {
   assert.equal(table.notices.length, 1);
   assert.deepEqual(table.settings.groupOrder, { role: 'desc' });
   const withoutRole = { ...table.settings, grouping: ['school'] };
-  assert.deepEqual(expandedTableConfig(withoutRole, table.available), { v: 1, grouping: ['school'] });
+  assert.deepEqual(expandedTableConfig(withoutRole, table.available), { v: 2, grouping: ['school'] });
 });

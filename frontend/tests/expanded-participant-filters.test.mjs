@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   closeExpandedTable,
   defaultSettings,
+  needsCancelledRegistrations,
   openExpandedTable,
   setColumnShown,
 } from '../src/ui/lib/expandedParticipantTable.ts';
@@ -19,6 +20,8 @@ import {
   participantsRouter,
   renderExpandedTable,
   searchOf,
+  activeConfig,
+  ACTIVE,
 } from './fixtures/expanded-participant-table.mjs';
 
 const organizer = listFor(GROUPS.organizer);
@@ -29,7 +32,7 @@ const or = (...items) => ({ join: 'or', items });
 const where = (field, op, value) => (value === undefined ? { field, op } : { field, op, value });
 
 /** The codes of the participants the expanded table lists for `config`. */
-const codes = (config, list = organizer) => renderExpandedTable({ v: 1, ...config }, list).codes;
+const codes = (config, list = organizer) => renderExpandedTable({ v: 2, ...activeConfig(config) }, list).codes;
 
 async function expandedRouter() {
   const router = await participantsRouter(`${PARTICIPANTS_PATH}?search=Мария&filter=confirmed`);
@@ -77,7 +80,7 @@ test('empty and not-empty match missing values, which no other condition matches
 });
 
 test('filters may target available fields that are not shown', () => {
-  const table = renderExpandedTable({ v: 1, filters: and(where('email', 'contains', 'ivan')) }, organizer);
+  const table = renderExpandedTable({ v: 2, filters: and(where('email', 'contains', 'ivan')) }, organizer);
   assert.ok(!table.headers.includes('Имейл'));
   assert.deepEqual(table.codes, ['A02']);
   assert.deepEqual(codes({ filters: and(where('birthdate', 'between', { from: '2013-01-01', to: '2013-12-31' })) }), ['A01']);
@@ -99,18 +102,47 @@ test('the search covers the shown columns as displayed, and follows column visib
   assert.deepEqual(codes({ search: 'Враца', filters: and(where('grade', 'between', { from: 10 })) }), ['A02']);
 });
 
-test('cancelled registrations are listed only on request, and only to those who may see them', () => {
-  assert.deepEqual(codes({}), ROW_CODES);
-  assert.deepEqual(codes({ includeCancelled: true }), [...ROW_CODES, 'C01', 'C02']);
-  assert.deepEqual(codes({ includeCancelled: true, filters: and(where('status', 'anyOf', ['cancelled_by_admin'])) }), ['C02']);
-  assert.deepEqual(codes({ includeCancelled: true, filters: and(where('cancellationReason', 'contains', 'двойна')) }), ['C02']);
-  assert.deepEqual(codes({ includeCancelled: true, search: 'Отказ' }), ['C01', 'C02']);
+test('the table starts without the cancelled registrations, and lists them once the status filter lets them through', () => {
+  const start = renderExpandedTable({ v: 2 }, organizer);
+  assert.deepEqual(start.codes, ROW_CODES);
+  assert.deepEqual(start.settings.filters, and(ACTIVE));
+  assert.equal(needsCancelledRegistrations(start.settings, GROUPS.organizer), false);
+
+  assert.deepEqual(codes({ withCancelled: true }), [...ROW_CODES, 'C01', 'C02']);
+  assert.deepEqual(codes({ withCancelled: true, filters: and(where('status', 'anyOf', ['cancelled_by_admin'])) }), ['C02']);
+  assert.deepEqual(codes({ withCancelled: true, filters: and(where('cancellationReason', 'contains', 'двойна')) }), ['C02']);
+  assert.deepEqual(codes({ withCancelled: true, search: 'Отказ' }), ['C01', 'C02']);
+
+  // Loaded only when the status conditions may let them through.
+  const needs = (filters) => needsCancelledRegistrations({ ...start.settings, filters }, GROUPS.organizer);
+  assert.equal(needs(and(where('status', 'anyOf', ['confirmed']))), false);
+  assert.equal(needs(and(where('grade', 'notEmpty'), or(where('status', 'anyOf', ['confirmed']), where('status', 'empty')))), false);
+  assert.equal(needs(or(where('status', 'anyOf', ['confirmed']), where('grade', 'notEmpty'))), true);
+  assert.equal(needs(and(where('status', 'anyOf', ['confirmed', 'cancelled_by_participant']))), true);
+  assert.equal(needs(and()), true);
 
   // A shared link cannot widen the rows: the list is never asked for cancelled ones.
-  const forLogistics = renderExpandedTable({ v: 1, includeCancelled: true }, logistics);
+  const forLogistics = renderExpandedTable({ v: 2, filters: and() }, logistics);
+  assert.deepEqual(forLogistics.codes, ROW_CODES);
+  assert.equal(needsCancelledRegistrations(forLogistics.settings, GROUPS.logistics), false);
+});
+
+test('a version 1 link keeps leaving the cancelled registrations out unless it included them', () => {
+  const v1 = (config, list = organizer) => renderExpandedTable({ v: 1, ...config }, list);
+  assert.deepEqual(v1({}).settings.filters, and(ACTIVE));
+  assert.deepEqual(v1({}).notices, []);
+  const graded = v1({ filters: or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin'])) });
+  assert.deepEqual(graded.settings.filters, and(ACTIVE, or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin']))));
+  assert.deepEqual(graded.codes, ['A02']);
+  assert.deepEqual(v1({ includeCancelled: true }).codes, [...ROW_CODES, 'C01', 'C02']);
+  assert.deepEqual(v1({ includeCancelled: true }).settings.filters, and());
+  assert.deepEqual(v1({ includeCancelled: true, filters: and(where('status', 'anyOf', ['cancelled_by_admin'])) }).codes, ['C02']);
+
+  const forLogistics = v1({ includeCancelled: true }, logistics);
   assert.deepEqual(forLogistics.codes, ROW_CODES);
   assert.deepEqual(forLogistics.notices, ['warning: Отказаните регистрации не са включени: нямате право да ги виждате.']);
-  assert.equal(forLogistics.settings.includeCancelled, false);
+  assert.deepEqual(v1({ includeCancelled: 'yes' }).notices, ['info: Изборът дали да се включат отказаните регистрации не може да бъде възстановен.']);
+  assert.deepEqual(v1({ includeCancelled: 'yes' }).settings.filters, and(ACTIVE));
 });
 
 test('search, filters and cancelled registrations survive sharing, refresh and Back/Forward apart from the simple table', async () => {
@@ -119,18 +151,18 @@ test('search, filters and cancelled registrations survive sharing, refresh and B
   await changeSettings(router, organizer, (settings) => ({ ...settings, search: 'Враца' }));
   await changeSettings(router, organizer, (settings) => ({
     ...settings,
-    filters: or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin'])),
+    filters: and(ACTIVE, or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin']))),
   }));
-  await changeSettings(router, organizer, (settings) => ({ ...settings, includeCancelled: true }));
+  // Removing the starting condition lets the cancelled registrations through.
+  await changeSettings(router, organizer, (settings) => ({ ...settings, filters: and(...settings.filters.items.slice(1)) }));
 
   assert.deepEqual(shown(router).codes, ['A02', 'C02']);
   const { expanded, ...rest } = searchOf(router);
   assert.deepEqual(rest, simple);
   assert.deepEqual(expanded, {
-    v: 1,
+    v: 2,
     search: 'Враца',
-    filters: or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin'])),
-    includeCancelled: true,
+    filters: and(or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin']))),
   });
 
   const shared = await participantsRouter(router.state.location.href);
@@ -153,17 +185,16 @@ test('search, filters and cancelled registrations survive sharing, refresh and B
   assert.deepEqual(shown(router).codes, ROW_CODES);
 });
 
-test('reset clears the search, the filters and cancelled registrations', async () => {
+test('reset clears the search and the filters and leaves the cancelled registrations out again', async () => {
   const router = await expandedRouter();
   await changeSettings(router, organizer, (settings) => ({
     ...setColumnShown(settings, 'email', true),
     search: 'смг',
     filters: and(where('grade', 'notEmpty')),
-    includeCancelled: true,
   }));
   assert.deepEqual(shown(router).codes, ['A01', 'C01']);
   await changeSettings(router, organizer, () => defaultSettings(availableColumns(GROUPS.organizer)));
-  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  assert.deepEqual(searchOf(router).expanded, { v: 2 });
   assert.deepEqual(shown(router).codes, ROW_CODES);
 });
 
@@ -174,14 +205,13 @@ test('only complete conditions are written to the URL', async () => {
     search: '   ',
     filters: and(where('email', 'contains', ''), or(where('role', 'anyOf', [])), where('grade', 'between', { from: 9 })),
   }));
-  assert.deepEqual(searchOf(router).expanded, { v: 1, filters: and(where('grade', 'between', { from: 9 })) });
+  assert.deepEqual(searchOf(router).expanded, { v: 2, filters: and(where('grade', 'between', { from: 9 })) });
 });
 
 test('unavailable or invalid filter settings are left out with a warning, never applied wider', () => {
   const config = {
-    v: 1,
+    v: 2,
     search: 42,
-    includeCancelled: 'yes',
     filters: and(
       where('transport', 'anyOf', ['organized_sofia']),
       where('email', 'contains', '@'),
@@ -196,16 +226,14 @@ test('unavailable or invalid filter settings are left out with a warning, never 
   assert.deepEqual(table.settings.filters, and(where('transport', 'anyOf', ['organized_sofia']), or(where('bus', 'notEmpty'))));
   assert.deepEqual(table.codes, ['A01', 'A03']);
   assert.equal(table.settings.search, '');
-  assert.equal(table.settings.includeCancelled, false);
   assert.deepEqual(table.notices, [
     'warning: Търсенето от адреса не може да бъде възстановено и не е приложено.',
     'warning: Условията за „Имейл“, „Настаняване“ не са приложени, защото тези полета не са достъпни с вашите права. Списъкът може да се различава от споделения.',
     'warning: Условията за непознати полета не са приложени: „bogus“.',
     'warning: Част от условията на филтъра са невалидни и не са приложени.',
-    'info: Изборът дали да се включат отказаните регистрации не може да бъде възстановен.',
   ]);
 
-  const unreadable = renderExpandedTable({ v: 1, filters: 'grade>5' }, organizer);
+  const unreadable = renderExpandedTable({ v: 2, filters: 'grade>5' }, organizer);
   assert.deepEqual(unreadable.codes, ROW_CODES);
   assert.deepEqual(unreadable.notices, ['warning: Част от условията на филтъра са невалидни и не са приложени.']);
 });

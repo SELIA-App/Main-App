@@ -3,12 +3,12 @@ import test from 'node:test';
 import { EXPANDED_TABLE_VIEWS, expandedTableConfig } from '../src/ui/lib/expandedParticipantTable.ts';
 import { displayLines, groupKey, headingLabel } from '../src/ui/lib/participantGrouping.ts';
 import { comparedColumns, highlightDifferences, isStudent } from '../src/ui/lib/participantHighlight.ts';
-import { GROUPS, context, listFor, renderExpandedTable, rows } from './fixtures/expanded-participant-table.mjs';
+import { GROUPS, activeConfig, context, listFor, renderExpandedTable, rows } from './fixtures/expanded-participant-table.mjs';
 
 const organizer = listFor(GROUPS.organizer);
 const BUS_2 = { id: 'bus-2', name: 'Автобус 2' };
 
-const view = (config, list = organizer) => renderExpandedTable({ v: 1, ...config }, list);
+const view = (config, list = organizer) => renderExpandedTable({ v: 2, ...activeConfig(config) }, list);
 
 /**
  * The highlighted table as text: a heading with its count of rows with
@@ -115,17 +115,17 @@ test('highlighting is kept in the link only while the table is grouped, the chos
   const grouped = view({ grouping: ['school'], highlight: true, compared: { phone: true } });
   assert.equal(grouped.settings.highlight, true);
   assert.deepEqual(expandedTableConfig(grouped.settings, grouped.available), {
-    v: 1, grouping: ['school'], highlight: true, compared: { phone: true },
+    v: 2, grouping: ['school'], highlight: true, compared: { phone: true },
   });
   const ungrouped = { ...grouped.settings, grouping: [], collapsed: [] };
-  assert.deepEqual(expandedTableConfig(ungrouped, grouped.available), { v: 1, compared: { phone: true } });
+  assert.deepEqual(expandedTableConfig(ungrouped, grouped.available), { v: 2, compared: { phone: true } });
   assert.equal(view({ highlight: true }).settings.highlight, false);
   // Only the students by default; comparing everyone is kept in the link.
   assert.equal(grouped.settings.studentsOnly, true);
   const everyone = view({ grouping: ['school'], highlight: true, studentsOnly: false });
   assert.equal(everyone.settings.studentsOnly, false);
   assert.deepEqual(expandedTableConfig(everyone.settings, everyone.available), {
-    v: 1, grouping: ['school'], highlight: true, studentsOnly: false,
+    v: 2, grouping: ['school'], highlight: true, studentsOnly: false,
   });
   // A column outside the viewer's field groups is dropped from the choices.
   assert.deepEqual(view({ grouping: ['school'], compared: { email: true } }, listFor(GROUPS.logistics)).settings.compared, {});

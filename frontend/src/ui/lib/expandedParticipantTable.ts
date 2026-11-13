@@ -1,9 +1,9 @@
 import { getCoreRowModel, type ColumnDef, type TableOptions } from "@tanstack/react-table";
 import type { ParticipantRowDto } from "@/core/entities/participant-list";
-import { isCancelledRegistrationStatus } from "../../core/entities/registration.ts";
 import type { FieldGroup } from "@/core/entities/participant-list";
 import {
   PARTICIPANT_COLUMNS,
+  availableColumns,
   type ParticipantColumn,
   type ParticipantColumnContext,
 } from "./participantColumns.ts";
@@ -11,8 +11,10 @@ import {
   MAX_SEARCH_LENGTH,
   emptyFilter,
   filterParticipantRows,
+  isFilterGroup,
   pruneFilter,
   readFilter,
+  type FilterCondition,
   type FilterGroup,
 } from "./participantFilters.ts";
 import { readSorting, sortParticipantRows, sortingConfig, type SortCriterion } from "./participantSorting.ts";
@@ -24,7 +26,12 @@ import {
   type GroupPath,
 } from "./participantGrouping.ts";
 
-export const EXPANDED_TABLE_VERSION = 1;
+/**
+ * 2: cancelled registrations are left out by a status condition in `filters`
+ * rather than by an `includeCancelled` switch. Version 1 links are read as
+ * they were meant.
+ */
+export const EXPANDED_TABLE_VERSION = 2;
 
 /**
  * The expanded participant table's configuration as the `expanded` URL
@@ -41,10 +48,11 @@ export interface ExpandedTableConfig {
   widths?: Record<string, number>;
   /** Words to find in the shown columns. */
   search?: string;
-  /** The outermost filter group, when it has conditions. */
+  /**
+   * The outermost filter group, when it differs from {@link activeRegistrationsFilter}
+   * (an empty group when every condition was removed).
+   */
   filters?: FilterGroup;
-  /** Cancelled registrations are listed too (`admin` field group only). */
-  includeCancelled?: true;
   /** Ordering criteria by priority; ascending unless `desc`. */
   sorting?: { id: string; desc?: true }[];
   /** Table grouping levels, outermost first. */
@@ -67,7 +75,6 @@ export interface ExpandedTableSettings {
   widths: Record<string, number>;
   search: string;
   filters: FilterGroup;
-  includeCancelled: boolean;
   sorting: SortCriterion[];
   grouping: string[];
   groupOrder: Record<string, GroupOrder>;
@@ -94,6 +101,15 @@ export interface ExpandedTableView {
   label: string;
   config: ExpandedTableConfig;
 }
+
+/** The statuses of registrations that have not been cancelled. */
+const ACTIVE_STATUSES = ["confirmed", "waitlisted"];
+
+/** Leaves the cancelled registrations out. */
+const activeCondition = (): FilterCondition => ({ field: "status", op: "anyOf", value: [...ACTIVE_STATUSES] });
+
+/** The filter the table starts with: the registrations that have not been cancelled. */
+export const activeRegistrationsFilter = (): FilterGroup => ({ join: "and", items: [activeCondition()] });
 
 /** Students, then the adults, each role in order and students by grade. */
 const BY_ROLE_AND_GRADE = [{ id: "roleGrade" }, { id: "grade" }];
@@ -135,6 +151,7 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     config: {
       v: EXPANDED_TABLE_VERSION,
       columns: ["code", "name", "roleGrade", "settlement", "transport"],
+      filters: activeRegistrationsFilter(),
       grouping: ["transport", "transportOptions"],
       sorting: BY_ROLE_AND_GRADE,
     },
@@ -145,17 +162,18 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     config: {
       v: EXPANDED_TABLE_VERSION,
       columns: ["code", "name", "roleGrade", "settlement", "accommodation"],
+      filters: activeRegistrationsFilter(),
       grouping: ["placement"],
       sorting: BY_ROLE_AND_GRADE,
     },
   },
   {
-    // The main category for the badge, every category for the awards and certificates.
     id: "badgesCertificates",
     label: "Баджове, грамоти и сертификати",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "shortName", "role", "school", "participantSettlement", "category", "allCategories", "grade"],
+      columns: ["code", "shortName", "school", "grade", "role", "participantSettlement", "allCategories"],
+      filters: activeRegistrationsFilter(),
       sorting: BY_CITY_SCHOOL_AND_NAME,
     },
   },
@@ -193,16 +211,34 @@ export const MIN_COLUMN_WIDTH = 60;
 export const MAX_COLUMN_WIDTH = 800;
 
 const SETTING_KEYS = [
-  "v", "columns", "widths", "search", "filters", "includeCancelled", "sorting", "grouping", "groupOrder", "collapsed",
+  "v", "columns", "widths", "search", "filters", "sorting", "grouping", "groupOrder", "collapsed",
   "highlight", "studentsOnly", "compared",
 ];
 
 /** Cancelled registrations come with the `admin` field group, as the participant list grants them. */
 export const canIncludeCancelled = (groups: readonly FieldGroup[]) => groups.includes("admin");
 
-/** Whether the URL asks for cancelled registrations a viewer with `groups` may see. */
+const isCancelledStatus = (status: string) => !ACTIVE_STATUSES.includes(status);
+
+/** Whether `group` lets no cancelled registration through, judged by its status conditions alone. */
+function excludesCancelled(group: FilterGroup): boolean {
+  const excludes = (item: FilterGroup["items"][number]): boolean => {
+    if (isFilterGroup(item)) return excludesCancelled(item);
+    if (item.field !== "status") return false;
+    if (item.op === "empty") return true;
+    return item.op === "anyOf" && Array.isArray(item.value) && !item.value.some(isCancelledStatus);
+  };
+  return group.join === "and" ? group.items.some(excludes) : group.items.length > 0 && group.items.every(excludes);
+}
+
+/** Whether the table's filters may show cancelled registrations, so they have to be loaded. */
+export function needsCancelledRegistrations(settings: ExpandedTableSettings, groups: readonly FieldGroup[]): boolean {
+  return canIncludeCancelled(groups) && !excludesCancelled(settings.filters);
+}
+
+/** Whether the URL's filters may show cancelled registrations a viewer with `groups` may see. */
 export function wantsCancelledRegistrations(param: unknown, groups: readonly FieldGroup[]): boolean {
-  return isRecord(param) && param.includeCancelled === true && canIncludeCancelled(groups);
+  return needsCancelledRegistrations(readExpandedTable(param, availableColumns(groups), groups).settings, groups);
 }
 
 /** Whether the URL opens the expanded table; its value is read by {@link readExpandedTable}. */
@@ -224,8 +260,7 @@ export function defaultSettings(available: readonly ParticipantColumn[]): Expand
     columns: DEFAULT_COLUMN_IDS.filter((id) => ids.has(id)),
     widths: {},
     search: "",
-    filters: emptyFilter(),
-    includeCancelled: false,
+    filters: ids.has("status") ? activeRegistrationsFilter() : emptyFilter(),
     sorting: [],
     grouping: [],
     groupOrder: {},
@@ -260,7 +295,8 @@ export function readExpandedTable(
     };
   }
   const notices: ExpandedTableNotice[] = [];
-  if (param.v !== undefined && param.v !== EXPANDED_TABLE_VERSION) {
+  const v1 = param.v === 1;
+  if (param.v !== undefined && param.v !== EXPANDED_TABLE_VERSION && !v1) {
     notices.push({ tone: "info", text: "Адресът е от друга версия на таблицата. Възстановени са съвместимите настройки." });
   }
 
@@ -306,10 +342,11 @@ export function readExpandedTable(
     else notices.push({ tone: "warning", text: "Търсенето от адреса не може да бъде възстановено и не е приложено." });
   }
 
-  let filters = defaults.filters;
+  let filters = v1 ? emptyFilter() : defaults.filters;
   if (param.filters !== undefined) {
     const read = readFilter(param.filters, available);
-    filters = read.filter;
+    // An unreadable filter keeps the one the table starts with.
+    if (isRecord(param.filters) && Array.isArray(param.filters.items)) filters = read.filter;
     if (read.unavailable.length) {
       notices.push({
         tone: "warning",
@@ -324,12 +361,24 @@ export function readExpandedTable(
     }
   }
 
-  let includeCancelled = defaults.includeCancelled;
-  if (param.includeCancelled === true) {
-    if (canIncludeCancelled(groups)) includeCancelled = true;
-    else notices.push({ tone: "warning", text: "Отказаните регистрации не са включени: нямате право да ги виждате." });
-  } else if (param.includeCancelled !== undefined && param.includeCancelled !== false) {
-    notices.push({ tone: "info", text: "Изборът дали да се включат отказаните регистрации не може да бъде възстановен." });
+  // Version 1 left the cancelled registrations out unless `includeCancelled`.
+  if (v1 && byId.has("status")) {
+    if (param.includeCancelled === true) {
+      if (!canIncludeCancelled(groups)) {
+        notices.push({ tone: "warning", text: "Отказаните регистрации не са включени: нямате право да ги виждате." });
+      }
+    } else {
+      if (param.includeCancelled !== undefined && param.includeCancelled !== false) {
+        notices.push({ tone: "info", text: "Изборът дали да се включат отказаните регистрации не може да бъде възстановен." });
+      }
+      filters = {
+        join: "and",
+        items: [
+          activeCondition(),
+          ...(filters.join === "and" ? filters.items : filters.items.length ? [filters] : []),
+        ],
+      };
+    }
   }
 
   let sorting = defaults.sorting;
@@ -404,7 +453,7 @@ export function readExpandedTable(
     if (invalid) notices.push({ tone: "info", text: "Част от избора на колони за сравняване не може да бъде възстановен." });
   }
 
-  const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key));
+  const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key) && !(v1 && key === "includeCancelled"));
   if (unsupported.length) {
     notices.push({
       tone: "warning",
@@ -413,7 +462,7 @@ export function readExpandedTable(
   }
   return {
     settings: {
-      columns, widths, search, filters, includeCancelled, sorting, grouping, groupOrder, collapsed, highlight,
+      columns, widths, search, filters, sorting, grouping, groupOrder, collapsed, highlight,
       studentsOnly, compared,
     },
     notices,
@@ -426,13 +475,12 @@ export function expandedTableConfig(
   available: readonly ParticipantColumn[],
 ): ExpandedTableConfig {
   const config: ExpandedTableConfig = { v: EXPANDED_TABLE_VERSION };
-  const defaults = defaultSettings(available).columns;
-  if (settings.columns.join() !== defaults.join()) config.columns = settings.columns;
+  const defaults = defaultSettings(available);
+  if (settings.columns.join() !== defaults.columns.join()) config.columns = settings.columns;
   if (Object.keys(settings.widths).length) config.widths = settings.widths;
   if (settings.search.trim()) config.search = settings.search;
   const filters = pruneFilter(settings.filters, available);
-  if (filters.items.length) config.filters = filters;
-  if (settings.includeCancelled) config.includeCancelled = true;
+  if (JSON.stringify(filters) !== JSON.stringify(defaults.filters)) config.filters = filters;
   if (settings.sorting.length) config.sorting = sortingConfig(settings.sorting);
   if (settings.grouping.length) {
     config.grouping = settings.grouping;
@@ -488,8 +536,7 @@ declare module "@tanstack/react-table" {
 /**
  * The TanStack Table options for the expanded table: every available column,
  * shown, ordered and sized by `settings`, over the registrations its search
- * and filters select (active ones unless cancelled ones are included), in
- * its sort order.
+ * and filters select, in its sort order.
  */
 export function expandedTableOptions({
   rows,
@@ -518,16 +565,13 @@ export function expandedTableOptions({
   }));
   return {
     data: sortParticipantRows(
-      filterParticipantRows(
-        settings.includeCancelled ? rows : rows.filter((row) => !isCancelledRegistrationStatus(row.basics.status)),
-        {
-          filter: settings.filters,
-          search: settings.search,
-          shown: settings.columns.flatMap((id) => byId.get(id) ?? []),
-          available,
-          context,
-        },
-      ),
+      filterParticipantRows(rows, {
+        filter: settings.filters,
+        search: settings.search,
+        shown: settings.columns.flatMap((id) => byId.get(id) ?? []),
+        available,
+        context,
+      }),
       settings.sorting,
       available,
       context,

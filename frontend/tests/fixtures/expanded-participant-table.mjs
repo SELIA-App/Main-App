@@ -11,6 +11,7 @@ import { createTable } from '@tanstack/react-table';
 import {
   expandedTableConfig,
   expandedTableOptions,
+  needsCancelledRegistrations,
   readExpandedTable,
 } from '../../src/ui/lib/expandedParticipantTable.ts';
 import { availableColumns, cellAside, cellLines } from '../../src/ui/lib/participantColumns.ts';
@@ -161,15 +162,29 @@ export function withCancelled(list) {
   return { ...list, participants: [...list.participants, ...cancelledRows.map((row) => strip(row, list.groups))] };
 }
 
+/** The condition the expanded table starts with: the registrations that have not been cancelled. */
+export const ACTIVE = { field: 'status', op: 'anyOf', value: ['confirmed', 'waitlisted'] };
+
+/**
+ * `config` as „Филтри“ leaves it when its conditions are added beside the
+ * starting one; `withCancelled` removes that one instead.
+ */
+export function activeConfig({ withCancelled = false, ...config }) {
+  if (withCancelled) return { ...config, filters: config.filters ?? { join: 'and', items: [] } };
+  if (config.filters === undefined) return config;
+  const items = config.filters.join === 'and' ? config.filters.items : [config.filters];
+  return { ...config, filters: { join: 'and', items: [ACTIVE, ...items] } };
+}
+
 /**
  * What the expanded table shows for `param` over `list`: notices, headers,
  * cell text and the codes of the listed participants. Like the page, it
- * requests cancelled registrations only when the settings include them.
+ * requests cancelled registrations only when the filters may show them.
  */
 export function renderExpandedTable(param, list) {
   const available = availableColumns(list.groups);
   const { settings, notices } = readExpandedTable(param, available, list.groups);
-  const source = settings.includeCancelled ? withCancelled(list) : list;
+  const source = needsCancelledRegistrations(settings, list.groups) ? withCancelled(list) : list;
   const options = expandedTableOptions({ rows: source.participants, available, settings, context });
   const table = createTable({ ...options, state: {}, onStateChange: () => {}, renderFallbackValue: null });
   table.setOptions((previous) => ({ ...previous, state: { ...table.initialState, ...options.state } }));

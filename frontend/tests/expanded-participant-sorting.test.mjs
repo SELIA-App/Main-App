@@ -18,6 +18,7 @@ import {
   participantsRouter,
   renderExpandedTable,
   searchOf,
+  activeConfig,
 } from './fixtures/expanded-participant-table.mjs';
 
 const organizer = listFor(GROUPS.organizer);
@@ -28,7 +29,7 @@ const desc = (id) => ({ id, desc: true });
 
 /** The codes of the participants, in the order the expanded table lists them for `sorting`. */
 const order = (sorting, extra = {}, list = organizer) =>
-  renderExpandedTable({ v: 1, sorting: sorting.map(({ id, desc }) => (desc ? { id, desc } : { id })), ...extra }, list).codes;
+  renderExpandedTable({ v: 2, sorting: sorting.map(({ id, desc }) => (desc ? { id, desc } : { id })), ...activeConfig(extra) }, list).codes;
 
 async function expandedRouter() {
   const router = await participantsRouter(`${PARTICIPANTS_PATH}?search=Мария&filter=confirmed`);
@@ -73,7 +74,7 @@ test('each field type sorts by its meaning, not its raw text', () => {
   assert.deepEqual(order([asc('laureate')]), ['A02', 'A03', 'A04', 'A05', 'A01']);
   assert.deepEqual(order([desc('laureate')]), ['A01', 'A02', 'A03', 'A04', 'A05']);
   // Sorting applies after search and filters, and to cancelled registrations included on request.
-  assert.deepEqual(order([desc('grade')], { includeCancelled: true }), ['A02', 'C02', 'A04', 'C01', 'A01', 'A03', 'A05']);
+  assert.deepEqual(order([desc('grade')], { withCancelled: true }), ['A02', 'C02', 'A04', 'C01', 'A01', 'A03', 'A05']);
   assert.deepEqual(order([desc('grade')], { search: 'Враца' }), ['A02', 'A04']);
 });
 
@@ -84,7 +85,7 @@ test('the ordering survives refresh, sharing and Back/Forward; reset clears it a
   await changeSettings(router, organizer, (settings) => ({ ...settings, sorting: [...settings.sorting, desc('grade')] }));
   await changeSettings(router, organizer, (settings) => ({ ...settings, sorting: [...settings.sorting].reverse() }));
 
-  assert.deepEqual(searchOf(router).expanded, { v: 1, sorting: [{ id: 'grade', desc: true }, { id: 'school' }] });
+  assert.deepEqual(searchOf(router).expanded, { v: 2, sorting: [{ id: 'grade', desc: true }, { id: 'school' }] });
   assert.deepEqual(shown(router).codes, ['A02', 'A04', 'A01', 'A03', 'A05']);
   assert.deepEqual(shown(await participantsRouter(router.state.location.href)).codes, ['A02', 'A04', 'A01', 'A03', 'A05']);
 
@@ -100,7 +101,7 @@ test('the ordering survives refresh, sharing and Back/Forward; reset clears it a
   assert.deepEqual(shown(router).settings.sorting, [desc('grade'), asc('school')]);
 
   await changeSettings(router, organizer, () => defaultSettings(availableColumns(GROUPS.organizer)));
-  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  assert.deepEqual(searchOf(router).expanded, { v: 2 });
   await changeSettings(router, organizer, (settings) => ({ ...settings, sorting: [desc('grade')] }));
   await navigateSearch(router, closeExpandedTable);
   assert.deepEqual(searchOf(router), simple);
@@ -110,7 +111,7 @@ test('the ordering survives refresh, sharing and Back/Forward; reset clears it a
 
 test('unavailable, unknown or malformed sort criteria are left out with a notice', () => {
   const table = renderExpandedTable({
-    v: 1,
+    v: 2,
     sorting: [{ id: 'email', desc: true }, { id: 'bogus' }, { id: 'school', desc: 'yes' }, 'grade', { id: 'bus' }, { id: 'bus', desc: true }, { id: 'code', desc: true }],
   }, logistics);
   assert.deepEqual(table.settings.sorting, [asc('bus'), desc('code')]);
@@ -121,7 +122,7 @@ test('unavailable, unknown or malformed sort criteria are left out with a notice
     'info: Част от подреждането не може да бъде възстановено.',
   ]);
 
-  const unreadable = renderExpandedTable({ v: 1, sorting: 'grade' }, organizer);
+  const unreadable = renderExpandedTable({ v: 2, sorting: 'grade' }, organizer);
   assert.deepEqual(unreadable.codes, ROW_CODES);
   assert.deepEqual(unreadable.notices, ['info: Част от подреждането не може да бъде възстановено.']);
 });
@@ -137,7 +138,7 @@ test('pressing a column header sorts by it, then reverses, then clears; with Shi
   assert.deepEqual(shown(router).codes, ['A02', 'A04', 'A01', 'A03', 'A05']);
   await press('grade');
   assert.deepEqual(shown(router).codes, ROW_CODES);
-  assert.deepEqual(searchOf(router).expanded, { v: 1 });
+  assert.deepEqual(searchOf(router).expanded, { v: 2 });
 
   await press('school');
   await press('grade', true);

@@ -52,7 +52,7 @@ test('closing restores the simple table with its previous configuration', async 
 
   await navigateSearch(router, openExpandedTable);
   const { expanded, ...simple } = searchOf(router);
-  assert.deepEqual(expanded, { v: 1 });
+  assert.deepEqual(expanded, { v: 2 });
   assert.deepEqual(simple, before);
 
   await navigateSearch(router, closeExpandedTable);
