@@ -166,6 +166,8 @@ interface ParticipantDetailsProps {
   onSaveNote: (id: string, note: string | null) => Promise<void>;
 }
 
+const phoneNumber = (number: string | undefined) => number == null ? '-' : number.startsWith('359') ? `+${number}` : number;
+
 /**
  * Full-width participant roster with details and actions in a right-side sheet.
  */
@@ -534,9 +536,11 @@ export function ParticipantDetailsSheet({
             <div className="flex items-center gap-2 text-muted-foreground">
               <Mail className="size-4" /> {selected.email || "—"}
             </div>
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Phone className="size-4" /> {selected.phone || "—"}
-            </div>
+            <a href={`tel:${phoneNumber(selected.phone)}`}>
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Phone className="size-4" /> {phoneNumber(selected.phone)}
+              </div>
+            </a>
           </div>
 
           <dl className="divide-y border-y">
