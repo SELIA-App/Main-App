@@ -113,8 +113,8 @@ export const additionalCategoryChangesSchema = z.object({
 export type AdditionalCategoryChanges = z.infer<typeof additionalCategoryChangesSchema>;
 
 /**
- * One passenger's boarding, „Няма да дойде“, Logistics' call and transport paid
- * on the bus, with their coach and how they said at registration they would pay.
+ * One passenger's boarding, „Няма да дойде“, Logistics' call and transport
+ * payment, with their coach and how they said at registration they would pay.
  */
 export const boardingChangeSchema = z.object({
   registrationId: z.uuid(),
@@ -123,7 +123,8 @@ export const boardingChangeSchema = z.object({
   boardedAt: z.date().nullable(),
   willAttend: z.boolean(),
   logisticsCallStatus: callStatusSchema,
-  transportOnBusStatus: paymentStatusSchema.nullable(),
+  /** Transport, paid in advance at the desks or on the bus. */
+  transportStatus: paymentStatusSchema.nullable(),
   /** The answers given at registration (`registration.payment`). */
   payment: paymentSchema.nullable(),
   /** „Недовършена регистрация“, as the participant list's `travel.incomplete`. */

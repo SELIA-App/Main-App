@@ -90,8 +90,8 @@ export interface ParticipantRowDto {
     willAttend: boolean;
     /** Logistics' own call status (the escorts'). */
     logisticsCallStatus: CallStatus;
-    transportAdvanceStatus: PaymentStatus | null;
-    transportOnBusStatus: PaymentStatus | null;
+    /** Transport, paid in advance at the desks or on the bus. */
+    transportStatus: PaymentStatus | null;
     cancellationReason?: string | null;
     /** „Недовършена регистрация“: an Incomplete registration, or no parent yet. */
     incomplete: boolean;

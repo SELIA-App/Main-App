@@ -480,7 +480,7 @@ describe("exportParticipantsFn", () => {
     expect(ws.getRow(2).getCell(3).value).toBe("Вегетарианско");
     expect(ws.getRow(2).getCell(4).value).toBe("M");
   });
-  it("exports both transport payments, the coach and the transport answers", async () => {
+  it("exports the transport payment, the coach and the transport answers", async () => {
     const regs = mockRegistrations.map((r, i) =>
       i === 0 ? { ...r, transportationOptions: { stop: "Пловдив" } } : r,
     );
@@ -488,15 +488,14 @@ describe("exportParticipantsFn", () => {
     const result = await exportParticipantsFn(
       {
         eventId: mockEvent.id,
-        columns: ["code", "transportAnswers", "transportAdvancePayment", "transportOnBusPayment", "bus"],
+        columns: ["code", "transportAnswers", "transportPayment", "bus"],
       },
       deps,
     );
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(result.buffer as any);
     const header = wb.worksheets[0].getRow(1).values as unknown[];
-    expect(header).toContain("Транспорт — платен предварително");
-    expect(header).toContain("Транспорт — платен в автобуса");
+    expect(header).toContain("Плащане транспорт");
     expect(wb.worksheets[0].getRow(2).getCell(2).value).toBe("Спирка: Пловдив");
   });
 });

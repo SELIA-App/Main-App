@@ -147,10 +147,8 @@ export const participantTravelSchema = z.object({
   willAttend: z.boolean(),
   /** Logistics' own call status (the escorts'); the desks' is `accommodation.callStatus`. */
   logisticsCallStatus: callStatusSchema,
-  /** Transport paid in advance. */
-  transportAdvanceStatus: paymentStatusSchema.nullable(),
-  /** Transport paid on the bus. */
-  transportOnBusStatus: paymentStatusSchema.nullable(),
+  /** Transport, paid in advance at the desks or on the bus. */
+  transportStatus: paymentStatusSchema.nullable(),
   cancellationReason: z.string().nullable().optional(),
   /**
    * An Incomplete registration (ADR 0011), or a student with no parent yet:

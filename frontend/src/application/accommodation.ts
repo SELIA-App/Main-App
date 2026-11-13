@@ -555,7 +555,7 @@ export function useBoardingLiveChanges(
           (row.logistics.boardedAt === c.boardedAt &&
             row.logistics.willAttend === c.willAttend &&
             row.logistics.logisticsCallStatus === c.logisticsCallStatus &&
-            row.payment.transportOnBusStatus === c.transportOnBusStatus &&
+            row.payment.transportStatus === c.transportStatus &&
             samePaymentAnswers(row.registration.payment, c.payment) &&
             row.incomplete === c.incomplete)
         ) {
@@ -576,7 +576,7 @@ export function useBoardingLiveChanges(
               willAttend: c.willAttend,
             }),
           },
-          payment: { ...prev.payment, transportOnBusStatus: c.transportOnBusStatus },
+          payment: { ...prev.payment, transportStatus: c.transportStatus },
         }));
         changed.push(c.registrationId);
       }
@@ -843,8 +843,8 @@ export function useSetTravelGroupNote(eventId: string) {
 
 /**
  * Set payment. Callers pass ONLY the field their screen owns — the bus screen
- * sends `transportOnBusStatus`, the desks `accommodationStatus` or
- * `transportAdvanceStatus`. Omitting the
+ * sends `transportStatus`, the desks `accommodationStatus` or
+ * `transportStatus`. Omitting the
  * other leaves it untouched server-side; sending `null` clears it.
  *
  * `onSuccess` applies ONLY the field(s) THIS call actually sent, taking their
@@ -867,8 +867,7 @@ export function useSetPayment(eventId: string) {
     mutationFn: (vars: {
       registrationId: string;
       accommodationStatus?: PaymentStatus | null;
-      transportAdvanceStatus?: PaymentStatus | null;
-      transportOnBusStatus?: PaymentStatus | null;
+      transportStatus?: PaymentStatus | null;
     }) => {
       const { registrationId, ...input } = vars;
       return gateways.accommodation.setPayment(eventId, registrationId, input);
@@ -881,11 +880,8 @@ export function useSetPayment(eventId: string) {
           ...(vars.accommodationStatus !== undefined
             ? { accommodationStatus: payment.accommodationStatus }
             : {}),
-          ...(vars.transportAdvanceStatus !== undefined
-            ? { transportAdvanceStatus: payment.transportAdvanceStatus }
-            : {}),
-          ...(vars.transportOnBusStatus !== undefined
-            ? { transportOnBusStatus: payment.transportOnBusStatus }
+          ...(vars.transportStatus !== undefined
+            ? { transportStatus: payment.transportStatus }
             : {}),
         },
       })),

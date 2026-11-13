@@ -78,8 +78,8 @@ export interface AdditionalCategoryChangeDto {
 }
 
 /**
- * One passenger's boarding, „Няма да дойде“, Logistics' call and transport paid
- * on the bus, with their coach.
+ * One passenger's boarding, „Няма да дойде“, Logistics' call and transport
+ * payment, with their coach.
  */
 export interface BoardingChangeDto {
   registrationId: string;
@@ -88,7 +88,8 @@ export interface BoardingChangeDto {
   boardedAt: string | null;
   willAttend: boolean;
   logisticsCallStatus: CallStatus;
-  transportOnBusStatus: PaymentStatus | null;
+  /** Transport, paid in advance at the desks or on the bus. */
+  transportStatus: PaymentStatus | null;
   /** The answers given at registration. */
   payment: Payment | null;
   /** „Недовършена регистрация“. */

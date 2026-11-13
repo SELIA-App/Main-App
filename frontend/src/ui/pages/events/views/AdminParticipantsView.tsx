@@ -159,8 +159,7 @@ interface ParticipantDetailsProps {
     id: string,
     input: {
       accommodationStatus?: PaymentStatus | null;
-      transportAdvanceStatus?: PaymentStatus | null;
-      transportOnBusStatus?: PaymentStatus | null;
+      transportStatus?: PaymentStatus | null;
     },
   ) => void;
   onBadgeChange: (id: string, issued: boolean) => void;
@@ -1196,24 +1195,13 @@ function ParticipantDetails({
               }
             />
             <FieldSelect
-              label="Транспорт, платен предварително"
-              value={ops.payment.transportAdvanceStatus}
+              label="Плащане на транспорта"
+              value={ops.payment.transportStatus}
               options={PAYMENT_STATUS_LABELS}
-              disabled={!canWritePayment(principal, "transportAdvanceStatus")}
+              disabled={!canWritePayment(principal, "transportStatus")}
               onChange={(value) =>
                 actions.onPaymentChange(selected.id, {
-                  transportAdvanceStatus: value as PaymentStatus | null,
-                })
-              }
-            />
-            <FieldSelect
-              label="Транспорт, платен в автобуса"
-              value={ops.payment.transportOnBusStatus}
-              options={PAYMENT_STATUS_LABELS}
-              disabled={!canWritePayment(principal, "transportOnBusStatus")}
-              onChange={(value) =>
-                actions.onPaymentChange(selected.id, {
-                  transportOnBusStatus: value as PaymentStatus | null,
+                  transportStatus: value as PaymentStatus | null,
                 })
               }
             />

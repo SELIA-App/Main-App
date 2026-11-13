@@ -238,8 +238,7 @@ const DEFAULT_COLUMNS: ExportColumnDto[] = [
   { id: "accommodationPayment", label: "Плащане — настаняване", group: "accommodation", groupLabel: "Настаняване", defaultSelected: false },
   { id: "bus", label: "Автобус", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
   { id: "transportAnswers", label: "Отговори за транспорта", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
-  { id: "transportAdvancePayment", label: "Транспорт — платен предварително", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
-  { id: "transportOnBusPayment", label: "Транспорт — платен в автобуса", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
+  { id: "transportPayment", label: "Плащане транспорт", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
   { id: "boarded", label: "Качил се", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
   { id: "arrived", label: "Пристигнал", group: "logistics", groupLabel: "Логистика", defaultSelected: false },
 ];
@@ -435,10 +434,8 @@ function formatParticipantExportValue(
       );
       return answers.length > 0 ? answers.join("; ") : fallback;
     }
-    case "transportAdvancePayment":
-      return paymentLabel(p.row?.travel?.transportAdvanceStatus, fallback);
-    case "transportOnBusPayment":
-      return paymentLabel(p.row?.travel?.transportOnBusStatus, fallback);
+    case "transportPayment":
+      return paymentLabel(p.row?.travel?.transportStatus, fallback);
     case "boarded":
       return p.row?.travel?.boardedAt ? "Да" : "Не";
     case "arrived":

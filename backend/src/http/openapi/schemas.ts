@@ -481,8 +481,7 @@ export const operationalParticipantSchema = z.object({
   }),
   payment: z.object({
     accommodationStatus: z.string().nullable(),
-    transportAdvanceStatus: z.string().nullable(),
-    transportOnBusStatus: z.string().nullable(),
+    transportStatus: z.string().nullable(),
   }),
 });
 

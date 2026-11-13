@@ -22,11 +22,9 @@ const UNSET = "unset";
  * that each re-derived the same behaviour, not just the same markup:
  *
  * - **Field isolation**: sends ONLY the field named by `field`
- *   (one of `accommodationStatus`, `transportAdvanceStatus`,
- *   `transportOnBusStatus`) — never two — so writing
+ *   (`accommodationStatus` or `transportStatus`) — never both — so writing
  *   this control can never clobber the sibling payment field on the same row
- *   (the hotel desk and the coach conductor own different fields and must
- *   not race each other; see `useSetPayment`'s doc in
+ *   (see `useSetPayment`'s doc in
  *   `application/accommodation.ts`). The "no status" item sends `null` (clears
  *   the field), never an omitted key.
  * - **Pending state**: owns its own `useSetPayment` mutation instance rather

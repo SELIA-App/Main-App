@@ -1207,16 +1207,7 @@ declare const participantPaymentSchema: z.ZodObject<{
         paid_outbound: "paid_outbound";
         paid_return: "paid_return";
     }>>;
-    transportAdvanceStatus: z.ZodNullable<z.ZodEnum<{
-        cash: "cash";
-        cash_invoice: "cash_invoice";
-        bank_transfer: "bank_transfer";
-        proforma: "proforma";
-        scholarship: "scholarship";
-        paid_outbound: "paid_outbound";
-        paid_return: "paid_return";
-    }>>;
-    transportOnBusStatus: z.ZodNullable<z.ZodEnum<{
+    transportStatus: z.ZodNullable<z.ZodEnum<{
         cash: "cash";
         cash_invoice: "cash_invoice";
         bank_transfer: "bank_transfer";
@@ -1240,16 +1231,7 @@ declare const upsertParticipantPaymentInputSchema: z.ZodObject<{
         paid_outbound: "paid_outbound";
         paid_return: "paid_return";
     }>>>;
-    transportAdvanceStatus: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
-        cash: "cash";
-        cash_invoice: "cash_invoice";
-        bank_transfer: "bank_transfer";
-        proforma: "proforma";
-        scholarship: "scholarship";
-        paid_outbound: "paid_outbound";
-        paid_return: "paid_return";
-    }>>>;
-    transportOnBusStatus: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
+    transportStatus: z.ZodOptional<z.ZodNullable<z.ZodEnum<{
         cash: "cash";
         cash_invoice: "cash_invoice";
         bank_transfer: "bank_transfer";
@@ -5181,8 +5163,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         boardedAt: string | null;
                         willAttend: boolean;
                         logisticsCallStatus: "not_called" | "call_again" | "called";
-                        transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
-                        transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        transportStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         incomplete: boolean;
                         cancellationReason?: string | null | undefined;
                     } | undefined;
@@ -5365,8 +5346,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         boardedAt: string | null;
                         willAttend: boolean;
                         logisticsCallStatus: "not_called" | "call_again" | "called";
-                        transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
-                        transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                        transportStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                         incomplete: boolean;
                         cancellationReason?: string | null | undefined;
                     } | undefined;
@@ -9222,7 +9202,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     boardedAt: string | null;
                     willAttend: boolean;
                     logisticsCallStatus: "not_called" | "call_again" | "called";
-                    transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                    transportStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                     payment: {
                         all?: {
                             payerType?: "school" | "self" | "company" | "grant" | null | undefined;
@@ -9794,8 +9774,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             input: {
                 json: {
                     accommodationStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
-                    transportAdvanceStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
-                    transportOnBusStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
+                    transportStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
                 };
             } & {
                 param: {
@@ -9812,8 +9791,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventId: string;
                     registrationId: string;
                     accommodationStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
-                    transportAdvanceStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
-                    transportOnBusStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
+                    transportStatus: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null;
                     recordedBy: string | null;
                 };
             };
@@ -9947,7 +9925,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     markArrived?: boolean | undefined;
                     payment?: {
                         accommodationStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
-                        transportAdvanceStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
+                        transportStatus?: "cash" | "cash_invoice" | "bank_transfer" | "proforma" | "scholarship" | "paid_outbound" | "paid_return" | null | undefined;
                     } | undefined;
                 };
             } & {

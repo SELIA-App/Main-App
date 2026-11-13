@@ -161,7 +161,7 @@ describe("listBoardingChangesFn", () => {
     },
     participantPaymentRepository: {
       listByEvent: async () =>
-        [{ registrationId: "r2", transportOnBusStatus: "paid", updatedAt: at(1) }] as never,
+        [{ registrationId: "r2", transportStatus: "paid", updatedAt: at(1) }] as never,
     },
     busAssignmentRepository: {
       listByEvent: async () =>
@@ -195,7 +195,7 @@ describe("listBoardingChangesFn", () => {
         boardedAt: at(30),
         willAttend: true,
         logisticsCallStatus: "called",
-        transportOnBusStatus: null,
+        transportStatus: null,
         payment: null,
         incomplete: false,
       },

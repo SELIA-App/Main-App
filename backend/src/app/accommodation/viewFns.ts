@@ -72,8 +72,7 @@ export interface OperationalParticipant {
   };
   payment: {
     accommodationStatus: PaymentStatus | null;
-    transportAdvanceStatus: PaymentStatus | null;
-    transportOnBusStatus: PaymentStatus | null;
+    transportStatus: PaymentStatus | null;
   };
 }
 
@@ -341,8 +340,7 @@ export async function listOperationalParticipantsFn(
         },
         payment: {
           accommodationStatus: payment?.accommodationStatus ?? null,
-          transportAdvanceStatus: payment?.transportAdvanceStatus ?? null,
-          transportOnBusStatus: payment?.transportOnBusStatus ?? null,
+          transportStatus: payment?.transportStatus ?? null,
         },
       };
     },

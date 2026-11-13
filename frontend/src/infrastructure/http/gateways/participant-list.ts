@@ -174,8 +174,7 @@ export function toOperationalParticipant(
     },
     payment: {
       accommodationStatus: accommodation?.accommodationStatus ?? null,
-      transportAdvanceStatus: travel?.transportAdvanceStatus ?? null,
-      transportOnBusStatus: travel?.transportOnBusStatus ?? null,
+      transportStatus: travel?.transportStatus ?? null,
     },
   };
 }

@@ -175,7 +175,7 @@ describe("audit middleware", () => {
       app,
       "PATCH",
       `/events/${EVENT}/participants/${REG}/payment`,
-      { transportOnBusStatus: "cash" },
+      { transportStatus: "cash" },
     );
 
     expect(res.status).toBe(200);
@@ -188,7 +188,7 @@ describe("audit middleware", () => {
         method: "PATCH",
         route: "/events/:eventId/participants/:registrationId/payment",
         params: { eventId: EVENT, registrationId: REG },
-        body: { transportOnBusStatus: "cash" },
+        body: { transportStatus: "cash" },
         status: 200,
       },
     ]);
@@ -334,7 +334,7 @@ describe("audit middleware", () => {
       app,
       "PATCH",
       `/events/${EVENT}/participants/${REG}/payment`,
-      { transportOnBusStatus: "cash" },
+      { transportStatus: "cash" },
     );
 
     expect(res.status).toBe(200);

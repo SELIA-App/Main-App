@@ -20,9 +20,9 @@ export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 
 /**
  * How a participant settled their accommodation and transport fees, as recorded
- * by whoever collected them. Transport has two independent parts, as in the
- * legacy system: paid in advance (recorded by the accommodation desks) and paid
- * on the bus (recorded by the coach's escort).
+ * by whoever collected them. Transport is one status, recorded either by the
+ * accommodation desks (paid in advance) or by the coach's escort (paid on the
+ * bus); either may overwrite it.
  *
  * This is **finance state, not accommodation state**. It lives in the
  * accommodation module only because the bus and hotel views cannot function
@@ -33,10 +33,8 @@ export const participantPaymentDataSchema = z.object({
   eventId: z.uuid(),
   registrationId: z.uuid(),
   accommodationStatus: paymentStatusSchema.nullable(),
-  /** Transport paid in advance (legacy `transport_payment_type`). */
-  transportAdvanceStatus: paymentStatusSchema.nullable(),
-  /** Transport paid on the bus (legacy `transport_pay_information`). */
-  transportOnBusStatus: paymentStatusSchema.nullable(),
+  /** Transport, paid in advance at the desks or on the bus. */
+  transportStatus: paymentStatusSchema.nullable(),
   /** Logto subject of the staff member who last recorded a payment. */
   recordedBy: z.string().nullable(),
 });
@@ -53,8 +51,7 @@ export const upsertParticipantPaymentInputSchema = z.object({
   eventId: z.uuid(),
   registrationId: z.uuid(),
   accommodationStatus: paymentStatusSchema.nullish(),
-  transportAdvanceStatus: paymentStatusSchema.nullish(),
-  transportOnBusStatus: paymentStatusSchema.nullish(),
+  transportStatus: paymentStatusSchema.nullish(),
   recordedBy: z.string().nullish(),
 });
 export type UpsertParticipantPaymentInput = z.infer<
@@ -69,9 +66,9 @@ export const TRANSPORT_ONLY_PAYMENT_STATUSES: readonly PaymentStatus[] = [
 
 /**
  * Record a payment. Every field is optional so a view sets just the one it
- * owns (the bus sets transport paid on the bus; the desks set accommodation and
- * transport paid in advance); an explicit `null` clears it back to "not set".
- * Each field has its own permissions (`PAYMENT_FIELD_PERMISSIONS`).
+ * owns (the bus sets transport; the desks set accommodation and transport); an
+ * explicit `null` clears it back to "not set". Each field has its own
+ * permissions (`PAYMENT_FIELD_PERMISSIONS`).
  */
 export const setParticipantPaymentBodySchema = z.object({
   accommodationStatus: paymentStatusSchema
@@ -80,8 +77,7 @@ export const setParticipantPaymentBodySchema = z.object({
       "„Платил отиване“ и „Платил връщане“ важат само за транспорта",
     )
     .nullish(),
-  transportAdvanceStatus: paymentStatusSchema.nullish(),
-  transportOnBusStatus: paymentStatusSchema.nullish(),
+  transportStatus: paymentStatusSchema.nullish(),
 });
 export type SetParticipantPaymentBody = z.infer<
   typeof setParticipantPaymentBodySchema
@@ -89,9 +85,16 @@ export type SetParticipantPaymentBody = z.infer<
 
 /**
  * Who may write each payment field (plan §4): the accommodation desks record
- * accommodation and transport paid in advance; logistics records transport paid
- * on the bus (an escort only for their own coach's passengers).
+ * accommodation; transport is recorded by the desks (paid in advance) and by
+ * logistics (paid on the bus — an escort only for their own coach's passengers).
  */
+/** The desks that record transport paid in advance (no coach to check). */
+export const TRANSPORT_DESK_PERMISSIONS: Permission[] = [
+  "accommodation:admin",
+  "accommodation:rooms",
+  "accommodation:arrivals",
+];
+
 export const PAYMENT_FIELD_PERMISSIONS: Record<
   keyof SetParticipantPaymentBody,
   Permission[]
@@ -101,10 +104,9 @@ export const PAYMENT_FIELD_PERMISSIONS: Record<
     "accommodation:rooms",
     "accommodation:arrivals",
   ],
-  transportAdvanceStatus: [
-    "accommodation:admin",
-    "accommodation:rooms",
-    "accommodation:arrivals",
+  transportStatus: [
+    ...TRANSPORT_DESK_PERMISSIONS,
+    "logistics:admin",
+    "logistics:boarding",
   ],
-  transportOnBusStatus: ["logistics:admin", "logistics:boarding"],
 };

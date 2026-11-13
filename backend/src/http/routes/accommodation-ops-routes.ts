@@ -55,6 +55,7 @@ import {
   setCallStatusBodySchema,
   setCoachNotComingBodySchema,
   setParticipantPaymentBodySchema,
+  TRANSPORT_DESK_PERMISSIONS,
   setStaffNoteBodySchema,
   substitutionLookupBodySchema,
   substitutionLookupSchema,
@@ -247,7 +248,7 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Boarding changes since the last poll",
           description:
-            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, the answers given at registration (`payment`) and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding and the rest of the participant's state, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. `travelGroupsVersion` is a fingerprint of who is in which travel group and of each group's name and note: when it differs from the previous poll's, reload the list. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
+            "What the boarding desk polls instead of reloading the participant list: per passenger only `active`, `busId`, `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportStatus`, the answers given at registration (`payment`) and `incomplete` („Недовършена регистрация“), for the rows changed (registration, boarding and the rest of the participant's state, payment or coach) since `since` (with a 10 s overlap; every row without `since`). `cursor` is the next `since`. `travelGroupsVersion` is a fingerprint of who is in which travel group and of each group's name and note: when it differs from the previous poll's, reload the list. An escort without `logistics:admin` gets only the passengers of the coach they escort. Requires `logistics:boarding` or `logistics:admin`.",
           security: bearer,
           parameters: [pathParam("eventId", "Event id.")],
           responses: {
@@ -796,15 +797,16 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
           tags: [Tags.accommodationOps],
           summary: "Record how a fee was settled",
           description:
-            "Three independent fields, each with its own permissions: " +
-            "`accommodationStatus` and `transportAdvanceStatus` (paid in " +
-            "advance) need `accommodation:admin|rooms|arrivals`; " +
-            "`transportOnBusStatus` (paid on the bus) needs `logistics:admin` " +
-            "or `logistics:boarding` (an escort only for their coach's " +
+            "Two independent fields, each with its own permissions: " +
+            "`accommodationStatus` needs `accommodation:admin|rooms|arrivals`; " +
+            "`transportStatus` (one status, paid in advance or on the bus; the " +
+            "last write wins) needs one of those desks, `logistics:admin` or " +
+            "`logistics:boarding` (an escort only for their coach's " +
             "passengers). Sending a field outside the caller's set " +
-            "refuses the whole request (403). `transportOnBusStatus` is refused " +
-            "while the participant is marked „Няма да дойде“ (409). Omit a field " +
-            "to leave it alone; send null to clear it.",
+            "refuses the whole request (403). For a caller without a desk " +
+            "permission, `transportStatus` is refused while the participant is " +
+            "marked „Няма да дойде“ (409). Omit a field to leave it alone; send " +
+            "null to clear it.",
           security: bearer,
           parameters: [
             pathParam("eventId", "Event id."),
@@ -828,7 +830,11 @@ export function accommodationOpsRoutes(dependencies: ServerDependencies) {
         ),
         validateJson(setParticipantPaymentBodySchema, "Невалидни данни за плащане"),
         async (c) => {
-          if (c.req.valid("json").transportOnBusStatus !== undefined) {
+          // A desk records transport for anyone; logistics only on their coach.
+          const atDesk = TRANSPORT_DESK_PERMISSIONS.some((p) =>
+            c.get("principal").scopes.includes(p),
+          );
+          if (c.req.valid("json").transportStatus !== undefined && !atDesk) {
             await assertEscortsPassengerFn(
               {
                 eventId: c.req.param("eventId"),

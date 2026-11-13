@@ -62,7 +62,7 @@ export interface DeskParticipantInput {
   /** Needs `accommodation:arrivals` or `accommodation:admin`. */
   markArrived?: boolean;
   payment?: Partial<
-    Record<"accommodationStatus" | "transportAdvanceStatus", PaymentStatus | null>
+    Record<"accommodationStatus" | "transportStatus", PaymentStatus | null>
   >;
 }
 

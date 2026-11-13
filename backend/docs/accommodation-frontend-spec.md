@@ -198,7 +198,8 @@ the caller escorts. An escort does not get the coach filter.
 heading counts boarded, paid and not coming.
 
 **Table** (wider screens) — columns: `Статус` (boarding toggle), `Плащане транспорт`
-(editable, `payment.transportOnBusStatus`), `Заявено плащане` (read-only, below),
+(editable, `payment.transportStatus` — one status the desks also write, so a
+payment recorded in advance shows here), `Заявено плащане` (read-only, below),
 `ID` (`registration.code`), `Имена` (with the coach, the staff note and
 „Недовършена регистрация“), `Клас`, `Телефон`, `Обаждане`
 (`logistics.logisticsCallStatus`), `Действия`. School, city, group and guardian
@@ -230,14 +231,14 @@ While open, the page polls `GET /events/:eventId/boarding/changes` every 10 s (s
 | Mark aboard / correct a mis-scan | `POST /events/:eventId/participants/:registrationId/boarding` `{ boarded }` |
 | Logistics' own call status | `PATCH /events/:eventId/participants/:registrationId/logistics-call-status` `{ callStatus }` |
 | „Няма да дойде“ / undo it | `POST /events/:eventId/participants/:registrationId/not-coming` `{ notComing: true }` or `{ notComing: false, board }` |
-| Set transport paid on the bus | `PATCH /events/:eventId/participants/:registrationId/payment` `{ transportOnBusStatus }` |
+| Set the transport payment | `PATCH /events/:eventId/participants/:registrationId/payment` `{ transportStatus }` |
 | Substitute a student on the coach | `POST /events/:eventId/participants/:registrationId/substitute` (`at: "coach"`) |
 | Complete a registration | `GET\|PUT /events/:eventId/participants/:registrationId/completion` |
 
 `boarding` only touches the boarding stamp — it cannot clobber an arrival recorded
 at the desk, and vice versa. Send only the payment field you own: omitting
-`accommodationStatus` and `transportAdvanceStatus` leaves the desks' values alone;
-sending `null` clears. While someone is marked „Няма да дойде“, boarding, the call
+`accommodationStatus` leaves the desks' value alone; `transportStatus` is shared
+with the desks and the last write wins; sending `null` clears. While someone is marked „Няма да дойде“, boarding, the call
 and the payment are locked until the mark is undone; only substitution stays.
 
 **Not available to this role:** marking arrivals, editing rooms, running

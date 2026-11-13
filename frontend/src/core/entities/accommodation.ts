@@ -89,18 +89,16 @@ export interface OperationalParticipantDto {
   };
   payment: {
     accommodationStatus: PaymentStatus | null;
-    /** Transport paid in advance (the accommodation desks record it). */
-    transportAdvanceStatus: PaymentStatus | null;
-    /** Transport paid on the bus (the coach's escort records it). */
-    transportOnBusStatus: PaymentStatus | null;
+    /**
+     * Transport, one status: the accommodation desks record a payment in
+     * advance, the coach's escort one on the bus; the last write wins.
+     */
+    transportStatus: PaymentStatus | null;
   };
 }
 
-/** The three independently written payment fields of `PATCH …/payment`. */
-export type PaymentField =
-  | "accommodationStatus"
-  | "transportAdvanceStatus"
-  | "transportOnBusStatus";
+/** The two independently written payment fields of `PATCH …/payment`. */
+export type PaymentField = "accommodationStatus" | "transportStatus";
 
 export interface OperationalTotalsDto {
   total: number;

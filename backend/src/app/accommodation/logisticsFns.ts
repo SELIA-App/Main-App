@@ -2,6 +2,7 @@ import {
   DomainError,
   deriveArrivalStatus,
   PAYMENT_FIELD_PERMISSIONS,
+  TRANSPORT_DESK_PERMISSIONS,
   type ArrivalStatus,
   type CallStatus,
   type ParticipantLogistics,
@@ -414,11 +415,12 @@ export function assertPaymentFieldsAllowed(
 
 /**
  * Records how a fee was settled. Fields are independent so the escort can set
- * transport paid on the bus without touching what the desks recorded, and each
- * field is checked against its own permissions (`PAYMENT_FIELD_PERMISSIONS`):
- * a field outside the caller's set refuses the whole request. Transport paid
- * on the bus is locked while the participant is marked „Няма да дойде“ (read,
- * then write: run it in a serializable unit of work).
+ * transport without touching the accommodation payment, and each field is
+ * checked against its own permissions (`PAYMENT_FIELD_PERMISSIONS`): a field
+ * outside the caller's set refuses the whole request. Transport is one status
+ * the desks and logistics both write, the last write wins. For a caller who is
+ * not at a desk (logistics) it is locked while the participant is marked
+ * „Няма да дойде“ (read, then write: run it in a serializable unit of work).
  */
 export async function setParticipantPaymentFn(
   payload: {
@@ -444,15 +446,17 @@ export async function setParticipantPaymentFn(
     payload.registrationId,
     dependencies,
   );
-  if (payload.input.transportOnBusStatus !== undefined) {
+  if (
+    payload.input.transportStatus !== undefined &&
+    !TRANSPORT_DESK_PERMISSIONS.some((p) => payload.scopes.includes(p))
+  ) {
     await assertNotMarkedNotComing(payload.registrationId, dependencies);
   }
   return dependencies.participantPaymentRepository.upsertState({
     eventId: payload.eventId,
     registrationId: payload.registrationId,
     accommodationStatus: payload.input.accommodationStatus,
-    transportAdvanceStatus: payload.input.transportAdvanceStatus,
-    transportOnBusStatus: payload.input.transportOnBusStatus,
+    transportStatus: payload.input.transportStatus,
     recordedBy: payload.actor,
   });
 }

@@ -153,7 +153,7 @@ export function applyFilters(
     if (filters.boarding === "not_coming" && row.logistics.willAttend) return false;
 
     if (filters.transportPayment) {
-      const v = row.payment.transportOnBusStatus;
+      const v = row.payment.transportStatus;
       if (filters.transportPayment === "unset" ? v !== null : v !== filters.transportPayment)
         return false;
     }

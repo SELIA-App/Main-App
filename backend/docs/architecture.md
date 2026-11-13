@@ -976,7 +976,7 @@ the still-open questions are in
   `not_coming`) and the coach (`POST …/not-coming`, only for someone not
   aboard, recording Logistics' call as `called`; undone either alone or with
   boarding at once). While it is set the coach's own writes are refused with
-  409 — boarding, Logistics' call status and transport paid on the bus — so
+  409 — boarding, Logistics' call status and the transport payment — so
   only a substitution can be recorded for them there; the desks' fields stay
   free. Scoring is locked too: turn-in (`setRegistrationTurnedInFn`) and every score write (`submitScoresFn`,
   `finishScoresFn`, `correctMyScoresFn`, `correctJurorScoresFn`) throw
@@ -1011,8 +1011,9 @@ whole group (cancel the registration instead — `status = "cancelled"` removes
 them from every operational view and keeps the record); a server-side
 "advance to next state" toggle; the separate three-value
 Банка/Брой/Проформа payment vocabulary alongside the seven-value payment status
-(one vocabulary here, used by all three payment fields: accommodation,
-transport paid in advance and transport paid on the bus); an all-participants data API that checked no role; free
+(one vocabulary here, used by both payment fields: accommodation and
+transport — one status, written by the desks for a payment in advance and by
+logistics for one on the bus); an all-participants data API that checked no role; free
 text hotel/bus names; user administration inside the app (Logto owns users and
 roles); and live geocoding of participant cities through a third-party service.
 
@@ -1029,7 +1030,7 @@ the run lifecycle), `accommodation-hotel-routes.ts` (rooms and occupancy), and
 without `logistics:admin`) works only on the coach they escort. A coach's
 escorts are Logto subjects stored on the coach (`buses.escort_subjects`, at most
 one coach per escort per event, `escortFns.ts`); the coach list, the participant
-list, boarding and transport paid on the bus all check it. New escorts come
+list, boarding and the transport payment all check it. New escorts come
 from the event's team (see "The Event team" below); `PUT …/buses/:busId/escorts`
 refuses one who is not on it (400) and, with `grantRole: true`, first gives the
 role whose only permission is `logistics:boarding` („Придружител автобус“) to
@@ -1044,7 +1045,7 @@ for only the rows changed since their last poll
 (`app/shared/liveChangesFns.ts`, `core/entities/live-changes.ts`):
 `GET /events/:eventId/turn-ins/changes` (`active`, `turnedInAt`, `attended`, `willAttend`;
 the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, `busId`,
-`boardedAt`, `willAttend`, `logisticsCallStatus`, `transportOnBusStatus`, `payment`, `incomplete`; `logistics:boarding|admin`, an escort only
+`boardedAt`, `willAttend`, `logisticsCallStatus`, `transportStatus`, `payment`, `incomplete`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
 (`active`, `attended` and `participations`: `id`, `isMain`, `categoryId`,
 `subcategoryId`, `certificateWritten` of each, so a mark on one participation

@@ -121,7 +121,7 @@ export function BoardingPage() {
   const tableBox = useFitToViewport<HTMLDivElement>(TABLE_MIN_HEIGHT);
 
   const mayWrite = canManageBoarding(me.data);
-  const mayWritePayment = canWritePayment(me.data, "transportOnBusStatus");
+  const mayWritePayment = canWritePayment(me.data, "transportStatus");
   const mayWriteCall = canWriteLogisticsCallStatus(me.data);
   const maySubstitute = canSubstituteParticipant(me.data);
 
@@ -230,7 +230,7 @@ export function BoardingPage() {
       if (p.logistics.boardedAt !== null) {
         section.boardedCount += 1;
       }
-      if (p.payment.transportOnBusStatus !== null) {
+      if (p.payment.transportStatus !== null) {
         section.paidCount += 1;
       }
     }
@@ -266,7 +266,7 @@ export function BoardingPage() {
   const notComingCount = activeRows.length - comingRows.length;
   const boardedCount = comingRows.filter((p) => p.logistics.boardedAt !== null).length;
   const notBoardedCount = comingRows.length - boardedCount;
-  const paidCount = comingRows.filter((p) => p.payment.transportOnBusStatus !== null).length;
+  const paidCount = comingRows.filter((p) => p.payment.transportStatus !== null).length;
 
   const handleToggleBoarding = (registrationId: string, boarded: boolean) => {
     setPendingRowIds((prev) => new Set(prev).add(registrationId));
@@ -477,13 +477,14 @@ export function BoardingPage() {
     row: RowInfo,
     card = false,
   ) => (
+    // One status with the desks: a payment recorded in advance shows here.
     <PaymentSelect
       unsetLabel={card ? "Изберете статус плащане транспорт" : undefined}
       tall={card}
       eventId={eventId}
       registrationId={row.regId}
-      field="transportOnBusStatus"
-      value={p.payment.transportOnBusStatus}
+      field="transportStatus"
+      value={p.payment.transportStatus}
       scopeDisabled={!mayWritePayment || row.isNotComing}
     />
   );
@@ -634,8 +635,8 @@ export function BoardingPage() {
                       ? "Да"
                       : "Не",
                   CALL_STATUS_LABELS[r.logistics.logisticsCallStatus],
-                  r.payment.transportOnBusStatus
-                    ? PAYMENT_STATUS_LABELS[r.payment.transportOnBusStatus]
+                  r.payment.transportStatus
+                    ? PAYMENT_STATUS_LABELS[r.payment.transportStatus]
                     : PAYMENT_UNSET_LABEL,
                 ]),
               ),

@@ -253,6 +253,20 @@
       "when": 1794428148719,
       "tag": "0035_criteria_name_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794561452855,
+      "tag": "0036_merge_transport_payment",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1794561457850,
+      "tag": "0037_drop_split_transport_payment",
+      "breakpoints": true
     }
   ]
 }

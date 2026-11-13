@@ -109,7 +109,7 @@ export function ParticipantsPage() {
       }));
     return {
       accommodation: chipsFor("accommodationStatus"),
-      transport: chipsFor("transportAdvanceStatus"),
+      transport: chipsFor("transportStatus"),
     };
   }, [all]);
 
@@ -252,14 +252,14 @@ export function ParticipantsPage() {
     },
     {
       header: "ПЛАЩАНЕ - ТРАНСПОРТ",
-      accessorFn: (r) => r.payment.transportAdvanceStatus,
+      accessorFn: (r) => r.payment.transportStatus,
       size: 176,
       cell: ({ row }) => (
         <PaymentSelect
           eventId={eventId}
           registrationId={row.original.registration.id}
-          field="transportAdvanceStatus"
-          value={row.original.payment.transportAdvanceStatus}
+          field="transportStatus"
+          value={row.original.payment.transportStatus}
           scopeDisabled={!mayWritePayment}
         />
       ),

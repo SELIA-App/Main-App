@@ -262,12 +262,8 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   yesNo({ id: "boarded", label: "Качен в автобуса", groups: TRAVEL, value: (row) => Boolean(row.travel?.boardedAt) }),
   dateTime({ id: "boardedAt", label: "Качен в автобуса на", groups: TRAVEL, value: (row) => row.travel?.boardedAt ?? null }),
   choice({
-    id: "transportAdvanceStatus", label: "Транспорт, платен предварително", groups: TRAVEL, size: 190,
-    options: PAYMENT_STATUS_LABELS, value: (row) => row.travel?.transportAdvanceStatus ?? null,
-  }),
-  choice({
-    id: "transportOnBusStatus", label: "Транспорт, платен в автобуса", groups: TRAVEL, size: 190,
-    options: PAYMENT_STATUS_LABELS, value: (row) => row.travel?.transportOnBusStatus ?? null,
+    id: "transportStatus", label: "Плащане транспорт", groups: TRAVEL, size: 190,
+    options: PAYMENT_STATUS_LABELS, value: (row) => row.travel?.transportStatus ?? null,
   }),
   text({ id: "hotel", label: "Хотел", groups: TRAVEL, groupable: true, value: (row) => row.travel?.hotel?.name ?? null }),
 

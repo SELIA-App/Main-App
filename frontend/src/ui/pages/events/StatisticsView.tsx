@@ -674,14 +674,12 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
       accommodation: TRANSPORT_ONLY_PAYMENT_STATUSES.includes(status)
         ? null
         : countBy("accommodationStatus", status),
-      transportAdvance: countBy("transportAdvanceStatus", status),
-      transportOnBus: countBy("transportOnBusStatus", status),
+      transport: countBy("transportStatus", status),
     })),
     {
       label: NO_PAYMENT_STATUS,
       accommodation: countBy("accommodationStatus", null),
-      transportAdvance: countBy("transportAdvanceStatus", null),
-      transportOnBus: countBy("transportOnBusStatus", null),
+      transport: countBy("transportStatus", null),
     },
   ];
 
@@ -697,10 +695,7 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
               Настаняване
             </th>
             <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-              Транспорт (предварително)
-            </th>
-            <th className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-              Транспорт (в автобуса)
+              Транспорт
             </th>
           </tr>
         </thead>
@@ -712,10 +707,7 @@ function PaymentStatsTable({ rows }: { rows: OperationalParticipantDto[] }) {
                 {line.accommodation ?? "—"}
               </td>
               <td className="px-3 py-2 text-right font-medium tabular-nums">
-                {line.transportAdvance}
-              </td>
-              <td className="px-3 py-2 text-right font-medium tabular-nums">
-                {line.transportOnBus}
+                {line.transport}
               </td>
             </tr>
           ))}

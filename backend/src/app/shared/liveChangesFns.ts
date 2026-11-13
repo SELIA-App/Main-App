@@ -359,8 +359,8 @@ export async function listBoardingChangesFn(
       willAttend: logisticsOf.get(registration.id)?.willAttend ?? true,
       logisticsCallStatus:
         logisticsOf.get(registration.id)?.logisticsCallStatus ?? "not_called",
-      transportOnBusStatus:
-        paymentOf.get(registration.id)?.transportOnBusStatus ?? null,
+      transportStatus:
+        paymentOf.get(registration.id)?.transportStatus ?? null,
       payment: registration.payment,
       incomplete: incomplete.get(registration.id) ?? false,
     })),

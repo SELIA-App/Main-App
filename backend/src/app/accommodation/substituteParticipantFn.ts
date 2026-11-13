@@ -620,8 +620,7 @@ export async function substituteParticipantFn(
             eventId,
             registrationId: replacement.id,
             accommodationStatus: sourcePayment.accommodationStatus,
-            transportAdvanceStatus: sourcePayment.transportAdvanceStatus,
-            transportOnBusStatus: sourcePayment.transportOnBusStatus,
+            transportStatus: sourcePayment.transportStatus,
             recordedBy: sourcePayment.recordedBy,
           });
         }

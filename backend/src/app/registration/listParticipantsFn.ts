@@ -209,8 +209,7 @@ export async function listParticipantsFn(
         boardedAt: view?.logistics.boardedAt ?? null,
         willAttend: view?.logistics.willAttend ?? true,
         logisticsCallStatus: view?.logistics.logisticsCallStatus ?? "not_called",
-        transportAdvanceStatus: view?.payment.transportAdvanceStatus ?? null,
-        transportOnBusStatus: view?.payment.transportOnBusStatus ?? null,
+        transportStatus: view?.payment.transportStatus ?? null,
         cancellationReason: registration.cancellationReason,
         incomplete: isIncompleteRegistration(
           registration,

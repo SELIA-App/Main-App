@@ -38,9 +38,9 @@ export const canSeeAccommodation = (p: Principal | undefined): boolean =>
 
 /**
  * One field of `PATCH …/participants/:registrationId/payment`, which checks
- * each field on its own (backend `PAYMENT_FIELD_PERMISSIONS`): accommodation
- * and transport paid in advance are the desks', transport paid on the bus is
- * logistics'. Gate each dropdown on its field, not on the page's own
+ * each field on its own (backend `PAYMENT_FIELD_PERMISSIONS`): accommodation is
+ * the desks'; transport is the desks' (paid in advance) and logistics' (paid on
+ * the bus). Gate each dropdown on its field, not on the page's own
  * nav-visibility check, so a bookmarked URL renders the control disabled
  * instead of live-and-403ing.
  */
@@ -48,7 +48,9 @@ export const canWritePayment = (
   p: Principal | undefined,
   field: PaymentField,
 ): boolean =>
-  field === "transportOnBusStatus" ? canManageBoarding(p) : isAccommodationDesk(p);
+  field === "transportStatus"
+    ? isAccommodationDesk(p) || canManageBoarding(p)
+    : isAccommodationDesk(p);
 
 /**
  * `PATCH …/participants/:registrationId/attendance-intent` — requireAnyScope(

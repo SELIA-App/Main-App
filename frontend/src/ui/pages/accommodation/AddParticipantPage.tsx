@@ -68,7 +68,7 @@ import {
   validateSingleCyrillicName,
 } from "@/ui/lib/participantValidation";
 import { schoolOption } from "@/ui/lib/schoolOption";
-import type { PaymentStatus } from "@/core/entities/accommodation";
+import type { PaymentField, PaymentStatus } from "@/core/entities/accommodation";
 
 const NONE = "__none__";
 
@@ -79,7 +79,7 @@ const GUARDIAN_LABELS: Record<GuardianType, string> = {
   standalone: "Сам (пълнолетен)",
 };
 
-const paymentOptions = (field: "accommodationStatus" | "transportAdvanceStatus") =>
+const paymentOptions = (field: PaymentField) =>
   Object.fromEntries(
     paymentStatusesFor(field).map((status) => [status, PAYMENT_STATUS_LABELS[status]]),
   ) as Partial<Record<PaymentStatus, string>>;
@@ -169,7 +169,7 @@ export function AddParticipantPage({
   const create = useCreateParticipant(eventId);
 
   const mayMarkArrived = canMarkNewParticipantArrived(me.data);
-  const mayWriteAdvance = canWritePayment(me.data, "transportAdvanceStatus");
+  const mayWriteAdvance = canWritePayment(me.data, "transportStatus");
 
   // Who they are. The account is found by e-mail or phone; a found account
   // keeps its own details (they can only be corrected in "Редактирай").
@@ -376,7 +376,7 @@ export function AddParticipantPage({
         accommodationStatus || advanceStatus
           ? {
               ...(accommodationStatus ? { accommodationStatus } : {}),
-              ...(advanceStatus ? { transportAdvanceStatus: advanceStatus } : {}),
+              ...(advanceStatus ? { transportStatus: advanceStatus } : {}),
             }
           : undefined,
     };
@@ -733,7 +733,7 @@ export function AddParticipantPage({
                 <ChoiceSelect
                   value={advanceStatus}
                   onChange={setAdvanceStatus}
-                  options={paymentOptions("transportAdvanceStatus")}
+                  options={paymentOptions("transportStatus")}
                 />
               </Field>
             </>

@@ -62,7 +62,7 @@ function participant(code, { basics = {}, travel = {}, accommodation = {}, perso
     },
     travel: {
       phone: null, guardian: null, transportationType: null, transportationOptions: null, hotel: null, bus: null,
-      boardedAt: null, transportAdvanceStatus: null, transportOnBusStatus: null, ...travel,
+      boardedAt: null, transportStatus: null, ...travel,
     },
     accommodation: {
       accommodationType: null, travelGroup: null, room: null, accommodationStatus: null, willAttend: true,

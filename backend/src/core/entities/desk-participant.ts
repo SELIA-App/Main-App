@@ -30,9 +30,7 @@ export const deskParticipantBodySchema = z.object({
   /** Record arrival at once; needs `accommodation:arrivals` or `accommodation:admin`. */
   markArrived: z.boolean().optional(),
   /** Accommodation and transport paid in advance; the desks' payment fields. */
-  payment: setParticipantPaymentBodySchema
-    .omit({ transportOnBusStatus: true })
-    .optional(),
+  payment: setParticipantPaymentBodySchema.optional(),
 });
 export type DeskParticipantBody = z.infer<typeof deskParticipantBodySchema>;
 
