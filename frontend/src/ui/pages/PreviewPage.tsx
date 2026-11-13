@@ -41,6 +41,7 @@ type ScreenKey = (typeof SCREENS)[number]["key"];
 const SAMPLE_REGS: DashboardRegItem[] = [
   {
     eventId: "e1",
+    eventSlug: "sample-1",
     eventName: "Математика 2026",
     eventStartsAt: "2026-11-14T08:00:00+02:00",
     eventEndsAt: "2026-11-15T18:00:00+02:00",
@@ -52,6 +53,7 @@ const SAMPLE_REGS: DashboardRegItem[] = [
   },
   {
     eventId: "e2",
+    eventSlug: "sample-2",
     eventName: "Информатика · Есен",
     eventStartsAt: "2026-10-17T09:00:00+03:00",
     eventEndsAt: "2026-10-18T18:00:00+03:00",
@@ -63,6 +65,7 @@ const SAMPLE_REGS: DashboardRegItem[] = [
   },
   {
     eventId: "e3",
+    eventSlug: "sample-3",
     eventName: "Физика 2025",
     eventStartsAt: "2025-11-08T09:00:00+02:00",
     eventEndsAt: "2025-11-09T18:00:00+02:00",
@@ -74,6 +77,7 @@ const SAMPLE_REGS: DashboardRegItem[] = [
   },
   {
     eventId: "e4",
+    eventSlug: "sample-4",
     eventName: "Информатика · Пролет",
     eventStartsAt: "2026-05-16T09:00:00+03:00",
     eventEndsAt: "2026-05-17T18:00:00+03:00",

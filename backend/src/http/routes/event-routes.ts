@@ -45,7 +45,7 @@ const deleteScope = "Requires `events:delete`.";
  *
  * Authenticated:
  *   - GET  /events                        List open events
- *   - GET  /events/:id                    Get one event
+ *   - GET  /events/:id                    Get one event by id or slug (non-staff: open only)
  *   - GET  /events/:eventId/categories    List categories for an event
  *
  * Staff event picker (any backoffice permission):
@@ -89,9 +89,14 @@ export function eventRoutes(dependencies: ServerDependencies) {
         describeRoute({
           tags: [Tags.events],
           summary: "Get an event",
-          description: "Get one event by ID.",
+          description:
+            "Get one event by its UUID or its slug (a slug is never UUID-shaped). " +
+            "Staff (any backoffice permission) get it whatever its status; anyone " +
+            "else only an `open` event — any other status is a 404, as for an " +
+            "unknown event. The participant portal's `/me/<slug>` pages resolve " +
+            "their event here.",
           security: bearer,
-          parameters: [pathParam("id", "Event id.")],
+          parameters: [pathParam("id", "Event UUID or slug.")],
           responses: {
             200: envelope("The event", "event", eventSchema),
             400: errors[400]("Invalid route parameters"),
@@ -99,11 +104,11 @@ export function eventRoutes(dependencies: ServerDependencies) {
             404: errors[404]("Event"),
           },
         }),
-        validateParam(z.object({ id: z.string().uuid() })),
+        validateParam(z.object({ id: z.string().min(1) })),
         async (c) => {
           const { id } = c.req.valid("param");
           const event = await getEventFn(
-            { id },
+            { idOrSlug: id, principal: c.get("principal") },
             { eventRepository: dependencies.eventRepository },
           );
           if (!event) {

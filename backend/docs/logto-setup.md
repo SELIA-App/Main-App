@@ -78,7 +78,8 @@ Not everything is scope-gated. The endpoints fall into four tiers:
 - **Authenticated principal (default auth gate, no specific scope):**
   open event catalog, event reference data, category templates, and logistics questions
   needed during the authenticated registration wizard and operational views:
-  `GET /events`, `GET /events/:id`, `GET /events/:eventId/categories`,
+  `GET /events`, `GET /events/:id` (by id or slug; without a backoffice
+  permission both give only `open` events), `GET /events/:eventId/categories`,
   `GET /categories/:categoryId/subcategories`,
   `GET /events/:eventId/transport-options`, `GET /schools`,
   `GET /schools/cities`, and the caller's own data: `GET /me`,

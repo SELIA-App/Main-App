@@ -78,6 +78,7 @@ export function DashboardPage() {
 
   const items: DashboardRegItem[] = regs.data.map(({ event, registration }) => ({
     eventId: event.id,
+    eventSlug: event.slug,
     eventName: event.name,
     eventStartsAt: event.startsAt,
     eventEndsAt: event.endsAt,

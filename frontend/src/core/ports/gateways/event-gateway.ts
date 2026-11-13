@@ -48,7 +48,8 @@ export interface EventGateway {
   list(): Promise<EventDto[]>;
   /** Admin: all events regardless of status (any backoffice permission). */
   listAll(): Promise<EventDto[]>;
-  get(id: string): Promise<EventDto>;
+  /** One event by its UUID or slug, whatever its status. */
+  get(idOrSlug: string): Promise<EventDto>;
   create(input: CreateEventInput): Promise<EventDto>;
   update(id: string, input: UpdateEventInput): Promise<EventDto>;
   remove(id: string, input: DeleteEventInput): Promise<void>;

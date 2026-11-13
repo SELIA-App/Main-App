@@ -9,8 +9,8 @@ export function createEventGateway(api: ApiClient): EventGateway {
     async listAll() {
       return (await unwrap(api.admin.events.$get())).events;
     },
-    async get(id) {
-      return (await unwrap(api.events[":id"].$get({ param: { id } }))).event;
+    async get(idOrSlug) {
+      return (await unwrap(api.events[":id"].$get({ param: { id: idOrSlug } }))).event;
     },
     async create(input) {
       return (await unwrap(api.events.$post({ json: input }))).event;

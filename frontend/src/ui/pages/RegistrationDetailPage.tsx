@@ -1,7 +1,7 @@
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, CalendarDays, Inbox, LogIn, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { useCategories, useEvents } from '@/application/events';
+import { useCategories } from '@/application/events';
 import { useCancelMyRegistration, useMyRegistration } from '@/application/registrations';
 import { useSchoolsByCity } from '@/application/schools';
 import {
@@ -27,17 +27,16 @@ import { useMemo } from 'react';
 import { useSubcategories } from '@/application/categories';
 import { accommodationLabel, payerLabel, roleLabel, transactionLabel } from '../components/accommodation/labels';
 import { resolveSubcategory } from './register/registerForm';
+import { usePortalEvent } from './participant/usePortalEvent';
 
 export function RegistrationDetailPage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
-  const params = useParams({ strict: false }) as { eventId?: string };
-  const eventId = params.eventId ?? '';
-  const events = useEvents(isAuthenticated);
-  const event = (events.data ?? []).find(e => e.id === eventId);
-  const reg = useMyRegistration(eventId || undefined, isAuthenticated);
+  const { eventSlug, event: eventQuery } = usePortalEvent(isAuthenticated);
+  const event = eventQuery.data ?? null;
+  const reg = useMyRegistration(event?.id, isAuthenticated);
   const profile = useMyProfile(isAuthenticated);
 
-  if (isAuthLoading || (isAuthenticated && (reg.isLoading || events.isLoading || profile.isLoading))) {
+  if (isAuthLoading || (isAuthenticated && (eventQuery.isLoading || reg.isLoading || profile.isLoading))) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <div className='space-y-4'>
@@ -55,13 +54,13 @@ export function RegistrationDetailPage() {
           icon={LogIn}
           title='Влезте в акаунта си'
           description='Влезте, за да видите тази регистрация.'
-          action={<Button onClick={() => login(`/me/${eventId}`)}>Вход</Button>}
+          action={<Button onClick={() => login(`/me/${eventSlug}`)}>Вход</Button>}
         />
       </RegistrationLayout>
     );
   }
 
-  if (reg.isError || events.isError || profile.isError) {
+  if (eventQuery.isError || reg.isError || profile.isError) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <EmptyState
@@ -69,7 +68,7 @@ export function RegistrationDetailPage() {
           title='Не успяхме да заредим регистрацията'
           description='Данните не са налични в момента. Опитайте отново.'
           action={
-            <Button onClick={() => void Promise.all([reg.refetch(), events.refetch(), profile.refetch()])}>
+            <Button onClick={() => void Promise.all([eventQuery.refetch(), reg.refetch(), profile.refetch()])}>
               Опитай отново
             </Button>
           }
@@ -78,7 +77,7 @@ export function RegistrationDetailPage() {
     );
   }
 
-  if (!reg.data) {
+  if (!event || !reg.data) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <EmptyState
@@ -95,15 +94,16 @@ export function RegistrationDetailPage() {
     );
   }
 
-  const cancellationAllowed = event?.registrationClosesAt
+  const cancellationAllowed = event.registrationClosesAt
     ? new Date(event.registrationClosesAt) > new Date()
     : true;
 
   return (
     <RegistrationLayout photoBackground recitalTheme>
       <DetailContent
-        eventId={eventId}
-        eventName={event?.name ?? 'Събитие'}
+        eventId={event.id}
+        eventSlug={event.slug}
+        eventName={event.name}
         registration={reg.data}
         profile={profile.data ?? null}
         cancellationAllowed={cancellationAllowed}
@@ -278,6 +278,7 @@ function getDetailSections(
 
 function DetailContent({
   eventId,
+  eventSlug,
   eventName,
   registration: r,
   profile,
@@ -285,6 +286,7 @@ function DetailContent({
   hasSchedule,
 }: {
   eventId: string;
+  eventSlug: string;
   eventName: string;
   registration: RegistrationWithAttendanceDto;
   profile: ParticipantProfileDto | null;
@@ -329,7 +331,7 @@ function DetailContent({
       scheduleLink={
         hasSchedule ? (
           <Button asChild className='min-h-11 w-full sm:w-auto'>
-            <Link to='/me/$eventId/schedule' params={{ eventId }}>
+            <Link to='/me/$eventSlug/schedule' params={{ eventSlug }}>
               <CalendarDays className='size-4' /> Програма
             </Link>
           </Button>

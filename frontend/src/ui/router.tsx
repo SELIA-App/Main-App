@@ -186,27 +186,19 @@ const dashboardRoute = createRoute({
   component: DashboardPage,
 });
 
-// A single registration's detail + inline edit, scoped to one event.
+// A single registration's detail + inline edit, scoped to one event. The
+// segment is the event's slug; an old link with the event's UUID still opens
+// and is replaced by the slug address (`usePortalEvent`).
 const registrationDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/me/$eventId",
-  beforeLoad: ({ params }) => {
-    if (!UUID_REGEX.test(params.eventId)) {
-      throw redirect({ to: "/me" });
-    }
-  },
+  path: "/me/$eventSlug",
   component: RegistrationDetailPage,
 });
 
 // The participant's programme for one event (the Schedule's Portal reader).
 const portalScheduleRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/me/$eventId/schedule",
-  beforeLoad: ({ params }) => {
-    if (!UUID_REGEX.test(params.eventId)) {
-      throw redirect({ to: "/me" });
-    }
-  },
+  path: "/me/$eventSlug/schedule",
   component: PortalSchedulePage,
 });
 

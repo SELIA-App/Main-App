@@ -1,27 +1,25 @@
-import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, LogIn, RefreshCw } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, Inbox, LogIn, RefreshCw } from "lucide-react";
 import { usePortalSchedule } from "@/application/me";
-import { useEvents } from "@/application/events";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useAuth } from "@/ui/hooks/useAuth";
 import { PortalScheduleView } from "@/ui/pages/participant/PortalScheduleView";
+import { usePortalEvent } from "@/ui/pages/participant/usePortalEvent";
 
-/** `/me/$eventId/schedule`: the participant's programme, refreshed every 30 s. */
+/** `/me/$eventSlug/schedule`: the participant's programme, refreshed every 30 s. */
 export function PortalSchedulePage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
-  const params = useParams({ strict: false }) as { eventId?: string };
-  const eventId = params.eventId ?? "";
-  const events = useEvents(isAuthenticated);
+  const { eventSlug, event } = usePortalEvent(isAuthenticated);
+  const eventId = event.data?.id ?? "";
   const schedule = usePortalSchedule(eventId, {
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && eventId !== "",
     live: true,
   });
-  const eventName = (events.data ?? []).find((e) => e.id === eventId)?.name ?? "Събитие";
 
-  if (isAuthLoading || (isAuthenticated && schedule.isLoading)) {
+  if (isAuthLoading || (isAuthenticated && (event.isLoading || schedule.isLoading))) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <div className="space-y-4">
@@ -39,20 +37,41 @@ export function PortalSchedulePage() {
           icon={LogIn}
           title="Влезте в акаунта си"
           description="Влезте, за да видите програмата."
-          action={<Button onClick={() => login(`/me/${eventId}/schedule`)}>Вход</Button>}
+          action={<Button onClick={() => login(`/me/${eventSlug}/schedule`)}>Вход</Button>}
         />
       </RegistrationLayout>
     );
   }
 
-  if (schedule.isError) {
+  if (event.isError || schedule.isError) {
     return (
       <RegistrationLayout photoBackground recitalTheme>
         <EmptyState
           icon={RefreshCw}
           title="Не успяхме да заредим програмата"
           description="Данните не са налични в момента. Опитайте отново."
-          action={<Button onClick={() => void schedule.refetch()}>Опитай отново</Button>}
+          action={
+            <Button onClick={() => void (event.isError ? event.refetch() : schedule.refetch())}>
+              Опитай отново
+            </Button>
+          }
+        />
+      </RegistrationLayout>
+    );
+  }
+
+  if (!event.data) {
+    return (
+      <RegistrationLayout photoBackground recitalTheme>
+        <EmptyState
+          icon={Inbox}
+          title="Събитието не е намерено"
+          description="Няма събитие на този адрес."
+          action={
+            <Button asChild>
+              <Link to="/me">Към таблото</Link>
+            </Button>
+          }
         />
       </RegistrationLayout>
     );
@@ -62,12 +81,12 @@ export function PortalSchedulePage() {
   return (
     <RegistrationLayout photoBackground recitalTheme>
       <PortalScheduleView
-        eventName={eventName}
+        eventName={event.data.name}
         schedule={schedule.data ?? { tabs: [] }}
         back={
           <Link
-            to="/me/$eventId"
-            params={{ eventId }}
+            to="/me/$eventSlug"
+            params={{ eventSlug: event.data.slug }}
             className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" /> Обратно към регистрацията

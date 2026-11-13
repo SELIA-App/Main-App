@@ -72,9 +72,11 @@ export function RegisterPage() {
   }, [isAuthLoading, isAuthenticated, login]);
 
   // Already registered for the chosen event → view/edit it on the detail page.
-  const existing = isAuthenticated
-    ? (myRegs.data.find(r => r.event.id === eventId)?.registration ?? null)
+  const existingEntry = isAuthenticated
+    ? (myRegs.data.find(r => r.event.id === eventId) ?? null)
     : null;
+  const existing = existingEntry?.registration ?? null;
+  const existingSlug = existingEntry?.event.slug;
   const routeState = getRegistrationRouteState({
     isAuthLoading,
     isAuthenticated,
@@ -87,7 +89,7 @@ export function RegisterPage() {
 
   useEffect(() => {
     if (routeState === 'existing') {
-      navigate({ to: '/me/$eventId', params: { eventId }, replace: true });
+      if (existingSlug) navigate({ to: '/me/$eventSlug', params: { eventSlug: existingSlug }, replace: true });
       return;
     }
 
@@ -97,7 +99,7 @@ export function RegisterPage() {
         : 'Регистрацията за това събитие не е активна.');
       navigate({ to: '/me', replace: true });
     }
-  }, [eventId, routeState, navigate]);
+  }, [existingSlug, routeState, navigate]);
 
   if (routeState === 'loading' || routeState === 'existing') {
     return (
@@ -164,7 +166,7 @@ export function RegisterPage() {
           />
         </div>
 
-        <RegistrationWizard key={eventId} eventId={eventId} eventName={selectedEvent!.name} />
+        <RegistrationWizard key={eventId} eventId={eventId} eventSlug={selectedEvent!.slug} eventName={selectedEvent!.name} />
       </div>
     </RegistrationLayout>
   );
@@ -282,7 +284,7 @@ function buildPayload(
   return payload;
 }
 
-function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName: string }) {
+function RegistrationWizard({ eventId, eventSlug, eventName }: { eventId: string; eventSlug: string; eventName: string }) {
   const { isAuthenticated } = useAuth();
 
   const profile = useMyProfile(isAuthenticated);
@@ -597,7 +599,7 @@ function RegistrationWizard({ eventId, eventName }: { eventId: string; eventName
 
     clearDraft(eventId);
     toast.success('Успешна регистрация');
-    navigate({ to: '/me/$eventId', params: { eventId } });
+    navigate({ to: '/me/$eventSlug', params: { eventSlug } });
   }
 
   if (!isAuthenticated || profile.isPending)

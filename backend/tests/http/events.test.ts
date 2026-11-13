@@ -489,19 +489,72 @@ describe("Event creation and category lifecycle HTTP routes", () => {
     expect(statistics.categories[0]!.name).toBe("Информатика"); // original copied name, not modified template
   });
 
-  test("GET /api/events/:id returns 401 for anonymous caller and 400 for invalid UUID when authenticated", async () => {
-    const { deps } = setupInMemoryEnv();
+  test("GET /api/events/:id finds the event by UUID or slug, 401 for an anonymous caller, 404 for an unknown slug", async () => {
+    const { deps, events } = setupInMemoryEnv();
+    const eventId = crypto.randomUUID();
+    events.push({
+      id: eventId,
+      name: "Закрито събитие",
+      shortName: "Закрито",
+      slug: "2026-closed",
+      eventTypeId: TYPE_ID,
+      status: "closed",
+      startsAt: null,
+      endsAt: null,
+      registrationOpensAt: null,
+      registrationClosesAt: null,
+      currentPhaseId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     const app = createTestApp(deps);
+    const auth = { headers: { Authorization: "Bearer admin-token" } };
 
-    const anonRes = await app.request("/api/events/not-a-valid-id");
+    const anonRes = await app.request("/api/events/2026-closed");
     expect(anonRes.status).toBe(401);
 
-    const res = await app.request("/api/events/not-a-valid-id", {
-      headers: { Authorization: "Bearer admin-token" },
-    });
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { message: string };
-    expect(body.message).toBe("Невалиден адрес на заявката");
+    const bySlug = await app.request("/api/events/2026-closed", auth);
+    expect(bySlug.status).toBe(200);
+    expect(((await bySlug.json()) as { event: Event }).event.id).toBe(eventId);
+
+    const byId = await app.request(`/api/events/${eventId}`, auth);
+    expect(byId.status).toBe(200);
+    expect(((await byId.json()) as { event: Event }).event.slug).toBe("2026-closed");
+
+    const unknown = await app.request("/api/events/no-such-event", auth);
+    expect(unknown.status).toBe(404);
+  });
+
+  test("GET /api/events/:id gives a participant only an open event", async () => {
+    const { deps, events } = setupInMemoryEnv();
+    const base = {
+      shortName: "Събитие",
+      eventTypeId: TYPE_ID,
+      startsAt: null,
+      endsAt: null,
+      registrationOpensAt: null,
+      registrationClosesAt: null,
+      currentPhaseId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    for (const status of ["open", "closed", "draft"] as const) {
+      events.push({ ...base, id: crypto.randomUUID(), name: status, slug: `e-${status}`, status });
+    }
+    const participantDeps = {
+      ...deps,
+      tokenVerifier: {
+        verify: async () => ({ type: "user", subject: "participant", scopes: [] }),
+      } as TokenVerifier,
+    };
+    const app = createTestApp(participantDeps);
+    const auth = { headers: { Authorization: "Bearer participant-token" } };
+
+    expect((await app.request("/api/events/e-open", auth)).status).toBe(200);
+    expect((await app.request("/api/events/e-closed", auth)).status).toBe(404);
+    expect((await app.request("/api/events/e-draft", auth)).status).toBe(404);
+    const closedId = events.find((e) => e.slug === "e-closed")!.id;
+    expect((await app.request(`/api/events/${closedId}`, auth)).status).toBe(404);
   });
 
   test("GET /api/events/:eventId/categories returns 401 for anonymous caller and 400 for invalid UUID when authenticated", async () => {

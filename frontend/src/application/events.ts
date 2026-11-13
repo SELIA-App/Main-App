@@ -9,6 +9,7 @@ import type {
   DeleteEventInput,
   UpdateEventInput,
 } from "@/core/ports";
+import { ApiError } from "@/infrastructure/http/apiClient";
 import { gateways } from "@/services/container";
 import { qk } from "./queryKeys";
 
@@ -19,6 +20,26 @@ export function useEvents(enabled = true) {
     queryKey: qk.events,
     queryFn: () => gateways.events.list(),
     enabled,
+  });
+}
+
+/**
+ * One event by its UUID or slug, whatever its status — the participant
+ * portal's `/me/<slug>` pages, which must also open for a closed event.
+ * `null` when no event has that id or slug.
+ */
+export function useEvent(idOrSlug: string, enabled = true) {
+  return useQuery({
+    queryKey: qk.event(idOrSlug),
+    queryFn: async () => {
+      try {
+        return await gateways.events.get(idOrSlug);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    enabled: enabled && idOrSlug !== "",
   });
 }
 

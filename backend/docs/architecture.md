@@ -243,8 +243,11 @@ commit (`ScoringChangeNotifier.scoringChanged`) in a process-local log kept
 for 10 minutes (`infrastructure/cache/scoring-activity-log.ts`); a restart
 only empties the feed. There is no presence of who is scoring right now.
 
-An event's **slug** (the `/events/<slug>` segment of the SPA's Events module, and the `idOrSlug`
-of the public routes below) is chosen by the admin — the SPA pre-fills it
+An event's **slug** (the `/events/<slug>` segment of the SPA's Events module,
+the `/me/<slug>` and `/me/<slug>/schedule` pages of the participant portal, and
+the `idOrSlug` of the public routes below; `GET /events/:id` also accepts the
+slug in place of the id and, like `GET /events`, gives a caller without any
+backoffice permission only an `open` event — any other status is a 404) is chosen by the admin — the SPA pre-fills it
 from the short name, by convention `година-тип` (e.g. `2026-spring`). `POST
 /events` requires it and `PATCH /events/:id` changes it only when sent;
 renaming an event keeps it. `eventSlugSchema` (core) allows lowercase Latin
@@ -1285,7 +1288,7 @@ Entries show time or „Без час“, title, location, description, links, �
 „променено“ marks and „отпада“ struck through. It refetches every 30 s. While
 the endpoint answers 404 (the Schedule is not visible) the page says
 „Програмата предстои“. A „Програма“ button leads there from every
-non-cancelled registration: on the registration page (`/me/$eventId`) and on
+non-cancelled registration: on the registration page (`/me/$eventSlug`) and on
 the current registrations in `/me`. The Portal never redirects to the Schedule
 on its own.
 

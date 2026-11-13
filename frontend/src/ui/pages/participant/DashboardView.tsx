@@ -10,6 +10,7 @@ import './dashboard.css';
 /** Shared by the live dashboard and the development preview. */
 export interface DashboardRegItem {
   eventId: string;
+  eventSlug: string;
   eventName: string;
   eventStartsAt: string | null;
   eventEndsAt: string | null;
@@ -145,11 +146,11 @@ function RegistrationCard({ reg, past }: { reg: DashboardRegItem; past: boolean 
       {!cancelled && !past && <div className='dashboard-registration-progress'><StatusTrack status={reg.status} attended={reg.attended} /></div>}
       <div className='dashboard-registration-footer'>
         {!cancelled && !past && (
-          <Link className='dashboard-schedule-link' to='/me/$eventId/schedule' params={{ eventId: reg.eventId }} aria-label={`Програма на ${reg.eventName}`}>
+          <Link className='dashboard-schedule-link' to='/me/$eventSlug/schedule' params={{ eventSlug: reg.eventSlug }} aria-label={`Програма на ${reg.eventName}`}>
             <CalendarClock aria-hidden='true' size={16} /> Програма
           </Link>
         )}
-        <Link className='dashboard-detail-link' to='/me/$eventId' params={{ eventId: reg.eventId }} aria-label={`Виж детайли за ${reg.eventName}`}>
+        <Link className='dashboard-detail-link' to='/me/$eventSlug' params={{ eventSlug: reg.eventSlug }} aria-label={`Виж детайли за ${reg.eventName}`}>
           Виж детайли <ArrowRight aria-hidden='true' size={16} />
         </Link>
       </div>
