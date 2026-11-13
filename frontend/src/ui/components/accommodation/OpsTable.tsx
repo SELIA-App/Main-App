@@ -81,6 +81,11 @@ interface OpsTableProps<T> {
    * instead of at 70% of it, so the page does not scroll as well.
    */
   fitToViewport?: boolean;
+  /**
+   * With `fitToViewport`, the least height instead of `TABLE_MIN_HEIGHT`: a
+   * lower one keeps a short window from scrolling the page as well.
+   */
+  fitMinHeight?: number;
 }
 
 export interface OpsTableGroups<T> {
@@ -364,11 +369,12 @@ export function OpsTable<T>({
   sorting: sortingProp,
   onSortingChange,
   fitToViewport = false,
+  fitMinHeight = TABLE_MIN_HEIGHT,
 }: OpsTableProps<T>) {
   const scrollElement = useRef<HTMLDivElement | null>(null);
   const cardListElement = useRef<HTMLDivElement | null>(null);
   const { scrollRef, edges } = useEdgeOverflow(scrollElement);
-  const fit = useFitToViewport<HTMLDivElement>(TABLE_MIN_HEIGHT);
+  const fit = useFitToViewport<HTMLDivElement>(fitMinHeight);
   const setFitElement = fit.ref;
   const scrollBoxRef = useCallback(
     (el: HTMLDivElement | null) => {

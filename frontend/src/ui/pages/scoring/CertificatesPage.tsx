@@ -124,6 +124,12 @@ const STUDENT_COLUMNS = ["grade", "category", "rank"];
 const byBg = (a: string, b: string) => a.localeCompare(b, "bg");
 
 /**
+ * The table ends at the window's bottom so only it scrolls, not the page; it
+ * keeps at least this height (a handful of rows) on very short windows.
+ */
+const TABLE_MIN_HEIGHT = 240;
+
+/**
  * Worklist for the people writing certificates: one line per participation in
  * a category, with the person's school, city and that participation's own rank,
  * and the mark they flip while working (certificate written). „Не ученици“
@@ -564,6 +570,8 @@ export function CertificatesPage() {
               }
               rowOverlay={(r) => (live.isHighlighted(keyOf(r)) ? "live-highlight-ring" : "")}
               primaryColumnId="name"
+              fitToViewport
+              fitMinHeight={TABLE_MIN_HEIGHT}
               emptyLabel={
                 filters.others
                   ? "Няма регистрирани по тези филтри."
