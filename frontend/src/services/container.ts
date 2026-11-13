@@ -22,6 +22,7 @@ import {
   createSystemGateway,
   createTeamGateway,
   createRoleAccountsGateway,
+  createWorkDeclarationsGateway,
 } from "@/infrastructure/http/gateways";
 import { createInvoiceGateway } from "../infrastructure/http/gateways/invoice-gateway";
 
@@ -55,4 +56,5 @@ export const gateways = {
   system: createSystemGateway(apiClient),
   team: createTeamGateway(apiClient),
   roleAccounts: createRoleAccountsGateway(apiClient),
+  workDeclarations: createWorkDeclarationsGateway(apiClient),
 };

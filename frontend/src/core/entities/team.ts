@@ -1,3 +1,5 @@
+import type { ActiveWorkDeclaration } from "./work-declaration";
+
 /**
  * The Event team (`GET /events/:eventId/team`): the accounts the Organizer adds
  * by hand to one event. Mirrors `backend/src/core/entities/event-team.ts`.
@@ -35,6 +37,8 @@ export interface TeamMember {
   ownerOf: number;
   /** The coach they escort, if any. */
   escortOf: string | null;
+  /** Their active Work declarations, by name. */
+  workDeclarations: ActiveWorkDeclaration[];
 }
 
 /** An account found when adding to the team. */

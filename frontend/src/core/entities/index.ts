@@ -20,3 +20,4 @@ export * from "./signInAccount";
 export * from "./portal-schedule";
 export * from "./participation";
 export * from "./protocol";
+export * from "./work-declaration";

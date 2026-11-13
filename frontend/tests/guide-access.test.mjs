@@ -44,7 +44,7 @@ test("unrelated staff, machine accounts and anonymous callers cannot resolve the
 test("the System's administrators read only the guide to its pages", () => {
   assert.deepEqual(
     readableGuideArticles(["system:admin"]).map((article) => article.slug),
-    ["role-accounts"],
+    ["role-accounts", "work-declarations"],
   );
 });
 

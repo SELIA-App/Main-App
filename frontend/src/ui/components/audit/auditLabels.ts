@@ -177,6 +177,16 @@ export const ACTION_LABELS: Record<string, string> = {
   "PATCH /accounts/:subject/names": "Промяна на имената",
   "PATCH /accounts/:subject/roles": "Промяна на ролите",
 
+  // --- Служебни декларации ---
+  "POST /work-declarations": "Създаване на служебна декларация",
+  "PATCH /work-declarations/:id": "Редактиране на служебна декларация",
+  "DELETE /work-declarations/:id": "Изтриване на служебна декларация",
+  "POST /work-declaration-signatures": "Отбелязване на подпис на служебна декларация",
+  "PATCH /work-declaration-signatures/:id":
+    "Промяна на датата на подпис на служебна декларация",
+  "DELETE /work-declaration-signatures/:id":
+    "Премахване на подпис на служебна декларация",
+
   // --- Събития, шаблони и категории (Events, Types, Categories) ---
   "POST /events": "Създаване на събитие",
   "PATCH /events/:id": "Редактиране на събитие",
@@ -252,6 +262,12 @@ export function actionLabel(entry: AuditEntryDto): string {
   const hidden = (entry.body as { hidden?: unknown } | null)?.hidden;
   if (HIDDEN_LABELS[key] && typeof hidden === "boolean") {
     return HIDDEN_LABELS[key][hidden ? 0 : 1];
+  }
+  const archived = (entry.body as { archived?: unknown } | null)?.archived;
+  if (key === "PATCH /work-declarations/:id" && typeof archived === "boolean") {
+    return archived
+      ? "Архивиране на служебна декларация"
+      : "Връщане на служебна декларация от архива";
   }
   if (ACTION_LABELS[key]) {
     return ACTION_LABELS[key];

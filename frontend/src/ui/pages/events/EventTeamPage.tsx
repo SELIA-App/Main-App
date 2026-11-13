@@ -14,6 +14,7 @@ import {
 } from "@/application/team";
 import { teamMemberName, type TeamMember } from "@/core/entities";
 import { accountDraftFrom } from "@/lib/newAccount";
+import { validUntilLabel } from "@/lib/workDeclarations";
 import { ConfirmDialog } from "@/ui/components/admin/ConfirmDialog";
 import { NewAccountDialog } from "@/ui/components/NewAccountDialog";
 import { RoleBadge } from "@/ui/components/roles/RoleBadge";
@@ -136,6 +137,7 @@ export function EventTeamPage() {
                 <TableHead>Име</TableHead>
                 <TableHead>Роли</TableHead>
                 <TableHead>В събитието</TableHead>
+                <TableHead>Служебни декларации</TableHead>
                 <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
@@ -169,6 +171,27 @@ export function EventTeamPage() {
                     </div>
                   </TableCell>
                   <TableCell className="text-sm">{assignmentsOf(member)}</TableCell>
+                  <TableCell className="text-sm">
+                    {member.workDeclarations.length === 0 ? (
+                      "—"
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {member.workDeclarations.map((declaration) => (
+                          <li key={declaration.declarationId}>
+                            {declaration.name}{" "}
+                            <span className="text-xs text-muted-foreground">
+                              {validUntilLabel(declaration.validUntil).toLocaleLowerCase("bg")}
+                            </span>
+                            {declaration.expiringSoon ? (
+                              <Badge variant="warning" className="ml-1">
+                                изтича скоро
+                              </Badge>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       <Button

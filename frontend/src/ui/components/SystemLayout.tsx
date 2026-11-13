@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
+  FileSignature,
   GraduationCap,
   History,
   Hotel,
@@ -27,6 +28,7 @@ const NAV: {
     | "/system/hotels"
     | "/system/users"
     | "/system/empty-accounts"
+    | "/system/work-declarations"
     | "/system/history"
     | "/system/logto-notifications";
   label: string;
@@ -40,6 +42,11 @@ const NAV: {
     to: "/system/empty-accounts",
     label: "Акаунти без регистрации",
     icon: UserX,
+  },
+  {
+    to: "/system/work-declarations",
+    label: "Служебни декларации",
+    icon: FileSignature,
   },
   { to: "/system/history", label: "История", icon: History },
   {
