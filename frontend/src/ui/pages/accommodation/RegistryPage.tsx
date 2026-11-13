@@ -117,6 +117,17 @@ const HEADERS = [
  */
 const REGISTRY_TABLE_MIN_HEIGHT = 240;
 
+/** The status filter's „Очаквани“: everyone still to come — not yet arrived
+ * and not marked „Няма да дойде“ (the same people as the „нерегистрирани“ chip). */
+const EXPECTED = "expected";
+type StatusFilter = ArrivalStatus | typeof EXPECTED | "";
+
+function matchesStatus(status: ArrivalStatus, filter: StatusFilter): boolean {
+  if (!filter) return true;
+  if (filter === EXPECTED) return status === "not_boarded" || status === "boarded";
+  return status === filter;
+}
+
 const bgCollator = new Intl.Collator("bg");
 
 /**
@@ -156,7 +167,7 @@ export function RegistryPage() {
       return next;
     });
   const [filters, setFilters] = useState<OpsFilters>({});
-  const [arrivalStatus, setArrivalStatus] = useState<ArrivalStatus | "">("");
+  const [arrivalStatus, setArrivalStatus] = useState<StatusFilter>("");
   // `setStatus` is one mutation shared by every row, so in-flight writes are
   // tracked per row: only the row being written disables.
   const [pendingRowIds, setPendingRowIds] = useState<ReadonlySet<string>>(
@@ -236,7 +247,7 @@ export function RegistryPage() {
     () =>
       new Set(
         applyFilters(sorted, filters, { substitutionByReplacementId }).filter(
-          (r) => !arrivalStatus || r.logistics.status === arrivalStatus,
+          (r) => matchesStatus(r.logistics.status, arrivalStatus),
         ),
       ),
     [sorted, filters, arrivalStatus, substitutionByReplacementId],
@@ -466,9 +477,10 @@ export function RegistryPage() {
         <select
           className="rounded-md border border-input bg-background px-2 py-2 text-sm"
           value={arrivalStatus}
-          onChange={(e) => setArrivalStatus(e.target.value as ArrivalStatus | "")}
+          onChange={(e) => setArrivalStatus(e.target.value as StatusFilter)}
         >
           <option value="">Всички статуси</option>
+          <option value={EXPECTED}>Очаквани</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {ARRIVAL_STATUS_LABELS[s]}
