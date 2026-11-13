@@ -14,7 +14,6 @@ import {
   Info,
   LayoutList,
   ListTree,
-  Minimize2,
   Palette,
   Plus,
   Search,
@@ -177,7 +176,6 @@ export function ExpandedParticipantsView({
   loading,
   error,
   onChange,
-  onClose,
   onExport,
   exporting,
   detailsFor,
@@ -193,7 +191,6 @@ export function ExpandedParticipantsView({
   loading?: boolean;
   error?: string;
   onChange: (config: ExpandedTableConfig) => void;
-  onClose: () => void;
   /** Downloads the table as shown, every group expanded. */
   onExport: (format: ExportFormat, report: ParticipantTableReport) => void;
   /** An export is being prepared. */
@@ -297,11 +294,21 @@ export function ExpandedParticipantsView({
               />
               <HighlightPicker shown={shown} settings={settings} onChange={save} />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
+              {canIncludeCancelled(list.groups) && (
+                <label className="flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium">
+                  <Checkbox
+                    checked={settings.includeCancelled}
+                    onCheckedChange={(checked) => save({ ...settings, includeCancelled: checked === true })}
+                  />
+                  Включи отказаните
+                </label>
+              )}
+              <ViewPicker groups={list.groups} available={available} settings={settings} onChange={save} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="default"
                     size="sm"
                     disabled={!options || exporting}
                     className="gap-1.5 font-medium"
@@ -328,22 +335,8 @@ export function ExpandedParticipantsView({
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {canIncludeCancelled(list.groups) && (
-                <label className="flex h-8 items-center gap-2 rounded-md border px-3 text-sm font-medium">
-                  <Checkbox
-                    checked={settings.includeCancelled}
-                    onCheckedChange={(checked) => save({ ...settings, includeCancelled: checked === true })}
-                  />
-                  Включи отказаните
-                </label>
-              )}
-              <ViewPicker groups={list.groups} available={available} settings={settings} onChange={save} />
             </>
           )}
-          <Button type="button" variant="outline" size="sm" onClick={onClose} className="gap-1.5 font-medium">
-            <Minimize2 className="size-4" />
-            Затвори разширения изглед
-          </Button>
         </div>
       </div>
 

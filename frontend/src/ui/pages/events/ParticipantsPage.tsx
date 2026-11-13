@@ -464,7 +464,6 @@ export function ParticipantsPage() {
           loading={participantRows.isLoading || cancelledRows.isLoading}
           error={participantRows.isError || cancelledRows.isError ? "Неуспешно зареждане на участниците." : undefined}
           onChange={setExpandedConfig}
-          onClose={() => setExpanded(false)}
           onExport={downloadTable}
           exporting={exportTable.isPending}
           detailsFor={(id) => rows.find((row) => row.id === id) ?? null}
