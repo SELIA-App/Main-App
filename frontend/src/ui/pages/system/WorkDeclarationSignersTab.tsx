@@ -216,7 +216,14 @@ export function WorkDeclarationSignersTab({
                 </TableHeader>
                 <TableBody>
                   {rows.map((signer) => {
-                    const current = signer.signatures.filter((s) => s.current);
+                    const current = signer.signatures
+                      .filter((s) => s.current)
+                      .sort((a, b) =>
+                        (declarationsById.get(a.declarationId)?.name ?? "").localeCompare(
+                          declarationsById.get(b.declarationId)?.name ?? "",
+                          "bg",
+                        ),
+                      );
                     return (
                       <TableRow key={signer.subject}>
                         <TableCell>
