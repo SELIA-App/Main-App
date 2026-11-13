@@ -416,7 +416,7 @@ export function RegistryPage() {
               label: "няма да дойдат",
               tone: "bg-destructive/15 text-destructive",
             },
-            { count: t.organisedTransport, label: "пътуват" },
+            { count: t.organisedTransport, label: "с автобус" },
             {
               count: t.arrived,
               label: "регистрирани",
