@@ -53,6 +53,7 @@ import { ScheduleLayout } from "./components/schedule/ScheduleLayout";
 import { MyTasksPage } from "./pages/schedule/MyTasksPage";
 import { LocationsPage } from "./pages/schedule/LocationsPage";
 import { SchedulePage } from "./pages/schedule/SchedulePage";
+import { validateDaySearch } from "@/lib/scheduleFormat";
 import { validateScheduleSearch } from "@/lib/scheduleTeam";
 import { ScheduleSettingsPage } from "./pages/schedule/ScheduleSettingsPage";
 import { StyleguidePage } from "./pages/StyleguidePage";
@@ -201,6 +202,8 @@ const portalScheduleRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/me/$eventSlug/schedule",
   component: PortalSchedulePage,
+  // `?day=YYYY-MM-DD`: the day shown, so a link opens on it.
+  validateSearch: validateDaySearch,
 });
 
 // `/admin` was the admin console; its pages moved to the Events module

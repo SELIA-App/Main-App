@@ -1323,9 +1323,12 @@ withdrawn ones struck through until their date passes, marks, and just
 `application/me.ts`): built in the registration page's own frame (heading,
 bordered card panel, Portal buttons), not with backoffice components. Tabs
 „Моята програма“ / „Програма на учениците“ show only when the API returns both.
-Below them one tab per day (Portal-style buttons, `useDayTabs`): the weekday
-and date („пт 23.10“) with „Ден N“ on a second line when the date has a Day
-label; today is selected when it is one of the days, otherwise the first day.
+Below them one tab per day (Portal-style buttons): the weekday and date
+(„пт 23.10“) with „Ден N“ on a second line when the date has a Day label.
+`?day=YYYY-MM-DD` selects the day, and pressing a day writes it there; without
+it (or for a date with no programme) the day nearest today is selected
+(`nearestDayOf`): today when it is one of the days, the first before they start,
+the last after they end, the next one on a day in between.
 Entries show time or „Без час“, title, location, description, links, „ново“ /
 „променено“ marks and „отпада“ struck through. It refetches every 30 s. While
 the endpoint answers 404 (the Schedule is not visible) the page says

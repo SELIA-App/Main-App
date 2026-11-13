@@ -12,15 +12,18 @@ export function usePortalEvent(enabled: boolean) {
   const { eventSlug = "" } = useParams({ strict: false }) as { eventSlug?: string };
   const event = useEvent(eventSlug, enabled);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, searchStr } = useLocation();
   const slug = event.data?.slug;
 
   useEffect(() => {
     if (!slug || slug === eventSlug) return;
     const prefix = `/me/${eventSlug}`;
     if (!pathname.startsWith(prefix)) return;
-    navigate({ href: `/me/${slug}${pathname.slice(prefix.length)}`, replace: true });
-  }, [slug, eventSlug, pathname, navigate]);
+    navigate({
+      href: `/me/${slug}${pathname.slice(prefix.length)}${searchStr}`,
+      replace: true,
+    });
+  }, [slug, eventSlug, pathname, searchStr, navigate]);
 
   return { eventSlug, event };
 }

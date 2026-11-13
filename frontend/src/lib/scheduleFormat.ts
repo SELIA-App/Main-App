@@ -85,6 +85,24 @@ export function todayInSofia(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(now);
 }
 
+/**
+ * The day closest to `today` among `dates` (`YYYY-MM-DD`): today when it is one
+ * of them, the first before they start, the last after they end, and the next
+ * one on a day in between that has no programme.
+ */
+export function nearestDayOf(dates: string[], today: string): string | undefined {
+  const sorted = [...dates].sort();
+  if (sorted.length === 0) return undefined;
+  return sorted.find((date) => date >= today) ?? sorted[sorted.length - 1];
+}
+
+/** A `?day=` value: a `YYYY-MM-DD` date, anything else is dropped. */
+export function validateDaySearch(search: Record<string, unknown>): { day?: string } {
+  return typeof search.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.day)
+    ? { day: search.day }
+    : {};
+}
+
 /** The day tab to show: the picked one while it exists, else today, else the first. */
 export function activeDayOf(
   dates: string[],

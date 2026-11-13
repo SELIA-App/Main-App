@@ -1,32 +1,46 @@
 import { useState, type ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import type { PortalSchedule, ScheduleEntryView } from "@/core/entities";
-import { dayTabLabelOf } from "@/lib/scheduleFormat";
+import { dayTabLabelOf, nearestDayOf, todayInSofia } from "@/lib/scheduleFormat";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/components/ui/badge";
 import { Button } from "@/ui/components/ui/button";
 import { Eyebrow, PageTitle } from "@/ui/components/ui/typography";
-import { useDayTabs } from "@/ui/hooks/useDayTabs";
 import { portalDayHeading, portalTimeRange } from "./portal-schedule";
 
 export interface PortalScheduleViewProps {
   eventName: string;
   schedule: PortalSchedule;
   back?: ReactNode;
+  /** The day asked for (`?day=`); ignored when the tab has no such day. */
+  day?: string;
+  /** A day button was pressed. */
+  onDayChange?: (date: string) => void;
 }
 
 /**
  * The participant's programme, in the registration page's own frame: the same
  * heading, bordered card panel and Portal buttons. Tabs only when the API
- * returns more than one, and one day at a time (today first): the day buttons
- * name the day, there is no separate heading.
+ * returns more than one, and one day at a time: the day asked for, else the one
+ * nearest today (`nearestDayOf`). The day buttons name the day, there is no
+ * separate heading.
  */
-export function PortalScheduleView({ eventName, schedule, back }: PortalScheduleViewProps) {
+export function PortalScheduleView({
+  eventName,
+  schedule,
+  back,
+  day: askedDay,
+  onDayChange,
+}: PortalScheduleViewProps) {
   const [selected, setSelected] = useState(0);
   const tab = schedule.tabs[Math.min(selected, schedule.tabs.length - 1)];
   const days = tab?.days ?? [];
-  const dayTabs = useDayTabs(days.map((d) => d.date));
-  const day = days.find((d) => d.date === dayTabs.active);
+  const dates = days.map((d) => d.date);
+  const [picked, setPicked] = useState<string | undefined>(undefined);
+  const wanted = askedDay ?? picked;
+  const active =
+    wanted && dates.includes(wanted) ? wanted : nearestDayOf(dates, todayInSofia());
+  const day = days.find((d) => d.date === active);
 
   return (
     <div className="registration-detail space-y-7">
@@ -83,7 +97,10 @@ export function PortalScheduleView({ eventName, schedule, back }: PortalSchedule
                       aria-selected={item.date === day.date}
                       variant={item.date === day.date ? "default" : "outline"}
                       className="h-auto min-h-11 flex-col gap-0 py-1.5 leading-tight"
-                      onClick={() => dayTabs.setActive(item.date)}
+                      onClick={() => {
+                        setPicked(item.date);
+                        onDayChange?.(item.date);
+                      }}
                     >
                       <span>{dayTabLabelOf(item.date, item.label).date}</span>
                       {item.label && (

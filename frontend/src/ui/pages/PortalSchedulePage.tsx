@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, Inbox, LogIn, RefreshCw } from "lucide-react";
 import { usePortalSchedule } from "@/application/me";
 import { RegistrationLayout } from "@/ui/components/RegistrationLayout";
@@ -9,10 +9,16 @@ import { useAuth } from "@/ui/hooks/useAuth";
 import { PortalScheduleView } from "@/ui/pages/participant/PortalScheduleView";
 import { usePortalEvent } from "@/ui/pages/participant/usePortalEvent";
 
-/** `/me/$eventSlug/schedule`: the participant's programme, refreshed every 30 s. */
+/**
+ * `/me/$eventSlug/schedule`: the participant's programme, refreshed every 30 s.
+ * `?day=YYYY-MM-DD` picks the day shown; without it, the day nearest today.
+ */
 export function PortalSchedulePage() {
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth();
-  const { eventSlug, event } = usePortalEvent(isAuthenticated);
+  const { day } = useSearch({ from: "/me/$eventSlug/schedule" });
+  const navigate = useNavigate();
+  const { href } = useLocation();
+  const { event } = usePortalEvent(isAuthenticated);
   const eventId = event.data?.id ?? "";
   const schedule = usePortalSchedule(eventId, {
     enabled: isAuthenticated && eventId !== "",
@@ -37,7 +43,7 @@ export function PortalSchedulePage() {
           icon={LogIn}
           title="Влезте в акаунта си"
           description="Влезте, за да видите програмата."
-          action={<Button onClick={() => login(`/me/${eventSlug}/schedule`)}>Вход</Button>}
+          action={<Button onClick={() => login(href)}>Вход</Button>}
         />
       </RegistrationLayout>
     );
@@ -83,6 +89,14 @@ export function PortalSchedulePage() {
       <PortalScheduleView
         eventName={event.data.name}
         schedule={schedule.data ?? { tabs: [] }}
+        day={day}
+        onDayChange={(date) =>
+          void navigate({
+            to: "/me/$eventSlug/schedule",
+            params: { eventSlug: event.data!.slug },
+            search: { day: date },
+          })
+        }
         back={
           <Link
             to="/me/$eventSlug"
