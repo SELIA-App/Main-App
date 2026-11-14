@@ -1252,18 +1252,23 @@ function ParticipantGrid({
   });
   const firstSummable = columns.findIndex((column) => column.columnDef.meta!.participantColumn!.summable);
   const showTotals = settings.grouping.length > 0 || summable.length > 0;
-  /** Summary lines: a label up to the first summable column, then its „Да“ counts under their columns. */
-  const summaryCells = (label: ReactNode, sums: Record<string, number>, indent = 0) => {
-    const span = firstSummable > 0 ? firstSummable : columns.length + 1;
+  /**
+   * Summary lines: a label up to the first summable column, then its „Да“
+   * counts under their columns. `inline` keeps the whole row for the label,
+   * the counts following it, so a long label is never cut short.
+   */
+  const summaryCells = (label: ReactNode, sums: Record<string, number>, indent = 0, inline = false) => {
+    const underColumns = firstSummable > 0 && !inline;
+    const span = underColumns ? firstSummable : columns.length + 1;
     return (
       <>
         <div role="cell" className="flex min-w-0 items-center gap-1.5 pr-3" style={{ gridColumn: `1 / span ${span}`, paddingLeft: 8 + indent }}>
           {label}
-          {firstSummable === 0 && summable.map((column) => (
+          {!underColumns && summable.map((column) => (
             <span key={column.id} className="shrink-0 text-muted-foreground">· {column.label}: {sums[column.id]}</span>
           ))}
         </div>
-        {firstSummable > 0 && columns.slice(firstSummable).map((column) => {
+        {underColumns && columns.slice(firstSummable).map((column) => {
           const participantColumn = column.columnDef.meta!.participantColumn!;
           return (
             <div key={column.id} role="cell" className="truncate px-3 tabular-nums" title={participantColumn.summable ? `${participantColumn.label}: „Да“ при ${sums[column.id]}` : undefined}>
@@ -1297,7 +1302,7 @@ function ParticipantGrid({
         >
           {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
         </Button>
-        <span className="truncate" title={label}>{label}</span>
+        <span className="shrink-0 whitespace-nowrap">{label}</span>
         <span className="shrink-0 font-normal text-muted-foreground">· {participantCount(group.count)}</span>
         {differing(line) > 0 && (
           <span className="shrink-0 font-semibold text-amber-700 dark:text-amber-400">· {differing(line)} с разлики</span>
@@ -1305,6 +1310,7 @@ function ParticipantGrid({
       </>,
       group.sums,
       headingDepth(line) * 20,
+      true,
     );
   };
 
