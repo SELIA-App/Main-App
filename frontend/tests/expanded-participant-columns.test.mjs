@@ -289,9 +289,22 @@ test('badges, awards and certificates list short names by the participant\'s cit
   assert.equal(maria[6], `${context.categoryName('cat-math')}, Информатика`);
 });
 
+test('the smart test and timer views list who has arrived', () => {
+  const view = (id) => renderExpandedTable(EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === id).config, organizer);
+  const smart = view('smartTest');
+  assert.deepEqual(smart.headers, ['Код', 'Име', 'Клас']);
+  assert.deepEqual(smart.codes, ['A01']);
+  assert.deepEqual(smart.notices, []);
+  const timer = view('timer');
+  assert.deepEqual(timer.headers, ['Код', 'Име']);
+  assert.deepEqual(timer.settings.sorting, [{ id: 'category', desc: false }, { id: 'name', desc: false }]);
+  assert.deepEqual(timer.codes, ['A01']);
+});
+
 test('a view grouped by a field the viewer cannot see is not offered', () => {
   const ids = (list) => availableViews(availableColumns(list.groups)).map((view) => view.id);
-  assert.deepEqual(ids(organizer), ['schools', 'schoolsHighlighted', 'transport', 'placement', 'badgesCertificates']);
+  assert.deepEqual(ids(organizer), ['schools', 'schoolsHighlighted', 'transport', 'placement', 'badgesCertificates', 'smartTest', 'timer']);
+  // „Смарт тест“ and „Таймер“ filter by arrival, which logistics cannot see.
   assert.deepEqual(ids(logistics), ['schools', 'schoolsHighlighted', 'transport', 'badgesCertificates']);
   const settings = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'transport').config, organizer).settings;
   assert.equal(currentView({ ...settings, widths: { name: 300 } }, availableColumns(organizer.groups), organizer.groups)?.id, 'transport');

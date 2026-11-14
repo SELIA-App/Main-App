@@ -111,6 +111,12 @@ const activeCondition = (): FilterCondition => ({ field: "status", op: "anyOf", 
 /** The filter the table starts with: the registrations that have not been cancelled. */
 export const activeRegistrationsFilter = (): FilterGroup => ({ join: "and", items: [activeCondition()] });
 
+/** The registrations not cancelled whose participant has arrived. */
+const arrivedFilter = (): FilterGroup => ({
+  join: "and",
+  items: [activeCondition(), { field: "arrived", op: "isTrue" }],
+});
+
 /** Students, then the adults, each role in order and students by grade. */
 const BY_ROLE_AND_GRADE = [{ id: "roleGrade" }, { id: "grade" }];
 
@@ -177,12 +183,37 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
       sorting: BY_CITY_SCHOOL_AND_NAME,
     },
   },
+  {
+    id: "smartTest",
+    label: "Смарт тест",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "name", "grade"],
+      filters: arrivedFilter(),
+    },
+  },
+  {
+    id: "timer",
+    label: "Таймер",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "name"],
+      filters: arrivedFilter(),
+      sorting: [{ id: "category" }, { id: "name" }],
+    },
+  },
 ];
 
-/** The prepared views a viewer offered `available` columns can open. */
+/** The fields a filter's conditions refer to. */
+function filterFields(group: FilterGroup | undefined): string[] {
+  return (group?.items ?? []).flatMap((item) => (isFilterGroup(item) ? filterFields(item) : [item.field]));
+}
+
+/** The prepared views a viewer offered `available` columns can open: none grouped or filtered by a field they cannot see. */
 export function availableViews(available: readonly ParticipantColumn[]): ExpandedTableView[] {
   const ids = new Set(available.map((column) => column.id));
-  return EXPANDED_TABLE_VIEWS.filter((view) => (view.config.grouping ?? []).every((id) => ids.has(id)));
+  return EXPANDED_TABLE_VIEWS.filter((view) =>
+    [...(view.config.grouping ?? []), ...filterFields(view.config.filters)].every((id) => ids.has(id)));
 }
 
 /** The settings that open `view`, keeping the viewer's column widths. */
