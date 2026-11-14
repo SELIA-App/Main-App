@@ -35,7 +35,7 @@ import {
   awardees,
   awardeeTies,
   inAwardOrder,
-  shuffled,
+  shuffledAwardees,
   uniqueGuardians,
   type Awardee,
   type AwardGuardian,
@@ -237,7 +237,7 @@ function ScopeAwards({
   const results = subcategoryId ? subcategory : category;
 
   const byPlace = results.data ? awardees(results.data) : [];
-  const rows = seed === null ? byPlace : shuffled(byPlace, seed);
+  const rows = seed === null ? byPlace : shuffledAwardees(byPlace, seed);
   const ties = results.data ? awardeeTies(results.data) : new Map<string, number>();
   const awaiting = results.data ? awaitingFixGroups(results.data) : [];
 

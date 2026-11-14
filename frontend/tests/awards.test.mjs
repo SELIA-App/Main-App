@@ -5,6 +5,7 @@ import {
   awardeeTies,
   inAwardOrder,
   shuffled,
+  shuffledAwardees,
   uniqueGuardians,
 } from "../src/ui/lib/awards.ts";
 
@@ -152,4 +153,21 @@ test("a group's guardians are listed once each, in the members' order", () => {
       { type: "other", name: "Анна Колева" },
     ],
   );
+});
+
+test("„Разбъркай“ never leaves the awardees in place order", () => {
+  const ranks = (items) => items.map((a) => a.rank);
+  const sorted = (items) =>
+    ranks(items).every((r, i, all) => i === 0 || all[i - 1] <= r);
+  // Two places, and a tie: swapping the tied pair would still read in order.
+  for (const list of [
+    [{ rank: 1 }, { rank: 2 }],
+    [{ rank: 1 }, { rank: 1 }, { rank: 3 }],
+  ]) {
+    for (let seed = 0; seed < 500; seed++) {
+      const mixed = shuffledAwardees(list, seed);
+      assert.equal(sorted(mixed), false, `seed ${seed}: ${ranks(mixed)}`);
+      assert.deepEqual(shuffledAwardees(list, seed), mixed);
+    }
+  }
 });

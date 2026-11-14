@@ -138,3 +138,28 @@ export function shuffled<T>(items: T[], seed: number): T[] {
   }
   return out;
 }
+
+/** Best place first, as „Подреди“ shows them (ties in any order). */
+function inPlaceOrder(items: { rank: number | null }[]): boolean {
+  return items.every(
+    (item, i) => i === 0 || (items[i - 1]!.rank ?? Infinity) <= (item.rank ?? Infinity),
+  );
+}
+
+/**
+ * The awardees for „Разбъркай“: a stable shuffle that never reads as the
+ * places in order (swapping only tied awardees would), so the hall can't tell
+ * who won from the order. Only when everyone shares one place is any order
+ * the places' order.
+ */
+export function shuffledAwardees<T extends { rank: number | null }>(
+  items: T[],
+  seed: number,
+): T[] {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const out = shuffled(items, seed + attempt);
+    if (!inPlaceOrder(out)) return out;
+  }
+  // Still in order (or one place for all): reversed, worst place first.
+  return [...items].reverse();
+}
