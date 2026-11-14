@@ -1447,6 +1447,8 @@ function ParticipantGrid({
           })}
         </div>
         </div>
+        {/* Rows are placed with `top`, not a transform: browsers place a text selection by
+            the untransformed layout, so with transformed rows a drag selected the row above the pointer. */}
         <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
             const line = lines[item.index]!;
@@ -1462,7 +1464,7 @@ function ParticipantGrid({
                     "absolute left-0 grid w-full items-center border-b font-medium",
                     differing(line) === 0 ? COMMON_TONE : "bg-muted/50",
                   )}
-                  style={{ height: ROW_HEIGHT, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
+                  style={{ height: ROW_HEIGHT, top: item.start, gridTemplateColumns }}
                   data-ph-mask
                 >
                   {groupHeading(line)}
@@ -1481,7 +1483,7 @@ function ParticipantGrid({
                   "absolute left-0 grid w-full items-center border-b",
                   tone ? ROW_TONES[tone.tone] : "hover:bg-accent/50",
                 )}
-                style={{ height: item.size, transform: `translateY(${item.start}px)`, gridTemplateColumns }}
+                style={{ height: item.size, top: item.start, gridTemplateColumns }}
                 data-ph-mask
               >
                 {row.getVisibleCells().map((cell, index) => {
