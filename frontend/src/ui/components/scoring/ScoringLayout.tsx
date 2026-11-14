@@ -163,12 +163,13 @@ export function ScoringLayout() {
   const pathOf = (to: ScoringPath) => to.replace("$eventSlug", eventSlug ?? "");
   const current = NAV.find((item) => pathname === pathOf(item.to));
   const denied = Boolean(eventSlug && current && !current.visible(me.data));
-  // The board's expanded view takes the whole workspace below the top bar,
-  // the module's menu closed.
+  // The expanded view of the board and of the certificates takes the whole
+  // workspace below the top bar, the module's menu closed.
   const expandedBoard =
     !denied &&
     expandedSearch.expanded === true &&
-    pathname === pathOf("/scoring/$eventSlug/table");
+    (pathname === pathOf("/scoring/$eventSlug/table") ||
+      pathname === pathOf("/scoring/$eventSlug/certificates"));
 
   // The module opens on the board; whoever lacks it lands on their first page.
   const first = NAV.find((item) => item.visible(me.data));

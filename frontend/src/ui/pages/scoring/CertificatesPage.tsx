@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Maximize2, Minimize2, X } from "lucide-react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useQueries } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -149,11 +150,21 @@ const TABLE_MIN_HEIGHT = 240;
  */
 export function CertificatesPage() {
   const isMobile = useIsMobile();
-  const { eventId } = useScopedEvent();
+  const { eventId, eventSlug } = useScopedEvent();
   const participants = useParticipantRows(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const setCertificate = useSetCertificate(eventId);
   const [filters, setFilters] = useState<Filters>({});
+  // „Цял екран“: the module's menu closes and the table takes the room; in the
+  // URL, so Back leaves it.
+  const navigate = useNavigate();
+  const fullScreen = (useSearch({ strict: false }) as { expanded?: true }).expanded === true;
+  const setFullScreen = (expanded: boolean) =>
+    void navigate({
+      to: "/scoring/$eventSlug/certificates",
+      params: { eventSlug },
+      search: { expanded: expanded || undefined },
+    });
   const set = (patch: Filters) => setFilters((f) => ({ ...f, ...patch }));
 
   const subcategoryQueries = useQueries({
@@ -445,6 +456,18 @@ export function CertificatesPage() {
         actions={
           <div className="flex items-center gap-2">
             {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
+            {isMobile ? null : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setFullScreen(!fullScreen)}
+                className="gap-1.5 font-medium"
+              >
+                {fullScreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+                {fullScreen ? "Затвори цял екран" : "Цял екран"}
+              </Button>
+            )}
             <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
               {writtenCount} / {inTab.length} написани
             </span>

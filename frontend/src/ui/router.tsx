@@ -585,6 +585,10 @@ const scoringCertificatesRoute = createRoute({
   getParentRoute: () => scoringEventRoute,
   path: "certificates",
   component: CertificatesPage,
+  // The full-screen view („Цял екран“) is kept in the URL, as on the board.
+  validateSearch: (search: Record<string, unknown>): { expanded?: true } => ({
+    expanded: search.expanded === true || search.expanded === "true" ? true : undefined,
+  }),
 });
 
 const scoringSetupRoute = createRoute({
