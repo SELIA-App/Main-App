@@ -50,6 +50,11 @@ interface OpsTableProps<T> {
    * so the row gets one outline, not two.
    */
   rowOverlay?: (row: T) => string;
+  /**
+   * The row under the mouse is lightly shaded, frozen column included, so the
+   * eye keeps to one row across a wide table.
+   */
+  hoverRows?: boolean;
   /** Shown when `rows` is empty after filtering. */
   emptyLabel?: string;
   /**
@@ -363,6 +368,7 @@ export function OpsTable<T>({
   rowKey,
   rowTint,
   rowOverlay,
+  hoverRows = false,
   emptyLabel = "Няма резултати",
   primaryColumnId,
   groups,
@@ -766,7 +772,7 @@ export function OpsTable<T>({
                     data-index={v.index}
                     ref={virtualizer.measureElement}
                     aria-rowindex={v.index + 2}
-                    className={`absolute left-0 grid w-full items-center border-b border-border ${tint}`}
+                    className={`group/row absolute left-0 grid w-full items-center border-b border-border ${tint}`}
                     style={{
                       transform: `translateY(${v.start}px)`,
                       gridTemplateColumns,
@@ -808,6 +814,14 @@ export function OpsTable<T>({
                         )}
                       </div>
                     ))}
+                    {hoverRows ? (
+                      // Over the frozen column's opaque background too; a
+                      // faint wash of the text colour, so it shows on any tint.
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 z-20 bg-foreground/[0.04] opacity-0 transition-opacity group-hover/row:opacity-100"
+                      />
+                    ) : null}
                     {rowOverlay?.(row.original) ? (
                       <span
                         aria-hidden="true"

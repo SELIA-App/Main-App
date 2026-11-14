@@ -620,6 +620,7 @@ export function CertificatesPage() {
               }
               rowOverlay={(r) => (live.isHighlighted(keyOf(r)) ? "live-highlight-ring" : "")}
               primaryColumnId="name"
+              hoverRows
               fitToViewport
               fitMinHeight={TABLE_MIN_HEIGHT}
               emptyLabel={
