@@ -250,3 +250,17 @@ test("the new column order puts the points, status and actions right after the n
     ["code", "name", "mine", "jury", "total", "status", "actions", "subcategory", "criteria"],
   );
 });
+
+test("sorts by name, a group by its name, no name last", () => {
+  const rows = [
+    row("1", 0, { name: "Петър" }),
+    row("2", 0, { name: null }),
+    row("3", 0, { name: null, group: { name: "Ален отбор", members: [] } }),
+    row("4", 0, { name: "Борис" }),
+  ];
+  const names = (direction) =>
+    visibleBoardRows(rows, { query: "", mineOnly: false, sort: "name", direction }).map((r) => r.code);
+  assert.deepEqual(names("asc"), ["3", "4", "1", "2"]);
+  assert.deepEqual(names("desc"), ["1", "4", "3", "2"]);
+  assert.equal(validateScoringSearch({ sort: "name" }).sort, "name");
+});

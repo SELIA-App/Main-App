@@ -282,7 +282,17 @@ export function ScoringBoardTable({
           </TableHead>
         );
       case "name":
-        return <TableHead>Име</TableHead>;
+        return (
+          <TableHead>
+            <button
+              type="button"
+              className="flex items-center gap-1"
+              onClick={() => toggleSort("name")}
+            >
+              Име {sortIcon("name")}
+            </button>
+          </TableHead>
+        );
       case "subcategory":
         return <TableHead>Възрастова група</TableHead>;
       case "label":

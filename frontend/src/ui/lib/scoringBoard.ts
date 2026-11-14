@@ -1,7 +1,7 @@
 import { boardRowLabelNames, matchesLabelFilter } from "./categoryLabels.ts";
 import type { ScoringBoard, ScoringBoardParticipant } from "@/core/entities";
 
-export type BoardSort = "code" | "total";
+export type BoardSort = "code" | "name" | "total";
 export type SortDirection = "asc" | "desc";
 
 /** URL state of the scoring board: tab, sort, the "mine only" filter and the expanded view. */
@@ -49,7 +49,7 @@ export function validateScoringSearch(
   return {
     scope: typeof search.scope === "string" ? search.scope : undefined,
     sort:
-      search.sort === "code" || search.sort === "total"
+      search.sort === "code" || search.sort === "name" || search.sort === "total"
         ? search.sort
         : undefined,
     dir: search.dir === "asc" || search.dir === "desc" ? search.dir : undefined,
@@ -208,6 +208,14 @@ export function visibleBoardRows<
       if (last !== 0) return last;
       const byCode = a.code.localeCompare(b.code, "bg", { numeric: true });
       if (options.sort === "code") return factor * byCode;
+      if (options.sort === "name") {
+        // A group by its name; no name goes last whichever the order.
+        const nameOf = (p: T) => (p.group ? p.group.name : p.name) || null;
+        const an = nameOf(a);
+        const bn = nameOf(b);
+        if (!an || !bn) return (an ? 0 : 1) - (bn ? 0 : 1) || byCode;
+        return factor * an.localeCompare(bn, "bg") || byCode;
+      }
       return factor * (a.total - b.total) || byCode;
     });
 }
