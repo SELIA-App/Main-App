@@ -12,7 +12,36 @@ export interface ScoringSearch {
   mine?: boolean;
   /** The table takes the whole workspace (the „Разширен изглед“). */
   expanded?: true;
+  /** The old column order; without it the board shows the new one. */
+  cols?: "classic";
 }
+
+/** Column order of the scoring board; „new“ is the default, never in the URL. */
+export type BoardColumns = "classic" | "new";
+
+export type BoardColumn =
+  | "code"
+  | "name"
+  | "subcategory"
+  | "label"
+  | "criteria"
+  | "mine"
+  | "automatic"
+  | "jury"
+  | "total"
+  | "status"
+  | "actions";
+
+const COLUMN_ORDER: Record<BoardColumns, BoardColumn[]> = {
+  classic: ["code", "name", "subcategory", "label", "criteria", "mine", "automatic", "jury", "total", "status", "actions"],
+  new: ["code", "name", "automatic", "mine", "jury", "total", "status", "actions", "subcategory", "label", "criteria"],
+};
+
+/** The board's columns in the chosen order, without those not shown. */
+export const boardColumnOrder = (
+  columns: BoardColumns,
+  shown: (column: BoardColumn) => boolean,
+): BoardColumn[] => COLUMN_ORDER[columns].filter(shown);
 
 export function validateScoringSearch(
   search: Record<string, unknown>,
@@ -27,6 +56,7 @@ export function validateScoringSearch(
     mine: search.mine === true || search.mine === "true" ? true : undefined,
     expanded:
       search.expanded === true || search.expanded === "true" ? true : undefined,
+    cols: search.cols === "classic" ? "classic" : undefined,
   };
 }
 

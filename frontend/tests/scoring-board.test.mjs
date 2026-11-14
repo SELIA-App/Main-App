@@ -10,6 +10,7 @@ import {
   participantLabel,
   phaseLockReason,
   tieGroups,
+  boardColumnOrder,
   validateScoringSearch,
   visibleBoardRows,
 } from "../src/ui/lib/scoringBoard.ts";
@@ -102,10 +103,12 @@ test("'duplicates only' keeps the participants sharing a total", () => {
 test("search params keep only known values", () => {
   assert.deepEqual(
     validateScoringSearch({ scope: "a:", sort: "total", dir: "up", mine: "true" }),
-    { scope: "a:", sort: "total", dir: undefined, mine: true, expanded: undefined },
+    { scope: "a:", sort: "total", dir: undefined, mine: true, expanded: undefined, cols: undefined },
   );
   assert.equal(validateScoringSearch({ expanded: "true" }).expanded, true);
   assert.equal(validateScoringSearch({ expanded: "1" }).expanded, undefined);
+  assert.equal(validateScoringSearch({ cols: "classic" }).cols, "classic");
+  assert.equal(validateScoringSearch({ cols: "new" }).cols, undefined);
   assert.equal(participantLabel({ code: "7", name: null }), "7");
   assert.equal(participantLabel({ code: "7", name: "Ана" }), "7 · Ана");
 });
@@ -229,5 +232,21 @@ test("nothing to score: why, from the locked criteria's phases", () => {
   assert.match(
     nothingToScoreReason([{ phaseName: "Първи кръг", upcoming: false }], "Финал"),
     /само администратор/,
+  );
+});
+
+test("the new column order puts the points, status and actions right after the name", () => {
+  const all = () => true;
+  assert.deepEqual(boardColumnOrder("new", all), [
+    "code", "name", "automatic", "mine", "jury", "total", "status", "actions",
+    "subcategory", "label", "criteria",
+  ]);
+  assert.deepEqual(boardColumnOrder("classic", all), [
+    "code", "name", "subcategory", "label", "criteria",
+    "mine", "automatic", "jury", "total", "status", "actions",
+  ]);
+  assert.deepEqual(
+    boardColumnOrder("new", (c) => c !== "automatic" && c !== "label"),
+    ["code", "name", "mine", "jury", "total", "status", "actions", "subcategory", "criteria"],
   );
 });

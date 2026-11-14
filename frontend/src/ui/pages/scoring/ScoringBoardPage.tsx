@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Columns3, Maximize2, Minimize2 } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -120,6 +120,25 @@ export function ScoringBoardPage() {
     { onChanged: live.highlight },
   );
   const expanded = search.expanded === true;
+  const columns = search.cols ?? "new";
+  // Switches between the classic and the new column order; kept in the URL.
+  const columnsToggle = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => setSearch({ cols: columns === "new" ? "classic" : undefined })}
+      className="gap-1.5 font-medium"
+      title={
+        columns === "new"
+          ? "Колоните в старата подредба"
+          : "Код, име, точките, статус и действия първи, останалите колони накрая"
+      }
+    >
+      <Columns3 className="size-4" />
+      {columns === "new" ? "Стара подредба" : "Нова подредба"}
+    </Button>
+  );
 
 
   const [scoring, setScoring] = useState<ScoringBoardParticipant | null>(null);
@@ -199,16 +218,19 @@ export function ScoringBoardPage() {
           <p className="text-sm text-muted-foreground">
             {event.shortName} · Текущ етап: {event.currentPhaseName ?? "без етап"}
           </p>
+          <div className="ml-auto flex flex-wrap gap-2">
+          {columnsToggle}
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setSearch({ expanded: undefined }, false)}
-            className="ml-auto gap-1.5 font-medium"
+            className="gap-1.5 font-medium"
           >
             <Minimize2 className="size-4" />
             Затвори разширения изглед
           </Button>
+          </div>
         </div>
       ) : (
         <PageHeader
@@ -217,6 +239,8 @@ export function ScoringBoardPage() {
           badge={liveIndicator}
           description={`${event.name} · Текущ етап: ${event.currentPhaseName ?? "без етап"}`}
           actions={
+            <>
+            {columnsToggle}
             <Button
               type="button"
               variant="outline"
@@ -227,6 +251,7 @@ export function ScoringBoardPage() {
               <Maximize2 className="size-4" />
               Разширен изглед
             </Button>
+            </>
           }
         />
       )}
@@ -284,6 +309,7 @@ export function ScoringBoardPage() {
               board={board.data}
               isHighlighted={live.isHighlighted}
               fill={expanded}
+              columns={columns}
               sort={search.sort ?? "code"}
               direction={
                 search.dir ?? (search.sort === "total" ? "desc" : "asc")
