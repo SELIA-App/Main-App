@@ -9,6 +9,7 @@ import {
   type JuryAssignmentRepository,
   type ParticipantGroupRepository,
   isBoardingOnly,
+  isTravelOnlyByBoarding,
   type FieldGroup,
   type ParticipantList,
   type ParticipantProfile,
@@ -318,13 +319,16 @@ export async function listParticipantsFn(
   let rows = registrations.map(buildParticipantRow);
   let historicalSubstitutions = historicalRegistrations.map(buildParticipantRow);
 
-  if (isBoardingOnly(payload.scopes)) {
-    rows = await restrictToEscortedCoach(rows, payload, dependencies);
-    historicalSubstitutions = await restrictToEscortedCoach(
-      historicalSubstitutions,
-      payload,
-      dependencies,
-    );
+  // An escort's Travel covers only the coach they escort: without another way
+  // into the list they see just its passengers; with one (e.g. the turn-in
+  // desk) they still see every row, but Travel only on its passengers.
+  if (isTravelOnlyByBoarding(payload.scopes)) {
+    const passengers = await escortedPassengers(payload, dependencies);
+    const onCoach = (row: ParticipantRow) => passengers.has(row.id);
+    rows = isBoardingOnly(payload.scopes)
+      ? rows.filter(onCoach)
+      : rows.map((row) => (onCoach(row) ? row : withoutTravel(row)));
+    historicalSubstitutions = historicalSubstitutions.filter(onCoach);
   }
 
   return {
@@ -352,23 +356,26 @@ export function additionalCategoriesOf(
   );
 }
 
-/** An escort sees only the passengers of the coach they escort (none without). */
-async function restrictToEscortedCoach(
-  rows: ParticipantRow[],
+/** The passengers of the coach the caller escorts (none without a coach). */
+async function escortedPassengers(
   payload: Payload,
   dependencies: Dependencies,
-): Promise<ParticipantRow[]> {
+): Promise<Set<string>> {
   const bus = await findEscortedBusFn(
     { eventId: payload.eventId, subject: payload.subject },
     dependencies,
   );
-  if (!bus) return [];
-  const passengers = new Set(
+  if (!bus) return new Set();
+  return new Set(
     (await dependencies.busAssignmentRepository.listByBus(bus.id)).map(
       (assignment) => assignment.registrationId,
     ),
   );
-  return rows.filter((row) => passengers.has(row.id));
+}
+
+function withoutTravel(row: ParticipantRow): ParticipantRow {
+  const { travel: _travel, ...rest } = row;
+  return rest;
 }
 
 /** Subjects on the event's team or with a jury assignment in it. */

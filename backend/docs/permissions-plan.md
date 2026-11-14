@@ -170,7 +170,9 @@ columns it shows — no field is sent just to be searchable.
 Rows: active registrations by default; cancelled ones only with an explicit
 filter, allowed to `events:admin` only. A caller whose only participant-list
 permission is `logistics:boarding` gets just the passengers of the coach they
-escort (none without a coach). `service:read-accommodation` gets the
+escort (none without a coach). One whose only way to the Travel group is
+`logistics:boarding` but who holds another list permission (e.g. the turn-in
+desk) gets every row, with Travel only on the passengers of their coach. `service:read-accommodation` gets the
 Basics, Travel and Accommodation groups; `service:read-registrations` keeps
 its own routes.
 

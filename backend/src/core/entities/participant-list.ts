@@ -91,6 +91,22 @@ export function isBoardingOnly(scopes: readonly string[]): boolean {
   );
 }
 
+/**
+ * True when `logistics:boarding` is the caller's only way to the Travel group,
+ * though another permission may open other groups (e.g. an escort who also
+ * works the turn-in desk): Travel then comes only for the passengers of the
+ * coach they escort.
+ */
+export function isTravelOnlyByBoarding(scopes: readonly string[]): boolean {
+  return (
+    scopes.includes("logistics:boarding") &&
+    GROUP_PERMISSIONS.travel.every(
+      (permission) =>
+        permission === "logistics:boarding" || !scopes.includes(permission),
+    )
+  );
+}
+
 const named = z.object({ id: z.string(), name: z.string() });
 
 export const participantBasicsSchema = z.object({

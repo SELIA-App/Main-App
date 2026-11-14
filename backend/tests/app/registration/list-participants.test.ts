@@ -186,6 +186,69 @@ describe("listParticipantsFn", () => {
     });
   });
 
+  function escortSetup() {
+    const buses = [
+      { id: "b1", eventId: EVENT, name: "Автобус 1", escortSubjects: ["escort-1"] },
+      { id: "b2", eventId: EVENT, name: "Автобус 2", escortSubjects: ["escort-2"] },
+    ];
+    const assignments = [
+      { id: "ba1", eventId: EVENT, busId: "b1", registrationId: "r1" },
+      { id: "ba2", eventId: EVENT, busId: "b2", registrationId: "r2" },
+    ];
+    const listBy = <T extends Record<string, unknown>>(rows: T[], field: string) =>
+      async (value: string) => rows.filter((row) => row[field] === value);
+    const dependencies = {
+      ...(setup() as object),
+      busRepository: { listByEvent: listBy(buses, "eventId") },
+      busAssignmentRepository: {
+        listByEvent: listBy(assignments, "eventId"),
+        listByBus: listBy(assignments, "busId"),
+        findByRegistration: async (id: string) =>
+          assignments.find((a) => a.registrationId === id) ?? null,
+      },
+    } as never;
+    const asEscort = (subject: string, scopes: Permission[] = []) =>
+      listParticipantsFn(
+        {
+          eventId: EVENT,
+          scopes: ["logistics:boarding", ...scopes],
+          subject,
+          includeCancelled: false,
+        },
+        dependencies,
+      );
+    return { asEscort };
+  }
+
+  test("an escort sees only the passengers of the coach they escort", async () => {
+    const { asEscort } = escortSetup();
+    const first = await asEscort("escort-1");
+    expect(first.participants.map((p) => p.id)).toEqual(["r1"]);
+    expect(first.participants[0]!.travel?.bus).toEqual({ id: "b1", name: "Автобус 1" });
+    expect((await asEscort("escort-2")).participants.map((p) => p.id)).toEqual(["r2"]);
+    expect((await asEscort("nobody")).participants).toEqual([]);
+    expect((await asEscort("escort-1")).historicalSubstitutions).toEqual([]);
+  });
+
+  test("an escort with another list permission gets Travel only for their coach", async () => {
+    const { asEscort } = escortSetup();
+    const { participants, historicalSubstitutions } = await asEscort("escort-1", [
+      "scoring:turn-in",
+    ]);
+    // Every row stays for the turn-in desk; the coach's data only for r1.
+    expect(participants.map((p) => p.id)).toEqual(["r1", "r2"]);
+    expect(participants[0]!.travel?.bus).toEqual({ id: "b1", name: "Автобус 1" });
+    expect(participants[1]!.travel).toBeUndefined();
+    expect(participants[1]!.turnIn).toBeDefined();
+    expect(historicalSubstitutions).toEqual([]);
+  });
+
+  test("an escort with another Travel permission sees every coach", async () => {
+    const { asEscort } = escortSetup();
+    const { participants } = await asEscort("escort-1", ["accommodation:arrivals"]);
+    expect(participants.map((p) => p.travel?.bus?.id)).toEqual(["b1", "b2"]);
+  });
+
   test("Basics carry the three names with the father's name as an initial", async () => {
     const { participants } = await list(["scoring:coordinator"]);
     const shortNames = Object.fromEntries(
