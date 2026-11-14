@@ -185,7 +185,7 @@ A participant registered in the category and age group who has not turned in or 
 _Avoid_: Not coming (that is the mark itself), no-show
 
 **Certificate**:
-A paper given to a person for one participation: for their place in a category, or, for someone who is not a student, for taking part. Each one is either not written yet, written, or handwritten (written by hand); a handwritten one counts as written. In the UI: „Сертификат“; handwritten: „Ръчно написан“.
+A paper given to a person for one participation: for their place in a category, or, for someone who is not a student, for taking part. Each one is either not written yet, written, handwritten (written by hand), or not needed (none will be made for this participation, by the organisers' decision, not the person's); a handwritten one counts as written, a not-needed one is neither written nor still to write. In the UI: „Сертификат“; handwritten: „Ръчно написан“; not needed: „Без сертификат“.
 _Avoid_: Diploma, award (alone)
 
 **Protocol**:

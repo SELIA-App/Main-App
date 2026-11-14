@@ -61,9 +61,9 @@ export function certificateRoutes(dependencies: ServerDependencies) {
     "/registrations/:id/certificate",
     describeRoute({
       tags: [Tags.scoring],
-      summary: "Set a participation's certificate: not written, written or handwritten",
+      summary: "Set a participation's certificate: not written, written, handwritten or not needed",
       description:
-        "Sets `certificateStatus` (`not_written`, `written` or `handwritten`) on one participation of the registration: the one in `categoryId`, or the main participation (a non-student's certificate for taking part) when it is absent. Requires `scoring:certificates` or `scoring:admin`.",
+        "Sets `certificateStatus` (`not_written`, `written`, `handwritten` or `not_needed`) on one participation of the registration: the one in `categoryId`, or the main participation (a non-student's certificate for taking part) when it is absent. Requires `scoring:certificates` or `scoring:admin`.",
       security: bearer,
       parameters: [pathParam("id", "Registration id.")],
       responses: {

@@ -8,8 +8,13 @@ import { baseEntitySchema } from "./base";
  * participant's work — category, grade bracket, scoring group, turn-in and the
  * certificate's state — lives here, not on the registration.
  */
-/** A certificate: not written yet, written, or written by hand. */
-export const certificateStatusSchema = z.enum(["not_written", "written", "handwritten"]);
+/** A certificate: not written yet, written, written by hand, or not needed (none will be made). */
+export const certificateStatusSchema = z.enum([
+  "not_written",
+  "written",
+  "handwritten",
+  "not_needed",
+]);
 export type CertificateStatus = z.infer<typeof certificateStatusSchema>;
 
 export const participationSchema = baseEntitySchema.extend({

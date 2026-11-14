@@ -46,11 +46,15 @@ export const participationRole = pgEnum("participation_role", [
 
 export const diet = pgEnum("diet", ["omnivore", "no_pork", "vegetarian"]);
 
-/** A participation's certificate: not written yet, written, or written by hand. */
+/**
+ * A participation's certificate: not written yet, written, written by hand, or
+ * not needed (none will be made).
+ */
 export const certificateStatus = pgEnum("certificate_status", [
   "not_written",
   "written",
   "handwritten",
+  "not_needed",
 ]);
 
 export const tshirtSize = pgEnum("tshirt_size", [

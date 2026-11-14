@@ -1,10 +1,11 @@
-/** A certificate: not written yet, written, or written by hand. */
-export type CertificateStatus = "not_written" | "written" | "handwritten";
+/** A certificate: not written yet, written, written by hand, or not needed (none will be made). */
+export type CertificateStatus = "not_written" | "written" | "handwritten" | "not_needed";
 
 export const CERTIFICATE_STATUS_LABELS: Record<CertificateStatus, string> = {
   not_written: "Не е написан",
   written: "Написан",
   handwritten: "Ръчно написан",
+  not_needed: "Без сертификат",
 };
 
 /** One category a person takes part in; the main one comes first. */

@@ -281,6 +281,13 @@
       "when": 1794671002305,
       "tag": "0039_certificate_status",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794685273149,
+      "tag": "0040_certificate_not_needed",
+      "breakpoints": true
     }
   ]
 }

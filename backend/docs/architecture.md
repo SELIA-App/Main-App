@@ -880,9 +880,12 @@ counterpart is cleared and reported in `skippedRequirements`.
 ### Certificates
 
 A certificate is marked on a participation: each participation has a
-`certificateStatus` — `not_written`, `written` or `handwritten` (written by
-hand; „Ръчно написан“), one enum column (migration `0039_certificate_status`
-replaced the boolean `certificate_written`, true becoming `written`). It is set
+`certificateStatus` — `not_written`, `written`, `handwritten` (written by
+hand; „Ръчно написан“) or `not_needed` (none will be made; „Без сертификат“),
+one enum column (migration `0039_certificate_status` replaced the boolean
+`certificate_written`, true becoming `written`; `0040_certificate_not_needed`
+added `not_needed`). A not-needed certificate counts as neither written nor
+still to write. It is set
 through its own endpoint,
 `PATCH /registrations/:id/certificate` with `{ certificateStatus, categoryId? }`
 (`scoring:certificates` or `scoring:admin`; `PATCH /registrations/:id` does not

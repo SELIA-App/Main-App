@@ -1,5 +1,5 @@
-import { Check, PenLine } from "lucide-react";
-import type { CertificateStatus } from "@/core/entities";
+import { Ban, Check, PenLine } from "lucide-react";
+import { CERTIFICATE_STATUS_LABELS, type CertificateStatus } from "@/core/entities";
 import { cn } from "@/lib/utils";
 
 const OPTIONS: {
@@ -12,17 +12,20 @@ const OPTIONS: {
   { value: "not_written", short: "Не", long: "Не е написан" },
   { value: "written", short: "Написан", long: "Написан" },
   { value: "handwritten", short: "На ръка", long: "На ръка" },
+  { value: "not_needed", short: "Без", long: "Без сертификат" },
 ];
 
 const SELECTED: Record<CertificateStatus, string> = {
   not_written: "bg-background text-foreground shadow-sm",
   written: "bg-[var(--success)] text-white shadow-sm",
   handwritten: "bg-primary text-primary-foreground shadow-sm",
+  not_needed: "bg-muted-foreground text-background shadow-sm",
 };
 
 /**
- * A certificate's one state, chosen with one tap: not written, written, or
- * written by hand. `lg` is the phone card's: full width, three big buttons.
+ * A certificate's one state, chosen with one tap: not written, written,
+ * written by hand, or not needed. `lg` is the phone card's: full width, four
+ * big buttons in two rows.
  */
 export function CertificateStatusSwitch({
   value,
@@ -45,7 +48,7 @@ export function CertificateStatusSwitch({
       aria-label={label}
       className={cn(
         "rounded-lg bg-muted p-0.5",
-        large ? "grid w-full grid-cols-3 gap-0.5" : "inline-flex gap-0.5",
+        large ? "grid w-full grid-cols-2 gap-0.5" : "inline-flex gap-0.5",
         disabled && "opacity-60",
       )}
     >
@@ -57,6 +60,7 @@ export function CertificateStatusSwitch({
             type="button"
             role="radio"
             aria-checked={selected}
+            title={CERTIFICATE_STATUS_LABELS[option.value]}
             disabled={disabled}
             onClick={() => {
               if (!selected) onChange(option.value);
@@ -74,6 +78,9 @@ export function CertificateStatusSwitch({
             ) : null}
             {option.value === "handwritten" ? (
               <PenLine className={large ? "size-4" : "size-3.5"} />
+            ) : null}
+            {option.value === "not_needed" ? (
+              <Ban className={large ? "size-4" : "size-3.5"} />
             ) : null}
             {large ? option.long : option.short}
           </button>

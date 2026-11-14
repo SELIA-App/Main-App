@@ -203,3 +203,17 @@ test("written by hand is a state of its own, counted as written, and comes in fr
     "handwritten",
   );
 });
+
+test("a not-needed certificate is not written, and comes in from other desks", () => {
+  assert.equal(isWritten("not_needed"), false);
+  const applied = applyCertificateChanges(
+    rows,
+    [change("t1", [["t1-main", "not_needed"], ["t1-anekdot", "not_written", "anekdot"]])],
+    new Set(),
+  );
+  assert.deepEqual(applied.changed, ["t1-main"]);
+  assert.equal(
+    applied.rows.find((r) => r.id === "t1").certificates.participations[0].certificateStatus,
+    "not_needed",
+  );
+});

@@ -70,7 +70,7 @@ interface Filters {
   ranking?: string;
   /** `yes` | `no` */
   attended?: string;
-  /** `yes` | `no` | `hand` (written by hand) */
+  /** `yes` | `no` (still to write) | `hand` (written by hand) | `none` (not needed) */
   written?: string;
 }
 
@@ -93,6 +93,14 @@ function haystack(r: Row): string {
     .toLowerCase();
 }
 
+/** The quick filters over the certificate's state, by their `written` value. */
+const WRITTEN_FILTERS: Record<string, (status: CertificateStatus) => boolean> = {
+  no: (status) => status === "not_written",
+  yes: isWritten,
+  hand: (status) => status === "handwritten",
+  none: (status) => status === "not_needed",
+};
+
 function matches(r: Row, f: Filters): boolean {
   const yesNo = (v: string | undefined, actual: boolean) =>
     !v || actual === (v === "yes");
@@ -102,9 +110,7 @@ function matches(r: Row, f: Filters): boolean {
   if (f.ranking === "ranked" && r.rank === null) return false;
   if (f.ranking === "unranked" && r.rank !== null) return false;
   if (!yesNo(f.attended, r.attended)) return false;
-  if (f.written === "hand"
-    ? r.line.certificateStatus !== "handwritten"
-    : !yesNo(f.written, isWritten(r.line.certificateStatus))) {
+  if (f.written && !WRITTEN_FILTERS[f.written]?.(r.line.certificateStatus)) {
     return false;
   }
   const t = f.search?.trim().toLowerCase();
@@ -113,6 +119,10 @@ function matches(r: Row, f: Filters): boolean {
   const h = haystack(r);
   return t.split(/\s+/).every((token) => h.includes(token));
 }
+
+/** A written certificate's row is green; a not-needed one's is greyed. */
+const certificateTint = (status: CertificateStatus) =>
+  isWritten(status) ? "bg-success/10" : status === "not_needed" ? "bg-muted/70" : "";
 
 /** A line's key: a person has one line per participation. */
 const keyOf = (r: Row) => r.line.participationId;
@@ -145,7 +155,7 @@ const TABLE_MIN_HEIGHT = 240;
  * Worklist for the people writing certificates: one line per participation in
  * a category, with the person's school, city and that participation's own rank,
  * and the certificate's state they set while working (not written, written,
- * or written by hand). „Не ученици“
+ * written by hand, or not needed). „Не ученици“
  * lists only the certificate for taking part, one line per non-student except
  * the event's team and jury; „Всички“ lists both. The mark, rank and laureate status come from the
  * participant list's Certificates group, per participation.
@@ -264,11 +274,9 @@ export function CertificatesPage() {
     live.isKept(keyOf(r)) && !matches(r, filters) ? (
       <LeavingRing startedAt={live.startedAt(keyOf(r))} />
     ) : null;
-  // A handwritten certificate counts as written.
-  const writtenCount = inTab.filter((r) => isWritten(r.line.certificateStatus)).length;
-  const handwrittenCount = inTab.filter(
-    (r) => r.line.certificateStatus === "handwritten",
-  ).length;
+  // A handwritten certificate counts as written; a not-needed one as neither.
+  const countOf = (written: string) =>
+    inTab.filter((r) => WRITTEN_FILTERS[written]!(r.line.certificateStatus)).length;
   const hasFilters = Object.entries(filters).some(
     ([key, value]) => !TAB_FILTERS.includes(key as keyof Filters) && Boolean(value),
   );
@@ -447,7 +455,7 @@ export function CertificatesPage() {
     {
       id: "written",
       header: "СЕРТИФИКАТ",
-      size: 236,
+      size: 290,
       accessorFn: (r) => r.line.certificateStatus,
       cell: ({ row }) => (
         <CertificateStatusSwitch
@@ -487,7 +495,8 @@ export function CertificatesPage() {
               </Button>
             )}
             <span className="rounded-full bg-[color-mix(in_oklab,var(--success)_16%,transparent)] px-3 py-1 text-sm font-bold text-[var(--success)]">
-              {writtenCount} / {inTab.length} написани
+              {/* A not-needed certificate is not one to write. */}
+              {countOf("yes")} / {inTab.length - countOf("none")} написани
             </span>
           </div>
         }
@@ -572,7 +581,7 @@ export function CertificatesPage() {
             </FilterChip>
             <FilterChip
               active={filters.written === "no"}
-              count={inTab.length - writtenCount}
+              count={countOf("no")}
               onClick={() =>
                 set({ written: filters.written === "no" ? undefined : "no" })
               }
@@ -581,7 +590,7 @@ export function CertificatesPage() {
             </FilterChip>
             <FilterChip
               active={filters.written === "yes"}
-              count={writtenCount}
+              count={countOf("yes")}
               onClick={() =>
                 set({ written: filters.written === "yes" ? undefined : "yes" })
               }
@@ -590,12 +599,21 @@ export function CertificatesPage() {
             </FilterChip>
             <FilterChip
               active={filters.written === "hand"}
-              count={handwrittenCount}
+              count={countOf("hand")}
               onClick={() =>
                 set({ written: filters.written === "hand" ? undefined : "hand" })
               }
             >
               Ръчно написани
+            </FilterChip>
+            <FilterChip
+              active={filters.written === "none"}
+              count={countOf("none")}
+              onClick={() =>
+                set({ written: filters.written === "none" ? undefined : "none" })
+              }
+            >
+              Без сертификат
             </FilterChip>
             <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
               Показани {rows.length} от {inTab.length}
@@ -632,7 +650,7 @@ export function CertificatesPage() {
               rowKey={keyOf}
               rowTint={(r) =>
                 [
-                  isWritten(r.line.certificateStatus) ? "bg-success/10" : "",
+                  certificateTint(r.line.certificateStatus),
                   live.isHighlighted(keyOf(r)) ? "live-highlight-bg" : "",
                 ].join(" ")
               }
@@ -713,7 +731,7 @@ function CertificateCards({
         return (
           <li
             key={keyOf(r)}
-            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${isWritten(r.line.certificateStatus) ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
+            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${certificateTint(r.line.certificateStatus)} ${isHighlighted(r) ? "live-highlight" : ""}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">

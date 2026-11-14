@@ -225,6 +225,7 @@ declare const participationSchema: z.ZodObject<{
         not_written: "not_written";
         written: "written";
         handwritten: "handwritten";
+        not_needed: "not_needed";
     }>;
 }, z.core.$strip>;
 type Participation = z.infer<typeof participationSchema>;
@@ -516,6 +517,7 @@ declare const registrationSchema: z.ZodObject<{
             not_written: "not_written";
             written: "written";
             handwritten: "handwritten";
+            not_needed: "not_needed";
         }>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
@@ -5273,7 +5275,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         teacherSubject: string | null;
                     } | undefined;
                     certificates?: {
-                        certificateStatus: "not_written" | "written" | "handwritten";
+                        certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                         rank: number | null;
                         laureate: boolean;
                         participations: {
@@ -5281,7 +5283,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             isMain: boolean;
                             categoryId: string | null;
                             subcategoryId: string | null;
-                            certificateStatus: "not_written" | "written" | "handwritten";
+                            certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                             rank: number | null;
                             laureate: boolean;
                             categoryName?: string | null | undefined;
@@ -5456,7 +5458,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         teacherSubject: string | null;
                     } | undefined;
                     certificates?: {
-                        certificateStatus: "not_written" | "written" | "handwritten";
+                        certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                         rank: number | null;
                         laureate: boolean;
                         participations: {
@@ -5464,7 +5466,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             isMain: boolean;
                             categoryId: string | null;
                             subcategoryId: string | null;
-                            certificateStatus: "not_written" | "written" | "handwritten";
+                            certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                             rank: number | null;
                             laureate: boolean;
                             categoryName?: string | null | undefined;
@@ -5598,7 +5600,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     categoryLabelId: string | null;
                     turnedInAt: string | null;
                     turnedInBySubject: string | null;
-                    certificateStatus: "not_written" | "written" | "handwritten";
+                    certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                     categoryName: string | null;
                     subcategoryName: string | null;
                 }[];
@@ -5638,7 +5640,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     categoryLabelId: string | null;
                     turnedInAt: string | null;
                     turnedInBySubject: string | null;
-                    certificateStatus: "not_written" | "written" | "handwritten";
+                    certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                     categoryName: string | null;
                     subcategoryName: string | null;
                 };
@@ -7526,7 +7528,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         isMain: boolean;
                         categoryId: string | null;
                         subcategoryId: string | null;
-                        certificateStatus: "not_written" | "written" | "handwritten";
+                        certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                     }[];
                     attended: boolean;
                 }[];
@@ -7540,7 +7542,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
-                    certificateStatus: "not_written" | "written" | "handwritten";
+                    certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                     categoryId?: string | undefined;
                 };
             } & {
@@ -7556,7 +7558,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
-                    certificateStatus: "not_written" | "written" | "handwritten";
+                    certificateStatus: "not_written" | "written" | "handwritten" | "not_needed";
                     categoryId?: string | undefined;
                 };
             } & {

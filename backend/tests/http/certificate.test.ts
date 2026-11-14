@@ -102,6 +102,18 @@ describe("certificate route", () => {
     ]);
   });
 
+  test("not needed marks that no certificate will be made", async () => {
+    const { app, updates } = createTestApp(["scoring:certificates"]);
+    const response = await patch(app, {
+      certificateStatus: "not_needed",
+      categoryId: CATEGORY_ID,
+    });
+    expect(response.status).toBe(200);
+    expect(updates).toEqual([
+      { id: "extra-1", fields: { certificateStatus: "not_needed" } },
+    ]);
+  });
+
   test("back to not written", async () => {
     const { app, updates } = createTestApp(["scoring:certificates"]);
     expect((await patch(app, { certificateStatus: "not_written" })).status).toBe(200);

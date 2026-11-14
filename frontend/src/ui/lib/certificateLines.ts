@@ -107,7 +107,8 @@ function withParticipations(
 }
 
 /** Written in either way: a handwritten certificate counts as written. */
-export const isWritten = (status: CertificateStatus) => status !== "not_written";
+export const isWritten = (status: CertificateStatus) =>
+  status === "written" || status === "handwritten";
 
 /** Sets one participation's certificate and leaves the person's other lines alone. */
 export function setParticipationCertificate(
