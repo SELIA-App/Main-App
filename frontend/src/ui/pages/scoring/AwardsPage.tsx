@@ -9,7 +9,7 @@ import {
   useCategoryResults,
   useSubcategoryResults,
 } from "@/application/scoringResults";
-import type { ParticipantRowDto } from "@/core/entities";
+import { GUARDIAN_TYPE_LABELS, type ParticipantRowDto } from "@/core/entities";
 import { gateways } from "@/services/container";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Button } from "@/ui/components/ui/button";
@@ -27,10 +27,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
+import { Separator } from "@/ui/components/ui/separator";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
 import { WarningHint } from "@/ui/components/scoring/WarningHint";
-import { awardees, awardeeTies, inAwardOrder, shuffled, type Awardee } from "@/ui/lib/awards";
+import {
+  awardees,
+  awardeeTies,
+  inAwardOrder,
+  shuffled,
+  uniqueGuardians,
+  type Awardee,
+  type AwardGuardian,
+} from "@/ui/lib/awards";
 import { awaitingFixGroups } from "@/ui/lib/rankingRows";
 import { TIE_COLORS } from "@/ui/lib/scoringBoard";
 
@@ -40,6 +49,8 @@ interface Person {
   grade: number | null;
   school: string;
   city: string;
+  /** Who accompanies them; read out only for the first place. */
+  guardian: AwardGuardian | null;
 }
 
 function personOf(row: ParticipantRowDto): Person {
@@ -49,6 +60,7 @@ function personOf(row: ParticipantRowDto): Person {
     grade: basics.grade,
     school: basics.school?.name ?? "",
     city: basics.settlement ?? basics.school?.settlement ?? "",
+    guardian: row.awards?.guardian ?? null,
   };
 }
 
@@ -292,6 +304,11 @@ function AwardeeCard({
   tie: number | undefined;
 }) {
   const tint = tie === undefined ? "bg-card" : TIE_COLORS[tie % TIE_COLORS.length];
+  // The first place also calls up who accompanied them, each once for a group.
+  const guardians =
+    awardee.rank === 1
+      ? uniqueGuardians(awardee.memberIds.map((id) => people.get(id)?.guardian))
+      : [];
   return (
     <li className={`flex items-start gap-3 rounded-lg border p-3 ${tint}`}>
       <span className="inline-flex min-w-10 shrink-0 justify-center rounded-md bg-primary px-2 py-1 text-lg font-black tabular-nums text-primary-foreground">
@@ -336,6 +353,21 @@ function AwardeeCard({
           <div className="mt-1 text-xs font-medium text-muted-foreground">
             Дубликат: същият резултат като друг отличен
           </div>
+        )}
+        {guardians.length > 0 && (
+          <>
+            <Separator className="my-2" />
+            <ul className="space-y-0.5 text-sm">
+              {guardians.map((g) => (
+                <li key={`${g.type}:${g.name}`}>
+                  <span className="text-muted-foreground">
+                    {GUARDIAN_TYPE_LABELS[g.type]}:
+                  </span>{" "}
+                  <span className="font-medium">{g.name}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </li>

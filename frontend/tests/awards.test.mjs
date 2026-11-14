@@ -5,6 +5,7 @@ import {
   awardeeTies,
   inAwardOrder,
   shuffled,
+  uniqueGuardians,
 } from "../src/ui/lib/awards.ts";
 
 const result = (registrationId, rank, total = 10 - (rank ?? 0)) => ({
@@ -133,4 +134,22 @@ test("Duplicates are counted per group, not per member", () => {
   assert.equal(ties.has("g1"), false);
   assert.ok(ties.has("c") && ties.has("d"));
   assert.equal(ties.get("c"), ties.get("d"));
+});
+
+test("a group's guardians are listed once each, in the members' order", () => {
+  assert.deepEqual(
+    uniqueGuardians([
+      { type: "teacher", name: "Анна Колева" },
+      null,
+      { type: "parent", name: "Мария Иванова" },
+      { type: "teacher", name: "анна  Колева" },
+      undefined,
+      { type: "other", name: "Анна Колева" },
+    ]),
+    [
+      { type: "teacher", name: "Анна Колева" },
+      { type: "parent", name: "Мария Иванова" },
+      { type: "other", name: "Анна Колева" },
+    ],
+  );
 });

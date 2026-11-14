@@ -80,6 +80,32 @@ export function awardeeTies(data: AwardsData): Map<string, number> {
   return out;
 }
 
+/** Who accompanies an awardee: the kind of guardian and two names. */
+export interface AwardGuardian {
+  type: "teacher" | "parent" | "other";
+  name: string;
+}
+
+/**
+ * The guardians of an awardee's members, each once (the same kind and name,
+ * ignoring case and spacing), in the members' order; the members with none
+ * are skipped.
+ */
+export function uniqueGuardians(
+  guardians: (AwardGuardian | null | undefined)[],
+): AwardGuardian[] {
+  const seen = new Set<string>();
+  const out: AwardGuardian[] = [];
+  for (const guardian of guardians) {
+    if (!guardian) continue;
+    const key = `${guardian.type}:${guardian.name.trim().replace(/\s+/g, " ").toLocaleLowerCase("bg")}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(guardian);
+  }
+  return out;
+}
+
 /** Main categories first, additional ones after, each keeping its own order. */
 export function inAwardOrder<T extends { additionalOnly?: boolean }>(
   categories: T[],
