@@ -27,9 +27,8 @@ import {
 } from "./participantGrouping.ts";
 
 /**
- * 2: cancelled registrations are left out by a status condition in `filters`
- * rather than by an `includeCancelled` switch. Version 1 links are read as
- * they were meant.
+ * The one supported format. A link of any other version restores only what
+ * is compatible with this one, with a notice.
  */
 export const EXPANDED_TABLE_VERSION = 2;
 
@@ -232,21 +231,19 @@ export function viewSettings(
   view: ExpandedTableView,
   settings: ExpandedTableSettings,
   available: readonly ParticipantColumn[],
-  groups: readonly FieldGroup[],
 ): ExpandedTableSettings {
-  return { ...readExpandedTable(view.config, available, groups).settings, widths: settings.widths };
+  return { ...readExpandedTable(view.config, available).settings, widths: settings.widths };
 }
 
 /** The prepared view `settings` show, column widths and collapsed groups aside. */
 export function currentView(
   settings: ExpandedTableSettings,
   available: readonly ParticipantColumn[],
-  groups: readonly FieldGroup[],
 ): ExpandedTableView | undefined {
   const key = (next: ExpandedTableSettings) =>
     JSON.stringify(expandedTableConfig({ ...next, widths: {}, collapsed: [] }, available));
   const shown = key(settings);
-  return availableViews(available).find((view) => key(viewSettings(view, settings, available, groups)) === shown);
+  return availableViews(available).find((view) => key(viewSettings(view, settings, available)) === shown);
 }
 
 export const MIN_COLUMN_WIDTH = 60;
@@ -280,7 +277,7 @@ export function needsCancelledRegistrations(settings: ExpandedTableSettings, gro
 
 /** Whether the URL's filters may show cancelled registrations a viewer with `groups` may see. */
 export function wantsCancelledRegistrations(param: unknown, groups: readonly FieldGroup[]): boolean {
-  return needsCancelledRegistrations(readExpandedTable(param, availableColumns(groups), groups).settings, groups);
+  return needsCancelledRegistrations(readExpandedTable(param, availableColumns(groups)).settings, groups);
 }
 
 /** Whether the URL opens the expanded table; its value is read by {@link readExpandedTable}. */
@@ -322,12 +319,11 @@ const listOf = (items: string[]) => items.map((item) => `„${item}“`).join(",
  * The settings `param` describes for a viewer offered `available` columns.
  * What cannot be restored is left at its default and explained in `notices`;
  * columns outside the viewer's field groups are omitted, and filters on them
- * or cancelled registrations they may not see are left out with a warning.
+ * are left out with a warning.
  */
 export function readExpandedTable(
   param: unknown,
   available: readonly ParticipantColumn[],
-  groups: readonly FieldGroup[],
 ): { settings: ExpandedTableSettings; notices: ExpandedTableNotice[] } {
   const defaults = defaultSettings(available);
   if (!isRecord(param)) {
@@ -337,8 +333,7 @@ export function readExpandedTable(
     };
   }
   const notices: ExpandedTableNotice[] = [];
-  const v1 = param.v === 1;
-  if (param.v !== undefined && param.v !== EXPANDED_TABLE_VERSION && !v1) {
+  if (param.v !== undefined && param.v !== EXPANDED_TABLE_VERSION) {
     notices.push({ tone: "info", text: "Адресът е от друга версия на таблицата. Възстановени са съвместимите настройки." });
   }
 
@@ -384,7 +379,7 @@ export function readExpandedTable(
     else notices.push({ tone: "warning", text: "Търсенето от адреса не може да бъде възстановено и не е приложено." });
   }
 
-  let filters = v1 ? emptyFilter() : defaults.filters;
+  let filters = defaults.filters;
   if (param.filters !== undefined) {
     const read = readFilter(param.filters, available);
     // An unreadable filter keeps the one the table starts with.
@@ -400,26 +395,6 @@ export function readExpandedTable(
     }
     if (read.invalid) {
       notices.push({ tone: "warning", text: "Част от условията на филтъра са невалидни и не са приложени." });
-    }
-  }
-
-  // Version 1 left the cancelled registrations out unless `includeCancelled`.
-  if (v1 && byId.has("status")) {
-    if (param.includeCancelled === true) {
-      if (!canIncludeCancelled(groups)) {
-        notices.push({ tone: "warning", text: "Отказаните регистрации не са включени: нямате право да ги виждате." });
-      }
-    } else {
-      if (param.includeCancelled !== undefined && param.includeCancelled !== false) {
-        notices.push({ tone: "info", text: "Изборът дали да се включат отказаните регистрации не може да бъде възстановен." });
-      }
-      filters = {
-        join: "and",
-        items: [
-          activeCondition(),
-          ...(filters.join === "and" ? filters.items : filters.items.length ? [filters] : []),
-        ],
-      };
     }
   }
 
@@ -495,7 +470,7 @@ export function readExpandedTable(
     if (invalid) notices.push({ tone: "info", text: "Част от избора на колони за сравняване не може да бъде възстановен." });
   }
 
-  const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key) && !(v1 && key === "includeCancelled"));
+  const unsupported = Object.keys(param).filter((key) => !SETTING_KEYS.includes(key));
   if (unsupported.length) {
     notices.push({
       tone: "warning",

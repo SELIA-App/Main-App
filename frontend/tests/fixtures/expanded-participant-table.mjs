@@ -185,7 +185,7 @@ export function activeConfig({ withCancelled = false, ...config }) {
  */
 export function renderExpandedTable(param, list) {
   const available = availableColumns(list.groups);
-  const { settings, notices } = readExpandedTable(param, available, list.groups);
+  const { settings, notices } = readExpandedTable(param, available);
   const source = needsCancelledRegistrations(settings, list.groups) ? withCancelled(list) : list;
   const options = expandedTableOptions({ rows: source.participants, available, settings, context });
   const table = createTable({ ...options, state: {}, onStateChange: () => {}, renderFallbackValue: null });

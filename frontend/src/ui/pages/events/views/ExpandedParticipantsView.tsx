@@ -207,7 +207,7 @@ export function ExpandedParticipantsView({
   const groups = list?.groups;
   const available = useMemo(() => availableColumns(groups ?? []), [groups]);
   const { settings, notices } = useMemo(
-    () => readExpandedTable(param, available, groups ?? []),
+    () => readExpandedTable(param, available),
     [param, available, groups],
   );
   const [dismissedNotices, setDismissedNotices] = useState<unknown>(null);
@@ -296,7 +296,7 @@ export function ExpandedParticipantsView({
               />
               <HighlightPicker shown={shown} settings={settings} onChange={save} />
               <ColumnPicker groups={list.groups} available={available} settings={settings} onChange={save} />
-              <ViewPicker groups={list.groups} available={available} settings={settings} onChange={save} />
+              <ViewPicker available={available} settings={settings} onChange={save} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -1142,12 +1142,10 @@ function HighlightPicker({
 
 /** The default view and the prepared ones; the current one is marked. */
 function ViewPicker({
-  groups,
   available,
   settings,
   onChange,
 }: {
-  groups: readonly FieldGroup[];
   available: ParticipantColumn[];
   settings: ExpandedTableSettings;
   onChange: (settings: ExpandedTableSettings) => void;
@@ -1155,7 +1153,7 @@ function ViewPicker({
   const views = availableViews(available);
   const current = isDefaultSettings(settings, available)
     ? DEFAULT_VIEW
-    : currentView(settings, available, groups)?.id ?? "";
+    : currentView(settings, available)?.id ?? "";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -1169,7 +1167,7 @@ function ViewPicker({
           value={current}
           onValueChange={(id) => {
             const view = views.find((candidate) => candidate.id === id);
-            onChange(view ? viewSettings(view, settings, available, groups) : defaultSettings(available));
+            onChange(view ? viewSettings(view, settings, available) : defaultSettings(available));
           }}
         >
           <DropdownMenuRadioItem value={DEFAULT_VIEW}>По подразбиране</DropdownMenuRadioItem>

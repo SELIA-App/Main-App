@@ -26,9 +26,7 @@ same configuration over the opener's own list.
 - **Cancelled registrations are left out by an ordinary filter.** The table
   starts with the condition „Статус е някое от Потвърдена, В изчакване“.
   Removing or widening it lets cancelled registrations through; they are loaded
-  only when the status conditions may admit them. Version 1 links had a
-  separate `includeCancelled` switch instead; they are read with that condition
-  added unless they included the cancelled registrations.
+  only when the status conditions may admit them.
 - **One column catalog** (`frontend/src/ui/lib/participantColumns.ts`). Each
   column has a stable id (links refer to it), its field groups, a type that
   decides its filter operators, and a `value` for filtering, sorting and
@@ -81,8 +79,8 @@ same configuration over the opener's own list.
 ## Consequences
 
 - Column ids and the config shape are a compatibility contract with saved
-  links. Renaming an id or changing the shape needs a `v` bump and a reader for
-  the old form.
+  links. Only the current `v` is read; older links are not migrated, so
+  changing the shape bumps `v` and old links keep only what still fits.
 - A configuration that is too large for a URL is not supported; the filter depth
   and search length are capped.
 - A new column only needs a catalog entry; it then appears in the picker,

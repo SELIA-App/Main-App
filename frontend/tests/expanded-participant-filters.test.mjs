@@ -133,24 +133,6 @@ test('the table starts without the cancelled registrations, and lists them once 
   assert.equal(needsCancelledRegistrations(forLogistics.settings, GROUPS.logistics), false);
 });
 
-test('a version 1 link keeps leaving the cancelled registrations out unless it included them', () => {
-  const v1 = (config, list = organizer) => renderExpandedTable({ v: 1, ...config }, list);
-  assert.deepEqual(v1({}).settings.filters, and(ACTIVE));
-  assert.deepEqual(v1({}).notices, []);
-  const graded = v1({ filters: or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin'])) });
-  assert.deepEqual(graded.settings.filters, and(ACTIVE, or(where('grade', 'between', { from: 10 }), where('status', 'anyOf', ['cancelled_by_admin']))));
-  assert.deepEqual(graded.codes, ['A02']);
-  assert.deepEqual(v1({ includeCancelled: true }).codes, [...ROW_CODES, 'C01', 'C02']);
-  assert.deepEqual(v1({ includeCancelled: true }).settings.filters, and());
-  assert.deepEqual(v1({ includeCancelled: true, filters: and(where('status', 'anyOf', ['cancelled_by_admin'])) }).codes, ['C02']);
-
-  const forLogistics = v1({ includeCancelled: true }, logistics);
-  assert.deepEqual(forLogistics.codes, ROW_CODES);
-  assert.deepEqual(forLogistics.notices, ['warning: Отказаните регистрации не са включени: нямате право да ги виждате.']);
-  assert.deepEqual(v1({ includeCancelled: 'yes' }).notices, ['info: Изборът дали да се включат отказаните регистрации не може да бъде възстановен.']);
-  assert.deepEqual(v1({ includeCancelled: 'yes' }).settings.filters, and(ACTIVE));
-});
-
 test('search, filters and cancelled registrations survive sharing, refresh and Back/Forward apart from the simple table', async () => {
   const router = await expandedRouter();
   const { expanded: _, ...simple } = searchOf(router);

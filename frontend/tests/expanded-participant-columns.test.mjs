@@ -208,7 +208,7 @@ test('an outdated or damaged configuration keeps what it can and says what it co
     'info: Няма колони за показване от адреса. Показани са колоните по подразбиране.',
   ]);
 
-  const wrongShape = shown(await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"v":1,"columns":"email"}')}`));
+  const wrongShape = shown(await participantsRouter(`${PARTICIPANTS_PATH}?expanded=${encodeURIComponent('{"v":2,"columns":"email"}')}`));
   assert.deepEqual(wrongShape.headers, DEFAULT_HEADERS);
   assert.deepEqual(wrongShape.notices, ['info: Изборът на колони не може да бъде възстановен. Показани са колоните по подразбиране.']);
 });
@@ -320,7 +320,7 @@ test('a view grouped by a field the viewer cannot see is not offered', () => {
   // „Смарт тест“ and „Таймер“ filter by arrival, which logistics cannot see.
   assert.deepEqual(ids(logistics), ['schools', 'schoolsHighlighted', 'transport', 'badgesCertificates', 'registryCheck']);
   const settings = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'transport').config, organizer).settings;
-  assert.equal(currentView({ ...settings, widths: { name: 300 } }, availableColumns(organizer.groups), organizer.groups)?.id, 'transport');
+  assert.equal(currentView({ ...settings, widths: { name: 300 } }, availableColumns(organizer.groups))?.id, 'transport');
 });
 
 test('role and grade share a cell; prepared views list students by grade, then the adults', () => {
