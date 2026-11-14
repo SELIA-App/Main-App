@@ -73,7 +73,7 @@ export function CertificateStatusSwitch({
                 : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
             )}
           >
-            {option.value === "written" && selected ? (
+            {option.value === "written" ? (
               <Check className={large ? "size-4" : "size-3.5"} />
             ) : null}
             {option.value === "handwritten" ? (
