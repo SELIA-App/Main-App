@@ -121,6 +121,8 @@ const keyOf = (r: Row) => r.line.participationId;
 const ALL = "__all__";
 /** The tab of the adults who came with the students. */
 const OTHERS = "__others__";
+/** „Не ученици“ in the URL's `category`. */
+const OTHERS_PARAM = "others";
 
 /** The filters that the tab sets, not ones to clear. */
 const TAB_FILTERS: (keyof Filters)[] = ["tab", "others"];
@@ -154,16 +156,32 @@ export function CertificatesPage() {
   const participants = useParticipantRows(eventId || undefined);
   const categories = useCategories(eventId || undefined);
   const setCertificate = useSetCertificate(eventId);
-  const [filters, setFilters] = useState<Filters>({});
+  const search = useSearch({ strict: false }) as { expanded?: true; category?: string };
+  // The chosen category comes from the URL and goes back into it.
+  const [filters, setFilters] = useState<Filters>(() =>
+    search.category === OTHERS_PARAM
+      ? { others: true }
+      : { tab: search.category },
+  );
+  const navigate = useNavigate();
+  const category = filters.others ? OTHERS_PARAM : filters.tab;
+  useEffect(() => {
+    if (category === search.category) return;
+    void navigate({
+      to: "/scoring/$eventSlug/certificates",
+      params: { eventSlug },
+      search: (prev: object) => ({ ...prev, category }),
+      replace: true,
+    });
+  }, [category, search.category, eventSlug, navigate]);
   // „Цял екран“: the module's menu closes and the table takes the room; in the
   // URL, so Back leaves it.
-  const navigate = useNavigate();
-  const fullScreen = (useSearch({ strict: false }) as { expanded?: true }).expanded === true;
+  const fullScreen = search.expanded === true;
   const setFullScreen = (expanded: boolean) =>
     void navigate({
       to: "/scoring/$eventSlug/certificates",
       params: { eventSlug },
-      search: { expanded: expanded || undefined },
+      search: (prev: object) => ({ ...prev, expanded: expanded || undefined }),
     });
   const set = (patch: Filters) => setFilters((f) => ({ ...f, ...patch }));
 

@@ -585,9 +585,13 @@ const scoringCertificatesRoute = createRoute({
   getParentRoute: () => scoringEventRoute,
   path: "certificates",
   component: CertificatesPage,
-  // The full-screen view („Цял екран“) is kept in the URL, as on the board.
-  validateSearch: (search: Record<string, unknown>): { expanded?: true } => ({
+  // The full-screen view („Цял екран“) and the chosen category (a category or
+  // age-group tab key, or `others` for „Не ученици“) are kept in the URL.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { expanded?: true; category?: string } => ({
     expanded: search.expanded === true || search.expanded === "true" ? true : undefined,
+    category: typeof search.category === "string" && search.category ? search.category : undefined,
   }),
 });
 
