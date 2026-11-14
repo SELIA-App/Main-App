@@ -207,10 +207,10 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     label: "Проверка регистратура",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "name", "arrived", "arrivalStatus", "arrivedAt", "phone", "companion"],
+      columns: ["code", "name", "arrived", "arrivalStatus", "roleGrade", "phone", "companion", "arrivedAt"],
       filters: activeRegistrationsFilter(),
       grouping: ["school"],
-      sorting: [{ id: "settlement" }, { id: "role" }, { id: "name" }],
+      sorting: [{ id: "role" }, { id: "name" }],
     },
   },
 ];

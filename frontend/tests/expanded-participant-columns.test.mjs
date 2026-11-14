@@ -301,9 +301,9 @@ test('the smart test and timer views list who has arrived', () => {
   assert.deepEqual(timer.codes, ['A01']);
 });
 
-test('the registry check lists arrival, phone and guardian by school, students before adults', () => {
+test('the registry check lists arrival, role, phone and guardian by school, students before adults', () => {
   const view = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((candidate) => candidate.id === 'registryCheck').config, organizer);
-  assert.deepEqual(view.headers, ['Код', 'Име', 'Дошъл на място', 'Пристигане', 'Дошъл на', 'Телефон', 'Придружител']);
+  assert.deepEqual(view.headers, ['Код', 'Име', 'Дошъл на място', 'Пристигане', 'Роля и клас', 'Телефон', 'Придружител', 'Дошъл на']);
   assert.deepEqual(view.notices, []);
   assert.deepEqual(view.lines, [
     '- Училище: ПМГ Враца, Враца · 2 · Дошъл на място: 0', '  A02', '  A04',
