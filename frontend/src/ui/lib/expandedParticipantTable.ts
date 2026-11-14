@@ -202,6 +202,17 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
       sorting: [{ id: "category" }, { id: "name" }],
     },
   },
+  {
+    id: "registryCheck",
+    label: "Проверка регистратура",
+    config: {
+      v: EXPANDED_TABLE_VERSION,
+      columns: ["code", "name", "arrived", "arrivalStatus", "arrivedAt", "phone", "companion"],
+      filters: activeRegistrationsFilter(),
+      grouping: ["school"],
+      sorting: [{ id: "settlement" }, { id: "role" }, { id: "name" }],
+    },
+  },
 ];
 
 /** The fields a filter's conditions refer to. */
