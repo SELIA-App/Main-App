@@ -128,7 +128,7 @@ const TAB_FILTERS: (keyof Filters)[] = ["tab", "others"];
 const TAKING_PART = "За участие";
 
 /** Columns only competing students have. */
-const STUDENT_COLUMNS = ["grade", "category", "rank"];
+const STUDENT_COLUMNS = ["category", "rank"];
 
 const byBg = (a: string, b: string) => a.localeCompare(b, "bg");
 
@@ -328,13 +328,18 @@ export function CertificatesPage() {
       header: "РОЛЯ",
       size: 160,
       accessorFn: (r) => r.role,
-    },
-    {
-      id: "grade",
-      header: "КЛАС",
-      size: 72,
-      accessorFn: (r) => r.grade ?? -1,
-      cell: ({ row }) => row.original.grade ?? "—",
+      // A student's grade on a second line, under the role.
+      cell: ({ row }) => (
+        <div className="leading-tight">
+          <div>{row.original.role}</div>
+          {row.original.p.basics.participationRole === "student" &&
+          row.original.grade !== null ? (
+            <div className="text-xs text-muted-foreground">
+              {row.original.grade} клас
+            </div>
+          ) : null}
+        </div>
+      ),
     },
     {
       id: "school",
