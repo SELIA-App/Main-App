@@ -123,6 +123,7 @@ function makeDeps(opts: {
   labels?: CategoryLabel[];
   /** Age groups per category id. */
   subcategories?: Record<string, string[]>;
+  phases?: { id: string; name: string; order: number }[];
 }) {
   const events = opts.events ?? [event("e1", -1, 8)];
   const registrations = opts.registrations ?? [];
@@ -135,7 +136,10 @@ function makeDeps(opts: {
       get: async (id: string) => events.find((e) => e.id === id) ?? null,
       getAll: async () => events,
     },
-    phaseRepository: { get: async () => null, listByEvent: async () => [] },
+    phaseRepository: {
+      get: async (id: string) => opts.phases?.find((p) => p.id === id) ?? null,
+      listByEvent: async () => opts.phases ?? [],
+    },
     categoryRepository: {
       get: async (id: string) => categories.find((c) => c.id === id) ?? null,
       listByEvent: async (eventId: string) =>
@@ -418,6 +422,53 @@ describe("getScoringBoardFn", () => {
     const [r1] = board.participants;
     expect(r1.myScores).toEqual({ c1: 7 });
     expect(r1.myState).toBe("todo");
+  });
+
+  describe("a juror of one phase and a criterion of no phase", () => {
+    const PHASES = [
+      { id: "p1", name: "Първи кръг", order: 1 },
+      { id: "p2", name: "Финал", order: 2 },
+    ];
+    const setup = (currentPhaseId: string) =>
+      makeDeps({
+        events: [{ ...event("e1", -1, 8), currentPhaseId } as Event],
+        phases: PHASES,
+        criteria: [criterion("c1", { phaseId: "p1" }), criterion("any", { phaseId: null })],
+        registrations: [registration("r1")],
+        assignments: [assignment("j1", { phaseId: "p2" })],
+      }).deps;
+
+    test("before their phase: the criterion is theirs, still to come", async () => {
+      const board = await getScoringBoardFn(scope, juror, setup("p1"));
+      expect(board.criteria.map((c) => c.id)).toEqual(["any"]);
+      expect(board.lockedCriteria).toEqual([
+        { id: "any", phaseName: "Финал", upcoming: true },
+      ]);
+      expect(board.participants[0]!.criterionIds).toEqual(["any"]);
+    });
+
+    test("in their phase: it is open", async () => {
+      const board = await getScoringBoardFn(scope, juror, setup("p2"));
+      expect(board.criteria.map((c) => c.id)).toEqual(["any"]);
+      expect(board.lockedCriterionIds).toEqual([]);
+    });
+  });
+
+  test("a past phase's criteria are locked as over, with the phase named", async () => {
+    const { deps } = makeDeps({
+      events: [{ ...event("e1", -1, 8), currentPhaseId: "p2" } as Event],
+      phases: [
+        { id: "p1", name: "Първи кръг", order: 1 },
+        { id: "p2", name: "Финал", order: 2 },
+      ],
+      criteria: [criterion("c1", { phaseId: "p1" }), criterion("c2", { phaseId: "p2" })],
+      registrations: [registration("r1")],
+      assignments: [assignment("j1")],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.lockedCriteria).toEqual([
+      { id: "c1", phaseName: "Първи кръг", upcoming: false },
+    ]);
   });
 
   test("each participant carries the name of their label in this category", async () => {

@@ -44,7 +44,7 @@ import {
   scoringWindowState,
   type ScoringWindowState,
 } from "./scoringWindow";
-import { isUpcomingPhase, splitByPhaseLock } from "./phaseLock";
+import { jurorCriteria } from "./phaseLock";
 import { hasAtMostOneDecimal, oneDecimalMessage } from "./pointsPrecision";
 import { getTopNQualification } from "./topNQualification";
 
@@ -362,16 +362,6 @@ function automaticCriteriaFor(all: Criterion[], subcategoryId: string | null) {
   return auto.filter((c) => c.subcategoryId === null);
 }
 
-/** Limits criteria to the phases a juror's matching assignments cover. */
-function forAssignmentPhases(
-  criteria: Criterion[],
-  assignments: JuryAssignment[],
-) {
-  if (assignments.some((a) => a.phaseId === null)) return criteria;
-  const phaseIds = new Set(assignments.map((a) => a.phaseId));
-  return criteria.filter((c) => c.phaseId !== null && phaseIds.has(c.phaseId));
-}
-
 function stateOf(scores: Score[], criterionIds: string[]): ScoringState {
   if (scores.length === 0) return "todo";
   const finished = new Set(
@@ -559,6 +549,11 @@ async function buildScoringBoard(
   let hasAutomatic = false;
   let topNRestricted = false;
   const lockedCriterionIds = new Set<string>();
+  const lockedPhases = new Map<string, { phaseId: string | null; upcoming: boolean }>();
+  // Phase order decides what is still to come; only needed with a current phase.
+  const phases = event.currentPhaseId
+    ? await deps.phaseRepository.listByEvent(eventId)
+    : [];
 
   for (const [groupSubcategoryId, group] of groups) {
     const juryCriteria = juryCriteriaFor(allCriteria, groupSubcategoryId);
@@ -607,21 +602,30 @@ async function buildScoringBoard(
       results.participants.map((p) => [p.registrationId, p]),
     );
 
-    const myCriteria = assigned
-      ? forAssignmentPhases(
+    const { editable: myEditable, locked: myLocked } = assigned
+      ? jurorCriteria(
           juryCriteria,
-          isGroup
+          (isGroup
             ? myAssignments
             : myAssignments.filter((a) =>
                 covers(a, categoryId, groupSubcategoryId),
-              ),
+              )
+          ).map((a) => a.phaseId ?? null),
+          event.currentPhaseId,
+          phases,
         )
-      : [];
-    const { editable: myEditable, locked: myLocked } = splitByPhaseLock(
-      myCriteria,
-      event.currentPhaseId,
+      : { editable: [], locked: [] };
+    const myCriteria = juryCriteria.filter(
+      (c) =>
+        myEditable.includes(c) || myLocked.some((entry) => entry.criterion === c),
     );
-    for (const c of myLocked) lockedCriterionIds.add(c.id);
+    for (const entry of myLocked) {
+      lockedCriterionIds.add(entry.criterion.id);
+      lockedPhases.set(entry.criterion.id, {
+        phaseId: entry.phaseId,
+        upcoming: entry.upcoming,
+      });
+    }
     // A juror's state and the examiner cap count only what they score now.
     const myCriterionIds = myEditable.map((c) => c.id);
     const myShownIds = myCriteria.map((c) => c.id);
@@ -763,9 +767,6 @@ async function buildScoringBoard(
   const participants = isGroup
     ? await collapseIntoGroups(rows, shown, changedAt, eventId, categoryId, deps)
     : rows;
-  // Names and order of the locked criteria's phases; read only when needed.
-  const phases =
-    lockedCriterionIds.size > 0 ? await deps.phaseRepository.listByEvent(eventId) : [];
   const phaseNames = new Map(phases.map((phase) => [phase.id, phase.name]));
 
   const board: ScoringBoard = {
@@ -794,8 +795,8 @@ async function buildScoringBoard(
       .filter((c) => lockedCriterionIds.has(c.id))
       .map((c) => ({
         id: c.id,
-        phaseName: (c.phaseId && phaseNames.get(c.phaseId)) || null,
-        upcoming: isUpcomingPhase(c.phaseId, event.currentPhaseId, phases),
+        phaseName: phaseNames.get(lockedPhases.get(c.id)?.phaseId ?? "") ?? null,
+        upcoming: lockedPhases.get(c.id)?.upcoming ?? false,
       })),
     participants: participants.sort((a, b) =>
       a.code.localeCompare(b.code, "bg", { numeric: true }),

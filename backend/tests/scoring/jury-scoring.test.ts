@@ -83,6 +83,9 @@ function makeDeps(opts: {
   currentPhase?: Phase | null;
   registrations?: (Registration | typeof REG)[];
   eventWindow?: { startsAt: Date | null; endsAt: Date | null };
+  criteria?: Criterion[];
+  /** Every phase of the event (default: p1 and the current one). */
+  phases?: Phase[];
 }) {
   const store: Score[] = [...(opts.scores ?? [])];
   const registrations = (opts.registrations ?? [REG]).map(
@@ -136,7 +139,7 @@ function makeDeps(opts: {
       get: async () => null,
     } as unknown as CategoryRepository,
     criterionRepository: {
-      listByEventCategory: async () => criteria,
+      listByEventCategory: async () => opts.criteria ?? criteria,
     } as unknown as CriterionRepository,
     eventScoringConfigRepository: {
       findScope: async () => opts.scoringConfig ?? config,
@@ -156,12 +159,13 @@ function makeDeps(opts: {
     phaseRepository: {
       get: async () => opts.currentPhase ?? null,
       listByEvent: async () =>
-        opts.currentPhase
+        opts.phases ??
+        (opts.currentPhase
           ? ([
               { id: "p1", order: 1, topNOnly: false },
               opts.currentPhase,
             ] as unknown as Phase[])
-          : [],
+          : []),
     } as unknown as PhaseRepository,
     participantLogisticsRepository: {
       findByRegistration: async (id: string) =>
@@ -511,6 +515,69 @@ describe("jury scoring", () => {
     expect(mine).toHaveLength(1);
     expect(mine[0].jurySubject).toBe("j1");
   });
+  describe("a juror of one phase and a criterion of no phase", () => {
+    // c1 belongs to p1; „any“ to no phase. The juror is assigned to p1 only.
+    const withAny = [
+      criteria[0]!,
+      { ...criteria[1]!, id: "any", name: "Any", phaseId: null },
+    ] as Criterion[];
+    const p0 = { id: "p0", name: "Подготовка", order: 0, topNOnly: false } as unknown as Phase;
+    const p1 = { id: "p1", name: "Първи кръг", order: 1, topNOnly: false } as unknown as Phase;
+    const p2 = { id: "p2", name: "Финал", order: 2, topNOnly: false } as unknown as Phase;
+    const setup = (currentPhase: Phase) =>
+      makeDeps({
+        assignments: assign("j1", "p1"),
+        currentPhase,
+        criteria: withAny,
+        phases: [p0, p1, p2],
+      }).deps;
+
+    test("in their phase they score it beside their phase's criteria", async () => {
+      const context = await getScoringContextFn(
+        { registrationId: "r1", jurySubject: "j1" },
+        setup(p1),
+      );
+      expect(context.criteria.map((c) => c.id)).toEqual(["c1", "any"]);
+      expect(context.lockedCriteria).toEqual([]);
+      await submitScoresFn(
+        { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "any", value: 6 }] },
+        setup(p1),
+      );
+    });
+
+    test("before their phase it is still to come, named after their phase", async () => {
+      const context = await getScoringContextFn(
+        { registrationId: "r1", jurySubject: "j1" },
+        setup(p0),
+      );
+      expect(context.criteria).toEqual([]);
+      expect(
+        context.lockedCriteria.map((c) => [c.id, c.phaseName, c.upcoming]),
+      ).toEqual([
+        ["c1", "Първи кръг", true],
+        ["any", "Първи кръг", true],
+      ]);
+      await expect(
+        submitScoresFn(
+          { registrationId: "r1", jurySubject: "j1", items: [{ criterionId: "any", value: 6 }] },
+          setup(p0),
+        ),
+      ).rejects.toBeInstanceOf(ScoringPhaseLockedError);
+    });
+
+    test("after their phase it is over", async () => {
+      const context = await getScoringContextFn(
+        { registrationId: "r1", jurySubject: "j1" },
+        setup(p2),
+      );
+      expect(context.criteria).toEqual([]);
+      expect(context.lockedCriteria.map((c) => [c.id, c.upcoming])).toEqual([
+        ["c1", false],
+        ["any", false],
+      ]);
+    });
+  });
+
   test("a later phase's criteria are locked as upcoming, not as over", async () => {
     const { deps } = makeDeps({
       assignments: assign("j1"),

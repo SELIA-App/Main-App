@@ -125,7 +125,7 @@ A person who scores participants, only in the categories they are assigned to.
 _Avoid_: Judge (in UI copy), evaluator
 
 **Jury assignment**:
-One category a Juror may score in an event, optionally narrowed to one subcategory and/or one Phase. A juror may hold several; giving the same one twice changes nothing. In the UI: „Разпределение“.
+One category a Juror may score in an event, optionally narrowed to one subcategory and/or one Phase. Narrowed to a Phase, the juror scores that phase's criteria and the criteria of no phase, and only while that phase is current. A juror may hold several; giving the same one twice changes nothing. In the UI: „Разпределение“.
 _Avoid_: Role (that is a Logto role), allocation
 
 **Coordinator**:

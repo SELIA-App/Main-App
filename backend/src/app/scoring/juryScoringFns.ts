@@ -17,7 +17,7 @@ import {
   participationIn,
 } from "../../core";
 import { NOT_COMING_SCORING_MESSAGE } from "../accommodation/logisticsFns";
-import { isUpcomingPhase, splitByPhaseLock } from "./phaseLock";
+import { jurorCriteria } from "./phaseLock";
 import {
   assertUnitAttendance,
   NotInCategoryError,
@@ -142,6 +142,8 @@ interface Scope {
   juryCriteria: Criterion[];
   /** Assigned criteria of a phase other than the current one: read-only. */
   lockedCriteria: Criterion[];
+  /** Per locked criterion: the phase that keeps it closed, and whether it is still to come. */
+  lockedPhases: Map<string, { phaseId: string | null; upcoming: boolean }>;
   pointStep: number;
   maxExaminers: number;
 }
@@ -186,6 +188,7 @@ async function resolveScope(
   return {
     juryCriteria,
     lockedCriteria: [],
+    lockedPhases: new Map(),
     pointStep: config?.pointStep ?? 0.5,
     maxExaminers: config?.maxExaminers ?? 2,
   };
@@ -310,27 +313,34 @@ async function loadScorable(
   ) {
     throw new TopNScoringAccessError();
   }
-  const coversAllPhases = matchingAssignments.some(
-    (assignment) => (assignment.phaseId ?? null) === null,
-  );
-  const phaseIds = new Set(matchingAssignments.map((a) => a.phaseId));
-  const assigned = coversAllPhases
-    ? scope.juryCriteria
-    : scope.juryCriteria.filter(
-        (criterion) =>
-          criterion.phaseId !== null && phaseIds.has(criterion.phaseId),
-      );
   const event = await deps.eventRepository.get(registration.eventId);
-  const { editable, locked } = splitByPhaseLock(
-    assigned,
-    event?.currentPhaseId ?? null,
+  const currentPhaseId = event?.currentPhaseId ?? null;
+  // Phase order decides what is still to come; only needed with a current phase.
+  const phases = currentPhaseId
+    ? await deps.phaseRepository.listByEvent(registration.eventId)
+    : [];
+  const { editable, locked } = jurorCriteria(
+    scope.juryCriteria,
+    matchingAssignments.map((assignment) => assignment.phaseId ?? null),
+    currentPhaseId,
+    phases,
   );
   return {
     registration,
     unit,
     categoryId,
-    scope: { ...scope, juryCriteria: editable, lockedCriteria: locked },
-    currentPhaseId: event?.currentPhaseId ?? null,
+    scope: {
+      ...scope,
+      juryCriteria: editable,
+      lockedCriteria: locked.map((entry) => entry.criterion),
+      lockedPhases: new Map(
+        locked.map((entry) => [
+          entry.criterion.id,
+          { phaseId: entry.phaseId, upcoming: entry.upcoming },
+        ]),
+      ),
+    },
+    currentPhaseId,
   };
 }
 
@@ -425,7 +435,7 @@ export async function getScoringContextFn(
   payload: { registrationId: string; jurySubject: string; categoryId?: string },
   deps: Deps,
 ): Promise<ScoringContext> {
-  const { registration, scope, currentPhaseId } = await loadScorable(
+  const { registration, scope } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
@@ -451,8 +461,8 @@ export async function getScoringContextFn(
       id: c.id,
       name: c.name,
       maxPoints: c.maxPoints,
-      phaseName: (c.phaseId && phaseNames.get(c.phaseId)) || "",
-      upcoming: isUpcomingPhase(c.phaseId, currentPhaseId, phases),
+      phaseName: phaseNames.get(scope.lockedPhases.get(c.id)?.phaseId ?? "") ?? "",
+      upcoming: scope.lockedPhases.get(c.id)?.upcoming ?? false,
       value: mine.get(c.id)?.value ?? null,
     })),
     pointStep: scope.pointStep,

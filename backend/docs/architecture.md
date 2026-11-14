@@ -134,7 +134,9 @@ the board offers it to `scoring:admin`). A juror's finished scores are locked
 juror changes their own finished values, which stay finished, with `PUT
 /registrations/:registrationId/my-scores` (`ScoresNotFinishedError` for a
 draft). While a phase is current, a juror scores and corrects only that phase's
-criteria and those of no phase; the others are locked
+criteria and those of no phase; a juror assigned only to some phases gets
+those phases' criteria and the criteria of no phase, which are theirs only
+while one of their phases is current (`jurorCriteria`); the others are locked
 (`ScoringPhaseLockedError`, 409), shown read-only in the scoring context
 (`lockedCriteria`) and listed on the board (`lockedCriterionIds`, and
 `lockedCriteria` with each one's phase name). Each locked criterion says
@@ -586,7 +588,9 @@ throw domain errors mapped to HTTP `409 Conflict`:
    `syncCriteriaFn` also checks the template up front.
 5. **Phases (`deletePhaseFn`)**: Cannot be deleted if any criteria in the phase
    have recorded scores (`PhaseHasScoresError`).
-   Jury assignments may target one phase; a null phase covers all phases.
+   Jury assignments may target one phase; a null phase covers all phases. A
+   phase's juror also scores the criteria of no phase, while that phase is
+   current.
    The shared staff event picker (`GET /admin/events`, any staff permission)
    lists every event, except for a caller whose only staff permission is
    `scoring:jury`: that juror gets just the events with a jury assignment for
