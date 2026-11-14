@@ -6,7 +6,9 @@ import {
   pointsError,
   mergeActivity,
   mergeBoardChanges,
+  nothingToScoreReason,
   participantLabel,
+  phaseLockReason,
   tieGroups,
   validateScoringSearch,
   visibleBoardRows,
@@ -202,4 +204,30 @@ test("the label filter narrows the rows; a group passes when any member has the 
   assert.deepEqual(codes("Дизайн"), ["1"]);
   assert.deepEqual(codes("Концепция"), ["2", "4"]);
   assert.deepEqual(codes("__none__"), ["3", "4"]);
+});
+
+test("a phase still to come is explained as not started, a past one as locked", () => {
+  assert.equal(
+    phaseLockReason("Финал", "Първи кръг", true),
+    "Етап „Финал“ още не е започнал. Текущият етап е „Първи кръг“. Ще можете да оценявате, когато той стане текущ.",
+  );
+  assert.match(phaseLockReason("Първи кръг", "Финал"), /заключени/);
+});
+
+test("nothing to score: why, from the locked criteria's phases", () => {
+  assert.equal(nothingToScoreReason([], "Финал"), null);
+  assert.equal(
+    nothingToScoreReason(
+      [
+        { phaseName: "Финал", upcoming: true },
+        { phaseName: "Финал", upcoming: true },
+      ],
+      "Първи кръг",
+    ),
+    "Още не може да оценявате: разпределени сте за етап „Финал“, който още не е започнал. Текущият етап е „Първи кръг“. Оценяването ще се отвори, когато той стане текущ.",
+  );
+  assert.match(
+    nothingToScoreReason([{ phaseName: "Първи кръг", upcoming: false }], "Финал"),
+    /само администратор/,
+  );
 });

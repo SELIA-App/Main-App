@@ -15,6 +15,8 @@ export interface MyScoreDto {
 /** A criterion of another phase: read-only for the jury member. */
 export interface LockedCriterionDto extends ScoringCriterionDto {
   phaseName: string;
+  /** Its phase comes after the current one: not open yet, rather than over. */
+  upcoming: boolean;
   value: number | null;
 }
 

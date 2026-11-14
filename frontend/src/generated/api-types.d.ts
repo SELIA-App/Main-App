@@ -5963,6 +5963,11 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 topNRestricted: boolean;
                 currentPhaseName: string | null;
                 lockedCriterionIds: string[];
+                lockedCriteria: {
+                    id: string;
+                    phaseName: string | null;
+                    upcoming: boolean;
+                }[];
                 participants: {
                     registrationId: string;
                     code: string;
@@ -6160,6 +6165,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     name: string;
                     maxPoints: number;
                     phaseName: string;
+                    upcoming: boolean;
                     value: number | null;
                 }[];
                 pointStep: number;

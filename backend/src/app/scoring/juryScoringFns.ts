@@ -17,7 +17,7 @@ import {
   participationIn,
 } from "../../core";
 import { NOT_COMING_SCORING_MESSAGE } from "../accommodation/logisticsFns";
-import { splitByPhaseLock } from "./phaseLock";
+import { isUpcomingPhase, splitByPhaseLock } from "./phaseLock";
 import {
   assertUnitAttendance,
   NotInCategoryError,
@@ -104,7 +104,7 @@ export class ScoresNotFinishedError extends DomainError {
 export class ScoringPhaseLockedError extends DomainError {
   readonly status = 409 as const;
   constructor(
-    message = "Оценките от друг етап са заключени. Може да ги коригира само администратор",
+    message = "Критерият не е от текущия етап, затова сега не може да се оценява. Предстоящ етап се отваря, когато стане текущ; оценките от минал етап може да коригира само администратор.",
   ) {
     super(message);
   }
@@ -263,6 +263,8 @@ async function loadScorable(
   unit: ScoringUnit;
   scope: Scope;
   categoryId: string;
+  /** The event's current phase, if one is set. */
+  currentPhaseId: string | null;
 }> {
   const registration = await deps.registrationRepository.get(registrationId);
   if (!registration) throw new RegistrationNotFoundError();
@@ -328,6 +330,7 @@ async function loadScorable(
     unit,
     categoryId,
     scope: { ...scope, juryCriteria: editable, lockedCriteria: locked },
+    currentPhaseId: event?.currentPhaseId ?? null,
   };
 }
 
@@ -404,6 +407,8 @@ export interface ScoringContext {
     name: string;
     maxPoints: number;
     phaseName: string;
+    /** Its phase comes after the current one: not open yet, rather than closed. */
+    upcoming: boolean;
     value: number | null;
   }[];
   pointStep: number;
@@ -420,7 +425,7 @@ export async function getScoringContextFn(
   payload: { registrationId: string; jurySubject: string; categoryId?: string },
   deps: Deps,
 ): Promise<ScoringContext> {
-  const { registration, scope } = await loadScorable(
+  const { registration, scope, currentPhaseId } = await loadScorable(
     payload.registrationId,
     payload.jurySubject,
     deps,
@@ -431,13 +436,11 @@ export async function getScoringContextFn(
     payload.jurySubject,
     deps,
   );
-  const phaseNames = new Map(
+  const phases =
     scope.lockedCriteria.length > 0
-      ? (
-          await deps.phaseRepository.listByEvent(registration.eventId)
-        ).map((p) => [p.id, p.name])
-      : [],
-  );
+      ? await deps.phaseRepository.listByEvent(registration.eventId)
+      : [];
+  const phaseNames = new Map(phases.map((p) => [p.id, p.name]));
   return {
     criteria: scope.juryCriteria.map((c) => ({
       id: c.id,
@@ -449,6 +452,7 @@ export async function getScoringContextFn(
       name: c.name,
       maxPoints: c.maxPoints,
       phaseName: (c.phaseId && phaseNames.get(c.phaseId)) || "",
+      upcoming: isUpcomingPhase(c.phaseId, currentPhaseId, phases),
       value: mine.get(c.id)?.value ?? null,
     })),
     pointStep: scope.pointStep,

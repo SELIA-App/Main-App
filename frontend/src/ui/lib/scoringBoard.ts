@@ -186,10 +186,37 @@ export function visibleBoardRows<
 export function phaseLockReason(
   phaseName: string | null,
   currentPhaseName: string | null,
+  /** The phase is still to come, rather than over. */
+  upcoming = false,
 ): string {
-  const from = phaseName ? `от етап „${phaseName}“` : "от друг етап";
   const now = currentPhaseName ? ` Текущият етап е „${currentPhaseName}“.` : "";
+  if (upcoming) {
+    const phase = phaseName ? `Етап „${phaseName}“` : "Този етап";
+    return `${phase} още не е започнал.${now} Ще можете да оценявате, когато той стане текущ.`;
+  }
+  const from = phaseName ? `от етап „${phaseName}“` : "от друг етап";
   return `Оценките ${from} са заключени.${now} Може да ги коригира само администратор.`;
+}
+
+/**
+ * Why a juror has nothing to score now when every criterion of theirs is of
+ * another phase: still to come, or over. Null when none is locked.
+ */
+export function nothingToScoreReason(
+  locked: { phaseName: string | null; upcoming: boolean }[],
+  currentPhaseName: string | null,
+): string | null {
+  if (locked.length === 0) return null;
+  const upcoming = locked.every((c) => c.upcoming);
+  const names = [...new Set(locked.map((c) => c.phaseName).filter(Boolean))];
+  const phases =
+    names.length === 0
+      ? "друг етап"
+      : `${names.length === 1 ? "етап" : "етапи"} ${names.map((n) => `„${n}“`).join(", ")}`;
+  const now = currentPhaseName ? ` Текущият етап е „${currentPhaseName}“.` : "";
+  return upcoming
+    ? `Още не може да оценявате: разпределени сте за ${phases}, който още не е започнал.${now} Оценяването ще се отвори, когато той стане текущ.`
+    : `Сега не може да оценявате: критериите ви са от ${phases}, който не е текущ.${now} Оценките от минал етап може да коригира само администратор.`;
 }
 
 /**

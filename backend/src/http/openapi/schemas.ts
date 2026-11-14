@@ -275,6 +275,13 @@ export const scoringBoardSchema = z.object({
   topNRestricted: z.boolean(),
   currentPhaseName: z.string().nullable(),
   lockedCriterionIds: z.array(z.string()),
+  lockedCriteria: z.array(
+    z.object({
+      id: z.string(),
+      phaseName: z.string().nullable(),
+      upcoming: z.boolean(),
+    }),
+  ),
   participants: z.array(scoringBoardParticipantSchema),
 });
 
@@ -322,6 +329,7 @@ export const scoringContextSchema = z.object({
       name: z.string(),
       maxPoints: z.number(),
       phaseName: z.string(),
+      upcoming: z.boolean(),
       value: z.number().nullable(),
     }),
   ),

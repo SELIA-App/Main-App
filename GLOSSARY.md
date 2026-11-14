@@ -133,7 +133,7 @@ A scoring staff member who oversees every category's scores and ranking, arrange
 _Avoid_: Team, observer
 
 **Phase**:
-One round of scoring in an event (e.g. essay, test, top 10); an earlier phase narrows who goes on to the next. While a phase is current, jurors can score or correct only that phase's criteria and those that belong to no phase. Earlier phases' scores are locked for them, and only an admin can still correct them. In the UI: „Етап“.
+One round of scoring in an event (e.g. essay, test, top 10); an earlier phase narrows who goes on to the next. While a phase is current, jurors can score or correct only that phase's criteria and those that belong to no phase. Earlier phases' scores are locked for them, and only an admin can still correct them; a later phase's criteria are not open yet and open when it becomes current. In the UI: „Етап“.
 _Avoid_: Round, stage
 
 **Main category**:

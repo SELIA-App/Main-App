@@ -136,7 +136,11 @@ juror changes their own finished values, which stay finished, with `PUT
 draft). While a phase is current, a juror scores and corrects only that phase's
 criteria and those of no phase; the others are locked
 (`ScoringPhaseLockedError`, 409), shown read-only in the scoring context
-(`lockedCriteria`) and listed on the board (`lockedCriterionIds`), and the
+(`lockedCriteria`) and listed on the board (`lockedCriterionIds`, and
+`lockedCriteria` with each one's phase name). Each locked criterion says
+whether its phase is `upcoming` (ordered after the current one: not started
+yet) or over, so the SPA tells a juror assigned to a later phase that scoring
+opens when it becomes current, instead of calling it locked. The
 juror's state and the examiner cap count only the open criteria
 (`app/scoring/phaseLock.ts`). Organizers correct a juror's existing values in
 any phase, keeping their draft/finished state, with `PUT

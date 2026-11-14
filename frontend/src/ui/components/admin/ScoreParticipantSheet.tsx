@@ -25,6 +25,7 @@ import { createSerialQueue } from "@/ui/lib/serialQueue";
 import { PointsError, PointsInput } from "@/ui/components/scoring/PointsInput";
 import {
   formatPoints,
+  nothingToScoreReason,
   phaseLockReason,
   pointsError,
 } from "@/ui/lib/scoringBoard";
@@ -308,7 +309,8 @@ export function ScoreParticipantSheet({
             <div className="flex flex-col gap-4 py-2">
               {data.criteria.length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  Няма критерии на журито за този участник.
+                  {nothingToScoreReason(data.lockedCriteria, currentPhaseName) ??
+                    "Няма критерии, които да оценявате за този участник. Ако това не е очаквано, обърнете се към администратора на оценяването."}
                 </p>
               )}
               {data.criteria.map((c) => (
@@ -351,7 +353,11 @@ export function ScoreParticipantSheet({
                   <span className="flex flex-1 items-center gap-1.5 text-sm">
                     {c.name}
                     <PhaseLockInfo
-                      reason={phaseLockReason(c.phaseName || null, currentPhaseName)}
+                      reason={phaseLockReason(
+                        c.phaseName || null,
+                        currentPhaseName,
+                        c.upcoming,
+                      )}
                     />
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">

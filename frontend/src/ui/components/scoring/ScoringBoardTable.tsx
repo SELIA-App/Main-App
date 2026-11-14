@@ -4,6 +4,7 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
+  Info,
   Search,
 } from "lucide-react";
 import type {
@@ -48,6 +49,7 @@ import {
   type SubmissionFilter,
   formatPoints,
   headerLines,
+  nothingToScoreReason,
   phaseLockReason,
   TIE_COLORS,
   tieGroups,
@@ -160,7 +162,29 @@ export function ScoringBoardTable({
     () => new Set(board.lockedCriterionIds),
     [board.lockedCriterionIds],
   );
-  const lockReason = phaseLockReason(null, board.currentPhaseName);
+  const lockedById = useMemo(
+    () => new Map(board.lockedCriteria.map((c) => [c.id, c])),
+    [board.lockedCriteria],
+  );
+  /** Why one criterion is locked: its phase still to come, or over. */
+  const criterionLockReason = (id: string) => {
+    const c = lockedById.get(id);
+    return phaseLockReason(c?.phaseName ?? null, board.currentPhaseName, c?.upcoming ?? false);
+  };
+  /** Why a row has nothing to score now: every one of its criteria is locked. */
+  const rowLockReason = (criterionIds: string[]) =>
+    nothingToScoreReason(
+      criterionIds.flatMap((id) => lockedById.get(id) ?? []),
+      board.currentPhaseName,
+    ) ?? phaseLockReason(null, board.currentPhaseName);
+  const rowLockUpcoming = (criterionIds: string[]) =>
+    criterionIds.every((id) => lockedById.get(id)?.upcoming);
+  // A juror whose every criterion here is of another phase: said once, on top.
+  const boardLockNotice =
+    canScore && !seesAll && board.criteria.length > 0 &&
+    board.criteria.every((c) => locked.has(c.id))
+      ? rowLockReason(board.criteria.map((c) => c.id))
+      : null;
   // The viewer's own column: a juror's, even when the event is not running.
   const showMine = board.participants.some((p) => p.myScores !== null);
   const showSubcategory =
@@ -195,6 +219,15 @@ export function ScoringBoardTable({
 
   return (
     <div className={cn(fill ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3")}>
+      {boardLockNotice && (
+        <p
+          role="status"
+          className="flex gap-2 rounded-md border border-border bg-muted/50 p-3 text-sm"
+        >
+          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          {boardLockNotice}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -329,7 +362,7 @@ export function ScoringBoardTable({
                   <div className="ml-auto flex w-max items-center justify-end gap-1">
                     {locked.has(c.id) && (
                       <span className="shrink-0">
-                        <PhaseLockInfo reason={lockReason} />
+                        <PhaseLockInfo reason={criterionLockReason(c.id)} />
                       </span>
                     )}
                     <span className="leading-tight" title={c.name}>
@@ -563,9 +596,9 @@ export function ScoringBoardTable({
                           // Nothing of the current phase to score here.
                           <span className="inline-flex items-center gap-1.5">
                             <Button variant="ghost" size="sm" disabled>
-                              Заключено
+                              {rowLockUpcoming(p.criterionIds) ? "Предстои" : "Заключено"}
                             </Button>
-                            <PhaseLockInfo reason={lockReason} />
+                            <PhaseLockInfo reason={rowLockReason(p.criterionIds)} />
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1">

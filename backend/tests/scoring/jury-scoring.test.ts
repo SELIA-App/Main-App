@@ -511,6 +511,19 @@ describe("jury scoring", () => {
     expect(mine).toHaveLength(1);
     expect(mine[0].jurySubject).toBe("j1");
   });
+  test("a later phase's criteria are locked as upcoming, not as over", async () => {
+    const { deps } = makeDeps({
+      assignments: assign("j1"),
+      currentPhase: { id: "p0", name: "Подготовка", order: 0, topNOnly: false } as unknown as Phase,
+    });
+    const context = await getScoringContextFn(
+      { registrationId: "r1", jurySubject: "j1" },
+      deps,
+    );
+    // c1 is of p1, after the current p0.
+    expect(context.lockedCriteria.find((c) => c.id === "c1")?.upcoming).toBe(true);
+  });
+
   test("in the current phase, other phases' criteria are locked and shown read-only", async () => {
     const { deps } = makeDeps({
       assignments: assign("j1"),
@@ -524,7 +537,7 @@ describe("jury scoring", () => {
 
     expect(context.criteria.map((c) => c.id)).toEqual(["c2"]);
     expect(context.lockedCriteria).toEqual([
-      { id: "c1", name: "Idea", maxPoints: 10, phaseName: "", value: 8 },
+      { id: "c1", name: "Idea", maxPoints: 10, phaseName: "", upcoming: false, value: 8 },
     ]);
     await expect(
       submitScoresFn(

@@ -102,6 +102,8 @@ export interface ScoringBoard {
   currentPhaseName: string | null;
   /** Criteria of another phase: the viewer, as a juror, can't change them. */
   lockedCriterionIds: string[];
+  /** The same with their phase: `upcoming` when it is still to come, else over. */
+  lockedCriteria: { id: string; phaseName: string | null; upcoming: boolean }[];
   participants: ScoringBoardParticipant[];
 }
 

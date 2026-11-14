@@ -44,7 +44,7 @@ import {
   scoringWindowState,
   type ScoringWindowState,
 } from "./scoringWindow";
-import { splitByPhaseLock } from "./phaseLock";
+import { isUpcomingPhase, splitByPhaseLock } from "./phaseLock";
 import { hasAtMostOneDecimal, oneDecimalMessage } from "./pointsPrecision";
 import { getTopNQualification } from "./topNQualification";
 
@@ -327,6 +327,11 @@ export interface ScoringBoard {
    * belong to a phase other than the current one (see `phaseLock`).
    */
   lockedCriterionIds: string[];
+  /**
+   * The same criteria with their phase: `upcoming` when it comes after the
+   * current one (not open yet), else it is over.
+   */
+  lockedCriteria: { id: string; phaseName: string | null; upcoming: boolean }[];
   participants: ScoringBoardParticipant[];
 }
 
@@ -758,6 +763,10 @@ async function buildScoringBoard(
   const participants = isGroup
     ? await collapseIntoGroups(rows, shown, changedAt, eventId, categoryId, deps)
     : rows;
+  // Names and order of the locked criteria's phases; read only when needed.
+  const phases =
+    lockedCriterionIds.size > 0 ? await deps.phaseRepository.listByEvent(eventId) : [];
+  const phaseNames = new Map(phases.map((phase) => [phase.id, phase.name]));
 
   const board: ScoringBoard = {
     isGroup,
@@ -781,6 +790,13 @@ async function buildScoringBoard(
     topNRestricted,
     currentPhaseName: currentPhase?.name ?? null,
     lockedCriterionIds: [...lockedCriterionIds],
+    lockedCriteria: allCriteria
+      .filter((c) => lockedCriterionIds.has(c.id))
+      .map((c) => ({
+        id: c.id,
+        phaseName: (c.phaseId && phaseNames.get(c.phaseId)) || null,
+        upcoming: isUpcomingPhase(c.phaseId, event.currentPhaseId, phases),
+      })),
     participants: participants.sort((a, b) =>
       a.code.localeCompare(b.code, "bg", { numeric: true }),
     ),
