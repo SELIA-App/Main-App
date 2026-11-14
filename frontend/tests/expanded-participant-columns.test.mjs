@@ -99,12 +99,12 @@ test('shown, reordered and resized columns round-trip through the URL, refresh a
   const router = await expandedRouter();
   await changeSettings(router, organizer, (settings) => setColumnShown(settings, 'email', true));
   await changeSettings(router, organizer, (settings) => moveColumn(setColumnShown(settings, 'category', false), 'email', -7));
-  await changeSettings(router, organizer, (settings) => setColumnWidths(settings, { ...settings.widths, name: 320, email: 5000 }));
+  await changeSettings(router, organizer, (settings) => setColumnWidths(settings, { ...settings.widths, shortName: 320, email: 5000 }));
 
-  const expected = ['Код', 'Име', 'Имейл', 'Статус', 'Роля и клас', 'Група по клас', 'Училище', 'Населено място', 'Транспорт', 'Настаняване'];
+  const expected = ['Код', 'Имена със съкратено бащино', 'Имейл', 'Статус', 'Роля и клас', 'Група по клас', 'Училище', 'Населено място', 'Транспорт', 'Настаняване'];
   const table = shown(router);
   assert.deepEqual(table.headers, expected);
-  assert.equal(table.widths.name, 320);
+  assert.equal(table.widths.shortName, 320);
   assert.equal(table.widths.email, 800);
   assert.deepEqual(table.rows[0].slice(0, 3), ['A01', 'Мария Петрова', 'maria@example.com']);
 
@@ -113,7 +113,7 @@ test('shown, reordered and resized columns round-trip through the URL, refresh a
 
   await go(router, 'back');
   assert.deepEqual(shown(router).headers, expected);
-  assert.equal(shown(router).widths.name, 240);
+  assert.equal(shown(router).widths.shortName, 220);
   await go(router, 'back');
   assert.deepEqual(shown(router).headers, [...DEFAULT_HEADERS, 'Имейл']);
   await go(router, 'forward');

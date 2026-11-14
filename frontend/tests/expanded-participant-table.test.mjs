@@ -33,7 +33,7 @@ test('expanding opens default columns over every active registration, ignoring s
   const table = displayed(router);
   assert.deepEqual(table.notices, []);
   assert.deepEqual(table.headers, [
-    'Код', 'Име', 'Статус', 'Роля и клас', 'Категория', 'Група по клас', 'Училище',
+    'Код', 'Имена със съкратено бащино', 'Статус', 'Роля и клас', 'Категория', 'Група по клас', 'Училище',
     'Населено място', 'Транспорт', 'Настаняване',
   ]);
   assert.deepEqual(table.rows.map((cells) => cells[0]), ROW_CODES);
@@ -109,7 +109,7 @@ test('an unreadable expanded value opens the default table with a notice, and UR
     'warning: Настройките в адреса не могат да бъдат прочетени. Показан е изгледът по подразбиране.',
   ]);
   assert.deepEqual(table.headers, [
-    'Код', 'Име', 'Статус', 'Роля и клас', 'Категория', 'Група по клас', 'Училище', 'Населено място', 'Транспорт',
+    'Код', 'Имена със съкратено бащино', 'Статус', 'Роля и клас', 'Категория', 'Група по клас', 'Училище', 'Населено място', 'Транспорт',
   ]);
   assert.deepEqual(table.rows.map((cells) => cells[0]), ROW_CODES);
 });

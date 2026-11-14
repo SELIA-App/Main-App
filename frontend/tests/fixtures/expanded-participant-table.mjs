@@ -60,6 +60,8 @@ function participant(code, { basics = {}, travel = {}, accommodation = {}, perso
     basics: {
       code, name: null, givenName: null, middleName: null, familyName: null, participationRole: 'student',
       school: null, settlement: null, grade: null, categoryId: null, subcategoryId: null, additionalCategories: [], status, ...basics,
+      // The fixtures name no father, so the staff-list name is the display name.
+      shortName: basics.shortName ?? basics.name ?? null,
     },
     travel: {
       phone: null, guardian: null, transportationType: null, transportationOptions: null, hotel: null, bus: null,

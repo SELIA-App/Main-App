@@ -91,7 +91,7 @@ export interface ExpandedTableNotice {
 }
 
 export const DEFAULT_COLUMN_IDS = [
-  "code", "name", "status", "roleGrade", "category", "subcategory", "school",
+  "code", "shortName", "status", "roleGrade", "category", "subcategory", "school",
   "settlement", "transport", "accommodation",
 ] as const;
 
