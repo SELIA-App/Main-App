@@ -399,6 +399,17 @@ describe("getScoringBoardFn", () => {
     );
   });
 
+  test("with no participants yet, the criteria are still the columns", async () => {
+    const { deps } = makeDeps({
+      criteria: [criterion("c1"), criterion("c2")],
+      registrations: [],
+      assignments: [assignment("j1")],
+    });
+    const board = await getScoringBoardFn(scope, juror, deps);
+    expect(board.participants).toEqual([]);
+    expect(board.criteria.map((c) => c.id)).toEqual(["c1", "c2"]);
+  });
+
   test("a juror only sees the criteria of the phases they are assigned to", async () => {
     const { deps } = makeDeps({
       criteria: [criterion("c1", { phaseId: "p1" }), criterion("c2", { phaseId: "p2" })],

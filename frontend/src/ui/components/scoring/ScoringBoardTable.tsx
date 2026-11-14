@@ -403,7 +403,9 @@ export function ScoringBoardTable({
                   colSpan={columnCount}
                   className="py-10 text-center text-sm text-muted-foreground"
                 >
-                  Няма участници, които отговарят на търсенето.
+                  {board.participants.length === 0
+                    ? "Все още няма участници тук."
+                    : "Няма участници, които отговарят на търсенето."}
                 </TableCell>
               </TableRow>
             )}

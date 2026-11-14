@@ -503,6 +503,8 @@ async function buildScoringBoard(
     const key = isGroup ? null : (part(r).subcategoryId ?? null);
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
+  // No one here yet: the scope's criteria are still the board's columns.
+  if (groups.size === 0) groups.set(isGroup ? null : subcategoryId, []);
 
   // Only this category's scores: a person's other categories do not count here.
   const categoryCriterionIds = new Set(allCriteria.map((c) => c.id));
