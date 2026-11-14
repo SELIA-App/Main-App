@@ -1,7 +1,8 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Shuffle } from "lucide-react";
-import { useSubcategories } from "@/application/categories";
+import { useQueries } from "@tanstack/react-query";
 import { useCategories } from "@/application/events";
+import { qk } from "@/application/queryKeys";
 import { canWatchAllScoring, useMe } from "@/application/me";
 import { useParticipantRows } from "@/application/registrations";
 import {
@@ -9,6 +10,7 @@ import {
   useSubcategoryResults,
 } from "@/application/scoringResults";
 import type { ParticipantRowDto } from "@/core/entities";
+import { gateways } from "@/services/container";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -51,9 +53,21 @@ function personOf(row: ParticipantRowDto): Person {
 }
 
 /**
- * The awards on the last day, built for a phone: per category (main ones, then
- * the additional ones), a category with divisions one division at a time from
- * a dropdown, the Top-N or
+ * One choice in the dropdown: a category with age groups is awarded one group
+ * at a time (each has its own ranking, there is no list for the whole
+ * category); a group category, or one without age groups, as a whole.
+ */
+interface AwardScope {
+  value: string;
+  label: string;
+  title: string;
+  categoryId?: string;
+  subcategoryId?: string;
+}
+
+/**
+ * The awards on the last day, built for a phone: one dropdown of categories
+ * (main ones, then the additional ones) with their age groups, the Top-N or
  * the first 10 places, with place, name, grade, school and city. A group is one
  * awardee with its members listed under its name. „Разбъркай“ hides the places
  * and lists the same awardees in a random order, for calling them up on stage.
@@ -63,7 +77,7 @@ export function AwardsPage() {
   const { eventId } = useScopedEvent();
   const categories = useCategories(eventId || undefined);
   const participants = useParticipantRows(eventId || undefined);
-  const [categoryId, setCategoryId] = useState<string>();
+  const [scopeValue, setScopeValue] = useState<string>();
   // Null: by place. Otherwise the seed of the current random order.
   const [seed, setSeed] = useState<number | null>(null);
 
@@ -78,7 +92,29 @@ export function AwardsPage() {
   const scored = inAwardOrder(
     (categories.data ?? []).filter((c) => c.criteria?.length),
   );
-  const selected = scored.find((c) => c.id === categoryId) ?? scored[0];
+  const divided = scored.filter((c) => c.isGroup !== true);
+  const subcategoryQueries = useQueries({
+    queries: divided.map((c) => ({
+      queryKey: qk.subcategories(c.id),
+      queryFn: () => gateways.categories.listSubcategories(c.id),
+    })),
+  });
+  const subcategoriesOf = new Map(
+    divided.map((c, i) => [c.id, subcategoryQueries[i]?.data ?? []]),
+  );
+  const scopes = scored.flatMap((c): AwardScope[] => {
+    const name = c.additionalOnly ? `${c.name} · допълнителна` : c.name;
+    const divisions = subcategoriesOf.get(c.id) ?? [];
+    return divisions.length === 0
+      ? [{ value: c.id, label: name, title: c.name, categoryId: c.id }]
+      : divisions.map((s) => ({
+          value: s.id,
+          label: `${name} · ${s.name}`,
+          title: `${c.name} · ${s.name}`,
+          subcategoryId: s.id,
+        }));
+  });
+  const selected = scopes.find((s) => s.value === scopeValue) ?? scopes[0];
 
   if (!me.isLoading && !canWatchAllScoring(me.data)) {
     return (
@@ -116,7 +152,9 @@ export function AwardsPage() {
         }
       />
 
-      {categories.isLoading || participants.isLoading ? (
+      {categories.isLoading ||
+      participants.isLoading ||
+      subcategoryQueries.some((q) => q.isLoading) ? (
         <Skeleton className="h-64 w-full" />
       ) : !selected ? (
         <Card>
@@ -125,100 +163,33 @@ export function AwardsPage() {
           </CardContent>
         </Card>
       ) : (
-        <CategoryAwards
-          key={selected.id}
-          // A dropdown rather than tabs: many categories wrap into rows on a phone.
-          picker={
-            <Select value={selected.id} onValueChange={setCategoryId}>
-              <SelectTrigger className="w-full bg-card sm:w-72" aria-label="Категория">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {scored.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.additionalOnly ? `${c.name} · допълнителна` : c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          }
-          eventId={eventId}
-          categoryId={selected.id}
-          categoryName={selected.name}
-          isGroup={selected.isGroup === true}
-          people={people}
-          seed={seed}
-        />
-      )}
-    </div>
-  );
-}
-
-/**
- * One category. A division (subcategory) has its own ranking, so with divisions
- * one is picked from the dropdown and there is no list for the whole category;
- * a group category has none and is awarded as a whole.
- */
-function CategoryAwards({
-  picker,
-  eventId,
-  categoryId,
-  categoryName,
-  isGroup,
-  people,
-  seed,
-}: {
-  picker: ReactNode;
-  eventId: string;
-  categoryId: string;
-  categoryName: string;
-  isGroup: boolean;
-  people: Map<string, Person>;
-  seed: number | null;
-}) {
-  const subcategories = useSubcategories(isGroup ? undefined : categoryId);
-  const divisions = isGroup ? [] : (subcategories.data ?? []);
-  const [divisionId, setDivisionId] = useState<string>();
-  const division = divisions.find((s) => s.id === divisionId) ?? divisions[0];
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {picker}
-        {division && (
-          <Select value={division.id} onValueChange={setDivisionId}>
-            <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Възрастова група">
+        <div className="space-y-3">
+          {/* A dropdown rather than tabs: many categories wrap into rows on a phone. */}
+          <Select value={selected.value} onValueChange={setScopeValue}>
+            <SelectTrigger
+              className="w-full bg-card sm:w-96"
+              aria-label="Категория и възрастова група"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {divisions.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
+              {scopes.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        )}
-      </div>
-      {!isGroup && subcategories.isLoading ? (
-        <Skeleton className="h-40 w-full" />
-      ) : division ? (
-        <ScopeAwards
-          key={division.id}
-          eventId={eventId}
-          subcategoryId={division.id}
-          title={`${categoryName} · ${division.name}`}
-          people={people}
-          seed={seed}
-        />
-      ) : (
-        <ScopeAwards
-          eventId={eventId}
-          categoryId={categoryId}
-          title={categoryName}
-          people={people}
-          seed={seed}
-        />
+          <ScopeAwards
+            key={selected.value}
+            eventId={eventId}
+            categoryId={selected.categoryId}
+            subcategoryId={selected.subcategoryId}
+            title={selected.title}
+            people={people}
+            seed={seed}
+          />
+        </div>
       )}
     </div>
   );
