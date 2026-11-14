@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Shuffle } from "lucide-react";
+import { ListOrdered, Shuffle } from "lucide-react";
 import { useQueries } from "@tanstack/react-query";
 import { useCategories } from "@/application/events";
 import { qk } from "@/application/queryKeys";
@@ -71,7 +71,7 @@ interface AwardScope {
  * the first 10 places, with place, name, grade, school and city. A group is one
  * awardee with its members listed under its name. „Разбъркай“ keeps the places
  * and lists the same awardees in a random order, for calling them up on stage;
- * pressed again, it puts them back in order.
+ * „Подреди“ then puts them back in order.
  */
 export function AwardsPage() {
   const me = useMe();
@@ -137,17 +137,24 @@ export function AwardsPage() {
         title="Награждаване"
         description="Отличените по категории, за обявяване на местата."
         // Beside the title rather than among the actions, so a phone keeps
-        // it on the title's line. Pressed again, it puts the places back.
+        // it on the title's line. Once shuffled, it becomes „Подреди“.
         badge={
           <Button
             className="ml-auto"
-            variant={seed === null ? "outline" : "default"}
-            aria-pressed={seed !== null}
+            variant="outline"
             onClick={() =>
               setSeed(seed === null ? Math.floor(Math.random() * 2 ** 32) : null)
             }
           >
-            <Shuffle /> Разбъркай
+            {seed === null ? (
+              <>
+                <Shuffle /> Разбъркай
+              </>
+            ) : (
+              <>
+                <ListOrdered /> Подреди
+              </>
+            )}
           </Button>
         }
       />
