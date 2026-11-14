@@ -69,8 +69,9 @@ interface AwardScope {
  * The awards on the last day, built for a phone: one dropdown of categories
  * (main ones, then the additional ones) with their age groups, the Top-N or
  * the first 10 places, with place, name, grade, school and city. A group is one
- * awardee with its members listed under its name. „Разбъркай“ hides the places
- * and lists the same awardees in a random order, for calling them up on stage.
+ * awardee with its members listed under its name. „Разбъркай“ keeps the places
+ * and lists the same awardees in a random order, for calling them up on stage;
+ * pressed again, it puts them back in order.
  */
 export function AwardsPage() {
   const me = useMe();
@@ -135,20 +136,19 @@ export function AwardsPage() {
         eyebrow="Оценяване"
         title="Награждаване"
         description="Отличените по категории, за обявяване на местата."
-        actions={
-          <div className="flex gap-2">
-            {seed !== null && (
-              <Button variant="outline" onClick={() => setSeed(null)}>
-                По места
-              </Button>
-            )}
-            <Button
-              variant={seed === null ? "outline" : "default"}
-              onClick={() => setSeed(Math.floor(Math.random() * 2 ** 32))}
-            >
-              <Shuffle /> {seed === null ? "Разбъркай" : "Разбъркай отново"}
-            </Button>
-          </div>
+        // Beside the title rather than among the actions, so a phone keeps
+        // it on the title's line. Pressed again, it puts the places back.
+        badge={
+          <Button
+            className="ml-auto"
+            variant={seed === null ? "outline" : "default"}
+            aria-pressed={seed !== null}
+            onClick={() =>
+              setSeed(seed === null ? Math.floor(Math.random() * 2 ** 32) : null)
+            }
+          >
+            <Shuffle /> Разбъркай
+          </Button>
         }
       />
 
@@ -256,7 +256,6 @@ function ScopeAwards({
               key={r.key}
               awardee={r}
               people={people}
-              showPlace={seed === null}
               tie={ties.get(r.key)}
             />
           ))}
@@ -278,23 +277,19 @@ function detailsOf(person: Person | undefined) {
 function AwardeeCard({
   awardee,
   people,
-  showPlace,
   tie,
 }: {
   awardee: Awardee;
   people: Map<string, Person>;
-  showPlace: boolean;
   /** The index of the Duplicate's tint, when the total is shared. */
   tie: number | undefined;
 }) {
   const tint = tie === undefined ? "bg-card" : TIE_COLORS[tie % TIE_COLORS.length];
   return (
     <li className={`flex items-start gap-3 rounded-lg border p-3 ${tint}`}>
-      {showPlace && (
-        <span className="inline-flex min-w-10 shrink-0 justify-center rounded-md bg-primary px-2 py-1 text-lg font-black tabular-nums text-primary-foreground">
-          {awardee.rank}
-        </span>
-      )}
+      <span className="inline-flex min-w-10 shrink-0 justify-center rounded-md bg-primary px-2 py-1 text-lg font-black tabular-nums text-primary-foreground">
+        {awardee.rank}
+      </span>
       <div className="min-w-0 flex-1">
         {awardee.group ? (
           <>
