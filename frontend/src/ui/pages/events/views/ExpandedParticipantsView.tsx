@@ -61,6 +61,7 @@ import {
   availableColumns,
   cellAside,
   cellLines,
+  detailsColumnIds,
   fieldGroupOf,
   formatColumnValue,
   pickerLabel,
@@ -1216,6 +1217,7 @@ function ParticipantGrid({
         : null,
     );
   }, [lines, settings.columns, options.columns, context]);
+  const openers = useMemo(() => detailsColumnIds(settings.columns), [settings.columns]);
   const heights = useMemo(
     () => cells.map((row) => (row ? Math.max(1, ...[...row.values()].map((cell) => cell.lines.length)) : 1) * LINE_HEIGHT + ROW_HEIGHT - LINE_HEIGHT),
     [cells],
@@ -1465,6 +1467,7 @@ function ParticipantGrid({
             }
             const row = table.getRow(line.row.id);
             const tone = highlight?.rows.get(row.id);
+            const participantName = line.row.basics.name;
             return (
               <div
                 key={row.id}
@@ -1491,6 +1494,12 @@ function ParticipantGrid({
                       ))}
                     </>
                   ) : text;
+                  const body = aside ? (
+                    <>
+                      <span className="shrink-0">{aside}</span>
+                      <span className="min-w-0 truncate">{stacked}</span>
+                    </>
+                  ) : stacked;
                   return (
                     <div
                       key={cell.id}
@@ -1503,21 +1512,19 @@ function ParticipantGrid({
                       )}
                     >
                       <div className={cn("min-w-0 truncate", aside && "flex items-center gap-3")}>
-                        {column.id === "name" ? (
+                        {openers.has(column.id) ? (
                           <button
                             type="button"
-                            aria-label={`Отвори детайлите за ${text}`}
-                            className="max-w-full truncate rounded-sm text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            aria-label={`Отвори детайлите за ${participantName || text}`}
+                            className={cn(
+                              "max-w-full truncate rounded-sm text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              aside && "flex items-center gap-3",
+                            )}
                             onClick={(event) => onOpen(row.id, event.currentTarget)}
                           >
-                            {text}
+                            {body}
                           </button>
-                        ) : aside ? (
-                          <>
-                            <span className="shrink-0">{aside}</span>
-                            <span className="min-w-0 truncate">{stacked}</span>
-                          </>
-                        ) : stacked}
+                        ) : body}
                       </div>
                     </div>
                   );

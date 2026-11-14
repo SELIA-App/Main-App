@@ -17,6 +17,7 @@ import {
   availableColumns,
   cellAside,
   cellLines,
+  detailsColumnIds,
   exportCell,
   exportColumnValue,
   formatColumnValue,
@@ -416,4 +417,11 @@ test('important columns are starred where columns are picked, and only there', (
   assert.equal(pickerLabel(byId.school), '★ Училище');
   assert.equal(pickerLabel(byId.email), 'Имейл');
   assert.equal(byId.school.label, 'Училище');
+});
+
+test('the code and name columns open the details, or the first column when none of them is shown', () => {
+  assert.deepEqual([...detailsColumnIds(['code', 'shortName', 'status', 'name'])], ['code', 'shortName', 'name']);
+  assert.deepEqual([...detailsColumnIds(['school', 'shortName'])], ['shortName']);
+  assert.deepEqual([...detailsColumnIds(['school', 'grade'])], ['school']);
+  assert.deepEqual([...detailsColumnIds([])], []);
 });

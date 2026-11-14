@@ -216,6 +216,18 @@ export const IMPORTANT_COLUMN_IDS: ReadonlySet<string> = new Set([
 export const pickerLabel = (column: ParticipantColumn) =>
   (IMPORTANT_COLUMN_IDS.has(column.id) ? `★ ${column.label}` : column.label);
 
+/** Columns whose cells open the participant's details. */
+export const DETAILS_COLUMN_IDS: ReadonlySet<string> = new Set(["code", "name", "shortName"]);
+
+/**
+ * The shown columns (in order) whose cells open a participant's details: those in
+ * {@link DETAILS_COLUMN_IDS}, or the first column when none of them is shown.
+ */
+export function detailsColumnIds(shown: readonly string[]): ReadonlySet<string> {
+  const usual = shown.filter((id) => DETAILS_COLUMN_IDS.has(id));
+  return new Set(usual.length ? usual : shown.slice(0, 1));
+}
+
 export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({ id: "code", individual: true, label: "Код", groups: BASICS, size: 90, value: (row) => row.basics.code }),
   text({ id: "name", individual: true, label: "Име", groups: BASICS, size: 240, value: (row) => row.basics.name }),
