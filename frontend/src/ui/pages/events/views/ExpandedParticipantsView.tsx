@@ -882,27 +882,31 @@ function FilterGroupEditor({
         )}
       </div>
       {group.items.length === 0 && <p className="text-sm text-muted-foreground">Няма условия.</p>}
-      {group.items.map((item, index) =>
-        isFilterGroup(item) ? (
-          <FilterGroupEditor
-            key={index}
-            group={item}
-            depth={depth + 1}
-            groups={groups}
-            available={available}
-            onChange={(next) => setItem(index, next)}
-            onRemove={() => removeItem(index)}
-          />
-        ) : (
-          <ConditionEditor
-            key={index}
-            condition={item}
-            groups={groups}
-            available={available}
-            onChange={(next) => setItem(index, next)}
-            onRemove={() => removeItem(index)}
-          />
-        ),
+      {group.items.length > 0 && (
+        <div className="divide-y">
+          {group.items.map((item, index) => (
+            <div key={index} className="py-2 first:pt-0 last:pb-0">
+              {isFilterGroup(item) ? (
+                <FilterGroupEditor
+                  group={item}
+                  depth={depth + 1}
+                  groups={groups}
+                  available={available}
+                  onChange={(next) => setItem(index, next)}
+                  onRemove={() => removeItem(index)}
+                />
+              ) : (
+                <ConditionEditor
+                  condition={item}
+                  groups={groups}
+                  available={available}
+                  onChange={(next) => setItem(index, next)}
+                  onRemove={() => removeItem(index)}
+                />
+              )}
+            </div>
+          ))}
+        </div>
       )}
       <div className="flex gap-2">
         <Button
