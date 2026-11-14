@@ -8,7 +8,13 @@ import {
   setColumnShown,
 } from '../src/ui/lib/expandedParticipantTable.ts';
 import { availableColumns } from '../src/ui/lib/participantColumns.ts';
-import { describeFilterNode } from '../src/ui/lib/participantFilters.ts';
+import {
+  QUICK_FILTERS,
+  availableQuickFilters,
+  describeFilterNode,
+  hasQuickFilter,
+  toggleQuickFilter,
+} from '../src/ui/lib/participantFilters.ts';
 import {
   GROUPS,
   PARTICIPANTS_PATH,
@@ -250,4 +256,24 @@ test('active conditions read as short phrases', () => {
     describeFilterNode(where('birthdate', 'between', { from: '2013-01-01' }), available),
     'Дата на раждане е в границите от 01.01.2013',
   );
+});
+
+test('a quick filter adds its condition beside the others and removes only its own', () => {
+  const arrived = QUICK_FILTERS.find((quick) => quick.id === 'arrived');
+  const grade = where('grade', 'notEmpty');
+
+  const added = toggleQuickFilter(and(ACTIVE, grade), arrived);
+  assert.deepEqual(added, and(ACTIVE, grade, where('arrived', 'isTrue')));
+  assert.equal(hasQuickFilter(added, arrived), true);
+  assert.deepEqual(codes({ withCancelled: true, filters: added }), ['A01']);
+  assert.deepEqual(toggleQuickFilter(added, arrived), and(ACTIVE, grade));
+
+  // Under „Поне едно условие“ the others keep together and the quick filter narrows them.
+  const either = or(grade, where('role', 'anyOf', ['teacher']));
+  assert.deepEqual(toggleQuickFilter(either, arrived), and(either, where('arrived', 'isTrue')));
+  assert.deepEqual(toggleQuickFilter(and(), arrived), and(where('arrived', 'isTrue')));
+
+  // Offered only to those who may filter by the field.
+  assert.deepEqual(availableQuickFilters(availableColumns(GROUPS.organizer)).map((quick) => quick.id), ['arrived']);
+  assert.deepEqual(availableQuickFilters(availableColumns(GROUPS.logistics)), []);
 });

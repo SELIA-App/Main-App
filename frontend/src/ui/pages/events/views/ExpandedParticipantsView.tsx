@@ -72,12 +72,15 @@ import {
   MAX_FILTER_DEPTH,
   MAX_SEARCH_LENGTH,
   OPERATOR_LABELS,
+  availableQuickFilters,
   countConditions,
   defaultCondition,
   emptyFilter,
+  hasQuickFilter,
   isCompleteCondition,
   isFilterGroup,
   pruneFilter,
+  toggleQuickFilter,
   type FilterCondition,
   type FilterGroup,
   type FilterNode,
@@ -776,6 +779,14 @@ function FilterEditor({
     else apply();
     setOpen(next);
   };
+  const quickFilters = availableQuickFilters(available);
+  // A quick filter applies at once, with whatever else the draft holds.
+  const toggleQuick = (quick: (typeof quickFilters)[number]) => {
+    const next = toggleQuickFilter(draft, quick);
+    setDraft(next);
+    const pruned = pruneFilter(next, available);
+    if (JSON.stringify(pruned) !== JSON.stringify(filter)) onApply(pruned);
+  };
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -787,6 +798,30 @@ function FilterEditor({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex max-h-[75vh] w-[min(44rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto">
+        {quickFilters.length > 0 && (
+          <div role="group" aria-label="Бързи филтри" className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Бързи филтри:</span>
+            {quickFilters.map((quick) => {
+              const active = hasQuickFilter(draft, quick);
+              return (
+                <button
+                  key={quick.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleQuick(quick)}
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-primary bg-primary/10 text-primary ring-1 ring-primary/30"
+                      : "border-border/60 bg-card text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground",
+                  )}
+                >
+                  {quick.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">
           Условията могат да се отнасят и за полета, които не са показани в таблицата.
         </p>

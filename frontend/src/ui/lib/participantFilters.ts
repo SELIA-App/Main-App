@@ -105,6 +105,43 @@ export function isCompleteCondition(condition: FilterCondition, column: Particip
     valueIsValid(column!, condition.op, condition.value);
 }
 
+/** A one-click condition offered above the filter editor. */
+export interface QuickFilter {
+  id: string;
+  label: string;
+  condition: FilterCondition;
+}
+
+export const QUICK_FILTERS: readonly QuickFilter[] = [
+  { id: "arrived", label: "Дошли на място", condition: { field: "arrived", op: "isTrue" } },
+];
+
+/** The quick filters whose field the viewer may filter by. */
+export function availableQuickFilters(available: readonly ParticipantColumn[]): QuickFilter[] {
+  return QUICK_FILTERS.filter((quick) => available.some((column) => column.id === quick.condition.field));
+}
+
+const sameCondition = (node: FilterNode, condition: FilterCondition) =>
+  !isFilterGroup(node) && JSON.stringify(node) === JSON.stringify(condition);
+
+/** Whether `group` requires the quick filter's condition, as toggling it on leaves it. */
+export function hasQuickFilter(group: FilterGroup, quick: QuickFilter): boolean {
+  return group.join === "and" && group.items.some((item) => sameCondition(item, quick.condition));
+}
+
+/**
+ * Adds the quick filter's condition beside the others, or removes it. Under an
+ * OR group the existing conditions move into a group of their own, so the
+ * quick filter narrows them rather than widening them.
+ */
+export function toggleQuickFilter(group: FilterGroup, quick: QuickFilter): FilterGroup {
+  if (hasQuickFilter(group, quick)) {
+    return { ...group, items: group.items.filter((item) => !sameCondition(item, quick.condition)) };
+  }
+  const kept = group.join === "and" ? group.items : group.items.length ? [group] : [];
+  return { join: "and", items: [...kept, { ...quick.condition }] };
+}
+
 /** Drops incomplete conditions and groups left empty; what the URL keeps of an edited filter. */
 export function pruneFilter(group: FilterGroup, available: readonly ParticipantColumn[]): FilterGroup {
   const byId = new Map(available.map((column) => [column.id, column]));
