@@ -102,7 +102,7 @@ test('shown, reordered and resized columns round-trip through the URL, refresh a
   await changeSettings(router, organizer, (settings) => moveColumn(setColumnShown(settings, 'category', false), 'email', -7));
   await changeSettings(router, organizer, (settings) => setColumnWidths(settings, { ...settings.widths, shortName: 320, email: 5000 }));
 
-  const expected = ['Код', 'Имена със съкратено бащино', 'Имейл', 'Статус', 'Роля и клас', 'Група по клас', 'Училище', 'Населено място', 'Транспорт', 'Настаняване'];
+  const expected = ['Код', 'Имена със съкратено бащино', 'Имейл', 'Статус', 'Роля и клас', 'Група по клас', 'Училище', 'Населено място на училището', 'Транспорт', 'Настаняване'];
   const table = shown(router);
   assert.deepEqual(table.headers, expected);
   assert.equal(table.widths.shortName, 320);
@@ -246,7 +246,7 @@ test('transport and accommodation cells add the route, answers, hotel and room o
 
 test('prepared views group own transport and own accommodation last', () => {
   const byTransport = renderExpandedTable(EXPANDED_TABLE_VIEWS.find((view) => view.id === 'transport').config, organizer);
-  assert.deepEqual(byTransport.headers, ['Код', 'Име', 'Роля и клас', 'Населено място', 'Транспорт']);
+  assert.deepEqual(byTransport.headers, ['Код', 'Име', 'Роля и клас', 'Населено място на училището', 'Транспорт']);
   assert.deepEqual(byTransport.lines.filter((line) => line.startsWith('-')), [
     '- Транспорт: Организиран — от София · 2',
     '- Транспорт: Организиран — от Пловдив · 1',
@@ -416,6 +416,11 @@ test('important columns are starred where columns are picked, and only there', (
   for (const id of IMPORTANT_COLUMN_IDS) assert.ok(byId[id], `${id} is a column`);
   assert.equal(pickerLabel(byId.school), '★ Училище');
   assert.equal(pickerLabel(byId.email), 'Имейл');
+  assert.deepEqual(
+    PARTICIPANT_COLUMNS.filter((column) => IMPORTANT_COLUMN_IDS.has(column.id)).map((column) => column.label).sort(),
+    ['Дошъл на място', 'Име', 'Категория', 'Категории (всички)', 'Имена със съкратено бащино', 'Код', 'Клас', 'Населено място на участника', 'Придружител',
+      'Роля и клас', 'Телефон', 'Училище', 'Ще присъства'].sort(),
+  );
   assert.equal(byId.school.label, 'Училище');
 });
 

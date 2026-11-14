@@ -208,8 +208,8 @@ const STATUS_OPTIONS = {
  * picked. Fixed here, the same for everyone.
  */
 export const IMPORTANT_COLUMN_IDS: ReadonlySet<string> = new Set([
-  "code", "name", "shortName", "status", "roleGrade", "category", "allCategories", "grade", "school",
-  "participantSettlement", "transport", "accommodation", "phone", "companion",
+  "code", "name", "shortName", "roleGrade", "category", "school", "participantSettlement", "allCategories", "grade", "phone", "companion",
+  "willAttend", "arrived",
 ]);
 
 /** A column's name in the lists that pick it, starred when it is important. */
@@ -279,7 +279,7 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     },
   }),
   text({
-    id: "settlement", label: "Населено място", groups: BASICS, size: 150, groupable: true,
+    id: "settlement", label: "Населено място на училището", groups: BASICS, size: 150, groupable: true,
     value: (row) => row.basics.school?.settlement ?? row.basics.settlement,
   }),
   text({
