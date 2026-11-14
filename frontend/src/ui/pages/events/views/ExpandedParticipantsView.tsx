@@ -203,7 +203,7 @@ export function ExpandedParticipantsView({
 }) {
   useCollapsedSidebar();
   const [openedId, setOpenedId] = useState<string | null>(null);
-  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const groups = list?.groups;
   const available = useMemo(() => availableColumns(groups ?? []), [groups]);
   const { settings, notices } = useMemo(
@@ -1202,7 +1202,7 @@ function ParticipantGrid({
   settings: ExpandedTableSettings;
   context: ParticipantColumnContext;
   onChange: (settings: ExpandedTableSettings) => void;
-  onOpen: (id: string, opener: HTMLButtonElement) => void;
+  onOpen: (id: string, opener: HTMLElement) => void;
 }) {
   const table = useReactTable({
     ...options,
@@ -1517,17 +1517,29 @@ function ParticipantGrid({
                     >
                       <div className={cn("min-w-0 truncate", aside && "flex items-center gap-3")}>
                         {openers.has(column.id) ? (
-                          <button
-                            type="button"
+                          // A span, not a <button>: browsers do not let a text selection start
+                          // inside a button, so the name and the cells beside it could not be copied.
+                          <span
+                            role="button"
+                            tabIndex={0}
                             aria-label={`Отвори детайлите за ${participantName || text}`}
                             className={cn(
-                              "max-w-full truncate rounded-sm text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "block max-w-full cursor-pointer select-text truncate rounded-sm text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               aside && "flex items-center gap-3",
                             )}
-                            onClick={(event) => onOpen(row.id, event.currentTarget)}
+                            onClick={(event) => {
+                              // Selecting text by dragging over the cell must not open the details.
+                              if (window.getSelection()?.toString()) return;
+                              onOpen(row.id, event.currentTarget);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Enter" && event.key !== " ") return;
+                              event.preventDefault();
+                              onOpen(row.id, event.currentTarget);
+                            }}
                           >
                             {body}
-                          </button>
+                          </span>
                         ) : body}
                       </div>
                     </div>
