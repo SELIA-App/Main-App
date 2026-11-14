@@ -131,8 +131,8 @@ describe("fieldGroupsFor", () => {
     ["accommodation:arrivals", ["basics", "travel", "accommodation", "personal"]],
     ["logistics:admin", ["basics", "travel"]],
     ["logistics:boarding", ["basics", "travel"]],
-    ["scoring:admin", ["basics", "certificates", "turnIn"]],
-    ["scoring:coordinator", ["basics", "turnIn"]],
+    ["scoring:admin", ["basics", "certificates", "turnIn", "awards"]],
+    ["scoring:coordinator", ["basics", "turnIn", "awards"]],
     ["scoring:turn-in", ["basics", "turnIn"]],
     ["scoring:certificates", ["basics", "certificates"]],
     ["service:read-accommodation", ["basics", "travel", "accommodation"]],
@@ -247,6 +247,48 @@ describe("listParticipantsFn", () => {
     const { asEscort } = escortSetup();
     const { participants } = await asEscort("escort-1", ["accommodation:arrivals"]);
     expect(participants.map((p) => p.travel?.bus?.id)).toEqual(["b1", "b2"]);
+  });
+
+  test("the awards group names the guardian by kind and two names, nothing more", async () => {
+    const { dependencies } = makeAccommodationDeps({
+      registrations: [
+        registration({ id: "linked", guardianType: "teacher", guardianSubject: "teacher" }),
+        registration({
+          id: "typed",
+          guardianType: "other",
+          guardianName: "Петър Георгиев Петров",
+          guardianPhoneNumber: "0899111222",
+        }),
+        registration({ id: "parent", guardianType: "parent", parentName: "Мария Иванова" }),
+        registration({ id: "alone", guardianType: "standalone", guardianName: "Някой" }),
+      ],
+    });
+    const profiles = new Map([
+      ["teacher", profile("teacher", "Анна", { middleName: "Ив.", familyName: "Колева" })],
+    ]);
+    const { participants } = await listParticipantsFn(
+      { eventId: EVENT, scopes: ["scoring:coordinator"], subject: "staff", includeCancelled: false },
+      {
+        ...(setup() as object),
+        ...(dependencies as object),
+        participantDirectory: {
+          findById: async (id: string) => profiles.get(id) ?? null,
+          listByScope: async () => [],
+          ensureAllIds: async () => {},
+        },
+      } as never,
+    );
+    const guardians = Object.fromEntries(
+      participants.map((p) => [p.id, p.awards?.guardian]),
+    );
+    expect(guardians).toEqual({
+      linked: { type: "teacher", name: "Анна Колева" },
+      typed: { type: "other", name: "Петър Петров" },
+      parent: { type: "parent", name: "Мария Иванова" },
+      alone: null,
+    });
+    expect(JSON.stringify(participants)).not.toContain("0899111222");
+    expect((await list(["scoring:turn-in"])).participants[0]!.awards).toBeUndefined();
   });
 
   test("Basics carry the three names with the father's name as an initial", async () => {

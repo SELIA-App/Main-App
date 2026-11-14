@@ -165,6 +165,7 @@ columns it shows — no field is sent just to be searchable.
 | Personal | e-mail, birthdate, gender, diet, t-shirt, guardian phone, region, parent from the form, who pays + invoice details | `accommodation:*`, `events:admin` (as legacy "Преглед" for hotel/registrar) |
 | Certificates | the two certificate flags, rank, laureate, attended | `scoring:certificates`, `scoring:admin`, `events:admin` |
 | Turn-in | turned in at, attended | `scoring:turn-in`, `scoring:coordinator`, `scoring:admin` |
+| Awards | the guardian's kind (teacher / parent / other, none when travelling alone) and given + family name — no phone | `scoring:coordinator`, `scoring:admin` |
 | Admin | cancellation (who/when/why), created/updated | `events:admin` |
 
 Rows: active registrations by default; cancelled ones only with an explicit

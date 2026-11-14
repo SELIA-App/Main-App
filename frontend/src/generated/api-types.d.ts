@@ -5141,7 +5141,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                 };
             };
             output: {
-                groups: ("personal" | "accommodation" | "basics" | "travel" | "certificates" | "turnIn" | "admin")[];
+                groups: ("personal" | "accommodation" | "basics" | "travel" | "certificates" | "turnIn" | "awards" | "admin")[];
                 participants: {
                     id: string;
                     basics: {
@@ -5311,6 +5311,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             categoryLabelName: string | null;
                             turnedInAt: string | null;
                         }[];
+                    } | undefined;
+                    awards?: {
+                        guardian: {
+                            type: "teacher" | "parent" | "other";
+                            name: string;
+                        } | null;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;
@@ -5494,6 +5500,12 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             categoryLabelName: string | null;
                             turnedInAt: string | null;
                         }[];
+                    } | undefined;
+                    awards?: {
+                        guardian: {
+                            type: "teacher" | "parent" | "other";
+                            name: string;
+                        } | null;
                     } | undefined;
                     admin?: {
                         logtoSubject: string;

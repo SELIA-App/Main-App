@@ -34,6 +34,7 @@ export const FIELD_GROUPS = [
   "personal",
   "certificates",
   "turnIn",
+  "awards",
   "admin",
 ] as const;
 
@@ -63,6 +64,7 @@ const GROUP_PERMISSIONS: Record<Exclude<FieldGroup, "basics">, Permission[]> = {
   personal: [...ACCOMMODATION_DESKS, "events:admin"],
   certificates: ["scoring:certificates", "scoring:admin", "events:admin"],
   turnIn: ["scoring:turn-in", "scoring:coordinator", "scoring:admin"],
+  awards: ["scoring:coordinator", "scoring:admin"],
   admin: ["events:admin"],
 };
 
@@ -271,6 +273,21 @@ export const participantTurnInSchema = z.object({
   participations: z.array(turnInParticipationSchema),
 });
 
+/**
+ * What the awards read out besides the participant: who accompanies them, by
+ * the kind of guardian chosen in the registration (never „Самостоятелно“) and
+ * two names only — no phone or other personal data.
+ */
+export const participantAwardsSchema = z.object({
+  guardian: z
+    .object({
+      type: guardianTypeSchema.exclude(["standalone"]),
+      /** Given and family name. */
+      name: z.string(),
+    })
+    .nullable(),
+});
+
 export const participantAdminSchema = z.object({
   logtoSubject: z.string(),
   attended: z.boolean(),
@@ -295,6 +312,7 @@ export const participantRowSchema = z.object({
   personal: participantPersonalSchema.optional(),
   certificates: participantCertificatesSchema.optional(),
   turnIn: participantTurnInSchema.optional(),
+  awards: participantAwardsSchema.optional(),
   admin: participantAdminSchema.optional(),
 });
 export type ParticipantRow = z.infer<typeof participantRowSchema>;

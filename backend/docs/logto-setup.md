@@ -149,6 +149,7 @@ additional categories by name, status) plus the union of the groups the caller's
 | Personal (e-mail, birthdate, gender, diet, t-shirt, guardian phone, region, parent from the form, who pays + invoice, teacher subject) | `events:admin`, `accommodation:*` |
 | Certificates (the written mark per participation, server-side rank and laureate per participation, attendance) | `events:admin`, `scoring:admin`, `scoring:certificates` |
 | Turn-in (turned in at) | `scoring:admin`, `scoring:coordinator`, `scoring:turn-in` |
+| Awards (the guardian's kind and two names, for the first places at Награждаване; no phone) | `scoring:admin`, `scoring:coordinator` |
 | Admin (cancellation, timestamps) | `events:admin` |
 
 Holding none of these permissions → 403 (e.g. `scoring:jury`, `system:admin`).

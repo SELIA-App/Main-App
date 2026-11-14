@@ -425,6 +425,7 @@ export const FIELD_GROUP_LABELS: Record<FieldGroup, string> = {
   personal: "Лични данни",
   certificates: "Сертификати",
   turnIn: "Предаване на работа",
+  awards: "Награждаване",
   admin: "Регистрация",
 };
 

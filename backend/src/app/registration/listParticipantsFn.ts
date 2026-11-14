@@ -294,6 +294,9 @@ export async function listParticipantsFn(
         participations: turnInParticipationsOf(registration, groupNames, chosenLabels),
       };
     }
+    if (has("awards")) {
+      row.awards = { guardian: awardsGuardianOf(registration, guardianProfile) };
+    }
     if (has("admin")) {
       const canceller =
         registration.status === "cancelled_by_admin" &&
@@ -376,6 +379,37 @@ async function escortedPassengers(
 function withoutTravel(row: ParticipantRow): ParticipantRow {
   const { travel: _travel, ...rest } = row;
   return rest;
+}
+
+/** The first and last word of a typed name („Иван Петров Иванов“ → „Иван Иванов“). */
+function twoNames(name: string | null | undefined): string | null {
+  const words = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+  if (words.length === 0) return null;
+  return words.length === 1 ? words[0]! : `${words[0]} ${words.at(-1)}`;
+}
+
+/**
+ * Who accompanies a participant, for the awards: the guardian's account when
+ * linked (given and family name), otherwise the name typed in the
+ * registration (for a parent, the parent from the form). None when the
+ * participant travels alone or no name is known.
+ */
+function awardsGuardianOf(
+  registration: Registration,
+  guardianProfile: ParticipantProfile | null,
+): NonNullable<ParticipantRow["awards"]>["guardian"] {
+  const type = registration.guardianType;
+  if (!type || type === "standalone") return null;
+  const fromProfile = guardianProfile
+    ? [guardianProfile.givenName?.trim(), guardianProfile.familyName?.trim()]
+        .filter(Boolean)
+        .join(" ") || twoNames(guardianProfile.name)
+    : null;
+  const name =
+    fromProfile ||
+    twoNames(registration.guardianName) ||
+    (type === "parent" ? twoNames(registration.parentName) : null);
+  return name ? { type, name } : null;
 }
 
 /** Subjects on the event's team or with a jury assignment in it. */

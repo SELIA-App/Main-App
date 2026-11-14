@@ -26,6 +26,7 @@ export type FieldGroup =
   | "personal"
   | "certificates"
   | "turnIn"
+  | "awards"
   | "admin";
 
 /** One participation as the turn-in desk sees it (`turnInParticipationSchema`). */
@@ -148,6 +149,11 @@ export interface ParticipantRowDto {
     participantGroup: { id: string; name: string } | null;
     /** Every participation, the main one first, each turned in and grouped on its own. */
     participations: TurnInParticipationDto[];
+  };
+  /** For the awards: who accompanies the participant, two names only. */
+  awards?: {
+    /** None when the participant travels alone („Самостоятелно“) or no name is known. */
+    guardian: { type: Exclude<GuardianType, "standalone">; name: string } | null;
   };
   admin?: {
     logtoSubject: string;
