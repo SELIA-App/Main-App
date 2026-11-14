@@ -38,9 +38,12 @@ export function useLiveHighlight() {
     rerender((n) => n + 1);
     const timer = setTimeout(() => {
       timers.current.delete(timer);
-      const now = Date.now();
       for (const id of ids) {
-        if ((until.current.get(id) ?? 0) <= now) {
+        // Ends unless highlighted again since. Compared by this highlight's
+        // own end, not the clock: a timer may fire a millisecond before
+        // `Date.now()` reaches it, which used to leave the row kept on screen
+        // (past its filters) for good.
+        if (until.current.get(id) === end) {
           until.current.delete(id);
           keptIds.current.delete(id);
         }
