@@ -20,6 +20,8 @@ import {
   exportCell,
   exportColumnValue,
   formatColumnValue,
+  IMPORTANT_COLUMN_IDS,
+  pickerLabel,
 } from '../src/ui/lib/participantColumns.ts';
 import {
   GROUPS,
@@ -382,4 +384,12 @@ test('the additional categories column lists them all and needs only the basics'
   assert.equal(column.value(withExtra, context), 'Анекдот, Рецитал');
   assert.equal(column.value(base, context), null);
   assert.ok(availableColumns(GROUPS.logistics).some((c) => c.id === 'additionalCategories'));
+});
+
+test('important columns are starred where columns are picked, and only there', () => {
+  const byId = Object.fromEntries(PARTICIPANT_COLUMNS.map((column) => [column.id, column]));
+  for (const id of IMPORTANT_COLUMN_IDS) assert.ok(byId[id], `${id} is a column`);
+  assert.equal(pickerLabel(byId.school), '★ Училище');
+  assert.equal(pickerLabel(byId.email), 'Имейл');
+  assert.equal(byId.school.label, 'Училище');
 });

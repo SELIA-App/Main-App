@@ -63,6 +63,7 @@ import {
   cellLines,
   fieldGroupOf,
   formatColumnValue,
+  pickerLabel,
   type FilterOperator,
   type ParticipantColumn,
   type ParticipantColumnContext,
@@ -472,7 +473,7 @@ function FieldSelect({
       {headings.map((group) => (
         <optgroup key={group} label={FIELD_GROUP_LABELS[group]}>
           {columns.filter((column) => fieldGroupOf(column, groups) === group).map((column) => (
-            <option key={column.id} value={column.id}>{column.label}</option>
+            <option key={column.id} value={column.id}>{pickerLabel(column)}</option>
           ))}
         </optgroup>
       ))}
@@ -1090,7 +1091,7 @@ function HighlightPicker({
                 onCheckedChange={(checked) =>
                   onChange({ ...settings, compared: { ...settings.compared, [column.id]: checked === true } })}
               />
-              {column.label}
+              {pickerLabel(column)}
             </label>
           ))}
         </fieldset>
@@ -1540,7 +1541,7 @@ function ColumnPicker({
                     disabled={settings.columns.length === 1}
                     onCheckedChange={() => onChange(setColumnShown(settings, id, false))}
                   />
-                  <label htmlFor={`column-${id}`} title={column.label} className="line-clamp-2 min-w-0 flex-1 break-words text-sm leading-snug">{column.label}</label>
+                  <label htmlFor={`column-${id}`} title={column.label} className="line-clamp-2 min-w-0 flex-1 break-words text-sm leading-snug">{pickerLabel(column)}</label>
                   <Button
                     type="button"
                     variant="ghost"
@@ -1581,7 +1582,7 @@ function ColumnPicker({
                     checked={false}
                     onCheckedChange={() => onChange(setColumnShown(settings, column.id, true))}
                   />
-                  <label htmlFor={`column-${column.id}`} title={column.label} className="line-clamp-2 min-w-0 flex-1 break-words text-sm leading-snug">{column.label}</label>
+                  <label htmlFor={`column-${column.id}`} title={column.label} className="line-clamp-2 min-w-0 flex-1 break-words text-sm leading-snug">{pickerLabel(column)}</label>
                 </li>
               ))}
             </ul>

@@ -203,6 +203,19 @@ const STATUS_OPTIONS = {
   cancelled_by_admin: REGISTRATION_STATUS_LABELS.cancelled_by_admin,
 };
 
+/**
+ * The columns staff reach for most, marked with a star wherever a column is
+ * picked. Fixed here, the same for everyone.
+ */
+export const IMPORTANT_COLUMN_IDS: ReadonlySet<string> = new Set([
+  "code", "name", "shortName", "status", "roleGrade", "category", "allCategories", "grade", "school",
+  "participantSettlement", "transport", "accommodation", "phone", "companion",
+]);
+
+/** A column's name in the lists that pick it, starred when it is important. */
+export const pickerLabel = (column: ParticipantColumn) =>
+  (IMPORTANT_COLUMN_IDS.has(column.id) ? `★ ${column.label}` : column.label);
+
 export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
   text({ id: "code", individual: true, label: "Код", groups: BASICS, size: 90, value: (row) => row.basics.code }),
   text({ id: "name", individual: true, label: "Име", groups: BASICS, size: 240, value: (row) => row.basics.name }),
