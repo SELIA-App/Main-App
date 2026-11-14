@@ -10,7 +10,6 @@ import {
   participationRoleSchema,
   registrationResponseSchema,
   registrationCompletionSchema,
-  registrationStatusSchema,
   substitutionNewcomerSchema,
   substitutionPlaceSchema,
 } from "../../core";
@@ -558,43 +557,6 @@ export const copyScoringConfigResultSchema = z.object({
 export const copyEventHotelsResultSchema = z.object({
   hotels: z.number().int().nonnegative(),
   rooms: z.number().int().nonnegative(),
-});
-
-/** Participant export column schema */
-export const exportColumnSchema = z.object({
-  id: z.string(),
-  label: z.string(),
-  group: z.string(),
-  groupLabel: z.string(),
-  defaultSelected: z.boolean(),
-});
-
-/** Participant export preset schema */
-export const exportPresetSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string(),
-  columns: z.array(z.string()),
-});
-
-/** Export schema definition response */
-export const exportSchemaResponseSchema = z.object({
-  columns: z.array(exportColumnSchema),
-  presets: z.array(exportPresetSchema),
-});
-
-/** Export participants request body */
-export const exportParticipantsBodySchema = z.object({
-  columns: z.array(z.string().min(1)).optional(),
-  filters: z
-    .object({
-      roles: z.array(participationRoleSchema).optional(),
-      status: z.array(registrationStatusSchema).optional(),
-      attended: z.boolean().optional(),
-      categoryId: z.uuid().optional(),
-      subcategoryId: z.uuid().optional(),
-    })
-    .optional(),
 });
 
 /** Substitute participant body schema (ADR 0011). */

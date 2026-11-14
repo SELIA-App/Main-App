@@ -502,12 +502,7 @@ export function ParticipantsPage() {
           }
           onClearFilter={() => updateSearch({ filter: undefined })}
           onExpand={() => setExpanded(true)}
-          onExport={() =>
-            navigate({
-              to: "/events/$eventSlug/export",
-              params: { eventSlug },
-            })
-          }
+          onExport={() => setExpanded(true)}
           onAddParticipant={() =>
             navigate({
               to: "/events/$eventSlug/add-participant",

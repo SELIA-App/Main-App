@@ -92,6 +92,8 @@ const scheduleEntry = param("scheduleEntry", "entryId");
 export const RETIRED_AUDIT_ROUTES: ReadonlySet<string> = new Set([
   // A juror's turn-in from the scoring board; jurors no longer mark turn-in.
   "POST /registrations/:registrationId/scoring/turn-in",
+  // The participant export page; the expanded participant table exports now.
+  "POST /events/:eventId/export/participants",
 ]);
 
 export const AUDIT_ACTIONS: Record<string, AuditAction> = {

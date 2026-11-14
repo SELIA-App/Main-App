@@ -30,6 +30,7 @@ import { WorkDeclarationsPage } from "./pages/system/WorkDeclarationsPage";
 import { EventOverviewPage } from "./pages/events/EventOverviewPage";
 import { ParticipantsPage } from "./pages/events/ParticipantsPage";
 import { validateParticipantsSearch } from "./lib/participantsSearch";
+import { openExpandedTable } from "./lib/expandedParticipantTable";
 import { validateAssignmentSearch } from "./lib/assignmentSearch";
 import { EventHistoryPage } from "./pages/events/EventHistoryPage";
 import { EventCategoriesPage } from "./pages/events/EventCategoriesPage";
@@ -43,7 +44,6 @@ import { SetupPage } from "./pages/scoring/SetupPage";
 import { TurnInPage } from "./pages/scoring/TurnInPage";
 import { EventSettingsPage } from "./pages/events/EventSettingsPage";
 import { EventTransportPage } from "./pages/events/EventTransportPage";
-import { EventExportsPage } from "./pages/events/EventExportsPage";
 import { EventStatisticsPage } from "./pages/events/EventStatisticsPage";
 import { EventTeamPage } from "./pages/events/EventTeamPage";
 import { ScoringBoardPage } from "./pages/scoring/ScoringBoardPage";
@@ -482,10 +482,19 @@ const eventStatisticsRoute = createRoute({
   component: EventStatisticsPage,
 });
 
+// The export page gave way to the expanded participant table, which exports
+// what it shows; old links open that table.
 const eventExportsRoute = createRoute({
   getParentRoute: () => eventScopeRoute,
   path: "export",
-  component: EventExportsPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: "/events/$eventSlug/participants",
+      params: { eventSlug: params.eventSlug },
+      search: openExpandedTable({}),
+      replace: true,
+    });
+  },
 });
 
 const eventHistoryRoute = createRoute({

@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { DomainError } from "../../../core";
-import { ExportEventNotFoundError } from "../../registration/exportParticipantsFn";
+import { ExportEventNotFoundError } from "../exportEventNotFoundError";
 import { fillProtocolTemplate, type FillScope } from "./fillTemplate";
 import {
   createProtocolDataSource,

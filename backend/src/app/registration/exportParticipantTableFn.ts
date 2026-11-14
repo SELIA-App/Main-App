@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import type { EventRepository, ParticipantTableReport } from "../../core";
-import { ExportEventNotFoundError } from "./exportParticipantsFn";
+import { ExportEventNotFoundError } from "../export/exportEventNotFoundError";
 
 export interface ExportParticipantTablePayload {
   eventId: string;

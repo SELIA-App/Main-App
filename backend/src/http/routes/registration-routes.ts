@@ -41,16 +41,8 @@ import {
   type GuardianType,
   type ParticipationRole,
 } from "../../core";
-import { exportParticipantsFn } from "../../app/registration/exportParticipantsFn";
 import { exportParticipantTableFn } from "../../app/registration/exportParticipantTableFn";
-import { COLUMN_GROUP_LABELS } from "../../app/export/export-definition";
 import {
-  participantExportColumns,
-  PARTICIPANT_EXPORT_PRESETS,
-} from "../../app/export/participant-export-definition";
-import {
-  exportParticipantsBodySchema,
-  exportSchemaResponseSchema,
   mainCategoryChangeConflictSchema,
   patchProfileFieldsSchema,
 } from "../openapi/schemas";
@@ -637,96 +629,6 @@ export function registrationRoutes(dependencies: ServerDependencies) {
               dependencies,
             ),
           ),
-      )
-
-      // Admin: participant export schema & presets metadata
-      .get(
-        "/events/:eventId/export/participants/schema",
-        describeRoute({
-          tags: [Tags.registrations],
-          summary: "Get participant export columns and presets",
-          description:
-            "Returns available columns with groups and built-in presets. " +
-            "Requires `events:admin`.",
-          security: bearer,
-          parameters: [pathParam("eventId", "Event id.")],
-          responses: {
-            200: envelope(
-              "Export schema",
-              "schema",
-              exportSchemaResponseSchema,
-            ),
-            401: errors[401](),
-            403: errors[403](),
-          },
-        }),
-        requireScopes("events:admin"),
-        async (c) => {
-          const columns = participantExportColumns.map((col) => ({
-            id: col.id,
-            label: col.label,
-            group: col.group,
-            groupLabel: COLUMN_GROUP_LABELS[col.group] ?? col.group,
-            defaultSelected: col.defaultSelected !== false,
-          }));
-
-          return c.json({
-            schema: {
-              columns,
-              presets: PARTICIPANT_EXPORT_PRESETS,
-            },
-          });
-        },
-      )
-
-      // Admin: export event participants to Excel (.xlsx)
-      .post(
-        "/events/:eventId/export/participants",
-        describeRoute({
-          tags: [Tags.registrations],
-          summary: "Export event participants to Excel (.xlsx)",
-          description:
-            "Generates an Excel workbook of event participants with custom columns and filters. " +
-            "Requires `events:admin`.",
-          security: bearer,
-          parameters: [pathParam("eventId", "Event id.")],
-          responses: {
-            200: binaryResponse(
-              "Excel workbook stream",
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ),
-            400: errors[400](),
-            401: errors[401](),
-            403: errors[403](),
-            404: errors[404]("Event"),
-          },
-        }),
-        requireScopes("events:admin"),
-        validateJson(
-          exportParticipantsBodySchema,
-          "Невалидни настройки за експорт",
-        ),
-        async (c) => {
-          const body = c.req.valid("json");
-          const result = await exportParticipantsFn(
-            {
-              eventId: c.req.param("eventId"),
-              columns: body.columns,
-              filters: body.filters,
-            },
-            dependencies,
-          );
-
-          c.header(
-            "Content-Type",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          );
-          c.header(
-            "Content-Disposition",
-            `attachment; filename="${result.filename}"`,
-          );
-          return c.body(result.buffer as any, 200);
-        },
       )
 
       // The expanded participant table as configured, to Excel (.xlsx)

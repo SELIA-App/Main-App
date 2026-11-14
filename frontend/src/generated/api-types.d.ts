@@ -2444,8 +2444,6 @@ type ScoringWindowState = "active" | "not_started" | "ended";
 /** Where a juror stands on a participant: nothing, a draft, or finished. */
 type ScoringState = "todo" | "draft" | "finished";
 
-type ColumnGroup = "identity" | "contact" | "academic" | "competition" | "preferences" | "guardian" | "billing" | "accommodation" | "logistics" | "status";
-
 interface ServerDependencies {
     serviceHost: ServiceHost;
     repositoryHost: RepositoryHost;
@@ -5520,59 +5518,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
             };
             outputFormat: "json";
             status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
-    "/events/:eventId/export/participants/schema": {
-        $get: {
-            input: {
-                param: {
-                    eventId: string;
-                };
-            };
-            output: {
-                schema: {
-                    columns: {
-                        id: string;
-                        label: string;
-                        group: ColumnGroup;
-                        groupLabel: string;
-                        defaultSelected: boolean;
-                    }[];
-                    presets: {
-                        id: string;
-                        name: string;
-                        description: string;
-                        columns: string[];
-                    }[];
-                };
-            };
-            outputFormat: "json";
-            status: hono_utils_http_status.ContentfulStatusCode;
-        };
-    };
-} & {
-    "/events/:eventId/export/participants": {
-        $post: {
-            input: {
-                json: {
-                    columns?: string[] | undefined;
-                    filters?: {
-                        roles?: ("student" | "teacher" | "director" | "parent" | "chaperone" | "driver")[] | undefined;
-                        status?: ("confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin")[] | undefined;
-                        attended?: boolean | undefined;
-                        categoryId?: string | undefined;
-                        subcategoryId?: string | undefined;
-                    } | undefined;
-                };
-            } & {
-                param: {
-                    eventId: string;
-                };
-            };
-            output: {};
-            outputFormat: "body";
-            status: 200;
         };
     };
 } & {

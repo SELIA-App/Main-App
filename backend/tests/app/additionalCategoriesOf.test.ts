@@ -1,9 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { additionalCategoriesOf } from "../../src/app/registration/listParticipantsFn";
-import {
-  participantExportColumns,
-  type ParticipantExportRow,
-} from "../../src/app/export/participant-export-definition";
 import { mainParticipationOf } from "../support/participations";
 
 const names = new Map([
@@ -39,12 +35,4 @@ describe("additionalCategoriesOf", () => {
     ).toEqual([]);
   });
 
-  test("the export column lists them all in one cell and is off by default", () => {
-    const column = participantExportColumns.find((c) => c.id === "additionalCategories")!;
-    expect(column.label).toBe("Допълнителни категории");
-    expect(column.defaultSelected).toBe(false);
-    const row = { additionalCategoryNames: ["Анекдот", "Рецитал"] } as ParticipantExportRow;
-    expect(column.getValue(row)).toBe("Анекдот, Рецитал");
-    expect(column.getValue({ additionalCategoryNames: [] } as unknown as ParticipantExportRow)).toBe("");
-  });
 });

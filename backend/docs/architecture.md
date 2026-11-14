@@ -96,8 +96,9 @@ The Events module of the SPA (`events:admin`; `events:delete` also enters it, fo
 danger zone on the settings page) is `/events` (the events list, create event)
 and `/events/:eventSlug/…`: overview, `participants` (with `add-participant`),
 `categories`, `transport` (the registration-form questions only; coaches live in
-Logistics), `statistics`, `export`, `history` and `settings`, with the shared
-event picker atop its side menu. The old `/admin` and `/admin/events/:slug/*`
+Logistics), `statistics`, `history` and `settings`, with the shared
+event picker atop its side menu. `export` only redirects to the expanded
+participant table (`participants?expanded={"v":2}`). The old `/admin` and `/admin/events/:slug/*`
 URLs only redirect: to `/events`, `/system`, `/scoring`, `/accommodation/:slug/hotels`
 (the event's hotel inventory, `accommodation:admin`) and `/accommodation/:slug/registry`
 (the former admission page, removed).
@@ -189,7 +190,7 @@ A person may compete in several categories; inside scoring a registration is
 always looked at through its participation in the category in question
 (`participationIn(registration, categoryId)` in `core/entities/participation.ts`),
 never through the main one (`mainParticipation` stays for display and logistics:
-the participant list's display fields, statistics, export, Registry). Scores stay
+the participant list's display fields, statistics, Registry). Scores stay
 keyed by registration and criterion; a criterion belongs to one category, so
 nothing mixes. Consequences:
 
@@ -431,8 +432,7 @@ and runs in a transaction because switching
 changes phone or e-mail or sets `attended`: arrival is recorded once, at the
 Registry (`participant_logistics.arrived_at`), and `attended` is derived from it
 wherever it is read (the participant's status track on `/me/registrations` and
-`GET /events/:eventId/registrations/me`, the participant list's admin group, the
-export column and `attended` filter). Migration `0025` backfills `arrived_at` for
+`GET /events/:eventId/registrations/me` and the participant list's admin group). Migration `0025` backfills `arrived_at` for
 every registration that had `attended = true` and no arrival (idempotent, never
 overwrites an arrival), then `0026` drops `registrations.attended`.
 
@@ -808,8 +808,8 @@ because removing deletes scores. The accommodation Участници desk, room
 and the coach screens never show it (`useParticipantSheets` option
 `additionalCategories`, off by default). A person's own registration (`participantRegistrationResponseSchema`)
 carries `additionalCategories: [{ id, name }]` for their detail page. The
-participant export has one optional column, `additionalCategories`, listing all
-names; they are not in the Registry, accommodation, coaches, badges or printed
+participant list carries them too, so the expanded participant table can show
+them; they are not in the Registry, accommodation, coaches, badges or printed
 lists.
 
 **Changing the main category.** Only `PATCH /registrations/:id` may decide about

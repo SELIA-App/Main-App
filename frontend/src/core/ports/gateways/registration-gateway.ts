@@ -60,39 +60,6 @@ export type AdminParticipantProfileUpdate = {
   gender?: "male" | "female";
 };
 
-export interface ExportColumnDto {
-  id: string;
-  label: string;
-  group: string;
-  groupLabel: string;
-  defaultSelected: boolean;
-}
-
-export interface ExportPresetDto {
-  id: string;
-  name: string;
-  description: string;
-  columns: string[];
-}
-
-export interface ExportSchemaDto {
-  columns: ExportColumnDto[];
-  presets: ExportPresetDto[];
-}
-
-export interface ExportParticipantsFilters {
-  roles?: RegistrationDto["participationRole"][];
-  status?: RegistrationDto["status"][];
-  attended?: boolean;
-  categoryId?: string;
-  subcategoryId?: string;
-}
-
-export interface ExportParticipantsInput {
-  columns?: string[];
-  filters?: ExportParticipantsFilters;
-}
-
 export interface RegistrationGateway {
   register(eventId: string, form: RegistrationForm): Promise<RegistrationWithAttendanceDto>;
   /** The one participant list, with the caller's field groups. */
@@ -132,11 +99,6 @@ export interface RegistrationGateway {
     status: RegistrationStatusUpdate,
   ): Promise<RegistrationDto>;
   adminUpdateProfile(id: string, input: AdminParticipantProfileUpdate): Promise<void>;
-  getExportSchema(eventId: string): Promise<ExportSchemaDto>;
-  exportParticipants(
-    eventId: string,
-    input: ExportParticipantsInput,
-  ): Promise<Blob>;
   /** The expanded participant table as an Excel workbook (the participant-list permissions). */
   exportParticipantTable(eventId: string, report: ParticipantTableReport): Promise<Blob>;
 }

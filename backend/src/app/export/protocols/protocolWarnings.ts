@@ -1,4 +1,4 @@
-import { ExportEventNotFoundError } from "../../registration/exportParticipantsFn";
+import { ExportEventNotFoundError } from "../exportEventNotFoundError";
 import {
   createProtocolDataSource,
   type ProtocolDataDependencies,
