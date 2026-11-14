@@ -40,6 +40,12 @@ const schoolLabel = (school: NonNullable<ParticipantRowDto["basics"]["school"]>)
  * „Допълнителни категории“: find a participant, listed under their school, and
  * add or remove the categories they take part in besides the main one.
  */
+/**
+ * The table ends at the window's bottom so only it scrolls, not the page; it
+ * keeps at least this height (a handful of rows) on very short windows.
+ */
+const TABLE_MIN_HEIGHT = 240;
+
 export function AdditionalCategoriesPage() {
   const isMobile = useIsMobile();
   const me = useMe();
@@ -211,6 +217,8 @@ export function AdditionalCategoriesPage() {
           primaryColumnId="name"
           groups={groups}
           emptyLabel="Няма участници по тези филтри."
+          fitToViewport
+          fitMinHeight={TABLE_MIN_HEIGHT}
         />
       )}
 

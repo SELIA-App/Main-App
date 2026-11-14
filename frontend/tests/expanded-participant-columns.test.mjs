@@ -296,7 +296,7 @@ test('the smart test and timer views list who has arrived', () => {
   assert.deepEqual(smart.codes, ['A01']);
   assert.deepEqual(smart.notices, []);
   const timer = view('timer');
-  assert.deepEqual(timer.headers, ['Код', 'Име']);
+  assert.deepEqual(timer.headers, ['Код', 'Име', 'Категории (всички)']);
   assert.deepEqual(timer.settings.sorting, [{ id: 'category', desc: false }, { id: 'name', desc: false }]);
   assert.deepEqual(timer.codes, ['A01']);
 });

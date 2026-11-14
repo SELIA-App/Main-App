@@ -197,7 +197,7 @@ export const EXPANDED_TABLE_VIEWS: readonly ExpandedTableView[] = [
     label: "Таймер",
     config: {
       v: EXPANDED_TABLE_VERSION,
-      columns: ["code", "name"],
+      columns: ["code", "name", "allCategories"],
       filters: arrivedFilter(),
       sorting: [{ id: "category" }, { id: "name" }],
     },
