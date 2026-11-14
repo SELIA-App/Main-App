@@ -216,6 +216,17 @@ export const IMPORTANT_COLUMN_IDS: ReadonlySet<string> = new Set([
 export const pickerLabel = (column: ParticipantColumn) =>
   (IMPORTANT_COLUMN_IDS.has(column.id) ? `★ ${column.label}` : column.label);
 
+/**
+ * A phone written with its country code but without the „+“ (`359888…`) gets
+ * the „+“. Local numbers (`0888…`), ones that already have it, and short or
+ * non-numeric values are shown as entered.
+ */
+export function internationalPhone(phone: string | null): string | null {
+  if (!phone) return phone;
+  const trimmed = phone.trim();
+  return /^[1-9][\d\s]*$/.test(trimmed) && trimmed.replace(/\s/g, "").length >= 10 ? `+${trimmed}` : phone;
+}
+
 /** Columns whose cells open the participant's details. */
 export const DETAILS_COLUMN_IDS: ReadonlySet<string> = new Set(["code", "name", "shortName"]);
 
@@ -288,7 +299,10 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row) => row.basics.settlement,
   }),
 
-  text({ id: "phone", individual: true, label: "Телефон", groups: TRAVEL, size: 150, value: (row) => row.travel?.phone ?? null }),
+  text({
+    id: "phone", individual: true, label: "Телефон", groups: TRAVEL, size: 150,
+    value: (row) => internationalPhone(row.travel?.phone ?? null),
+  }),
   text({ id: "guardian", label: "Придружител (профил)", groups: TRAVEL, value: (row) => row.travel?.guardian?.name ?? null }),
   choice({
     id: "transport", label: "Транспорт", groups: TRAVEL, size: 180, options: TRANSPORTATION_LABELS,

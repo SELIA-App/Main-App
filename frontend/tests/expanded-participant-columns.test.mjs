@@ -22,6 +22,7 @@ import {
   exportColumnValue,
   formatColumnValue,
   IMPORTANT_COLUMN_IDS,
+  internationalPhone,
   pickerLabel,
 } from '../src/ui/lib/participantColumns.ts';
 import {
@@ -429,4 +430,16 @@ test('the code and name columns open the details, or the first column when none 
   assert.deepEqual([...detailsColumnIds(['school', 'shortName'])], ['shortName']);
   assert.deepEqual([...detailsColumnIds(['school', 'grade'])], ['school']);
   assert.deepEqual([...detailsColumnIds([])], []);
+});
+
+test('a phone with its country code but no plus gets the plus', () => {
+  assert.equal(internationalPhone('359888123456'), '+359888123456');
+  assert.equal(internationalPhone('44 20 7946 0958'), '+44 20 7946 0958');
+  assert.equal(internationalPhone('+359888123456'), '+359888123456');
+  assert.equal(internationalPhone('0888123456'), '0888123456');
+  assert.equal(internationalPhone('1234567'), '1234567');
+  assert.equal(internationalPhone('няма'), 'няма');
+  assert.equal(internationalPhone(null), null);
+  const phone = PARTICIPANT_COLUMNS.find((column) => column.id === 'phone');
+  assert.equal(phone.value({ travel: { phone: '359888123456' } }, {}), '+359888123456');
 });
