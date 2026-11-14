@@ -34,6 +34,11 @@ export interface AuditEntryDto {
    */
   objectName: string | null;
   /**
+   * The same names one by one — several when the write changed several
+   * things at once; empty when `objectName` is null.
+   */
+  objects: string[];
+  /**
    * One line per thing the write listed (each jury assignment, each juror
    * added from a CSV); null for other writes.
    */

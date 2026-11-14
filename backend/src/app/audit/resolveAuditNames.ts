@@ -187,6 +187,8 @@ export async function resolveAuditNames(
 ): Promise<{
   eventNames: Map<string, string>;
   objectNames: Map<string, string | null>;
+  /** The same names one by one (several when a write changed several things). */
+  objects: Map<string, string[]>;
   /** One line per thing an entry's body lists; only for the writes that have them. */
   objectDetails: Map<string, string[]>;
 }> {
@@ -356,9 +358,9 @@ export async function resolveAuditNames(
     },
   };
 
-  /** The names that still resolve, comma-separated; null when none does. */
+  /** The names that still resolve. */
   const namesOf = (kind: AuditObjectKind, ids: string[]) =>
-    ids.flatMap((id) => nameOf[kind](id) ?? []).join(", ") || null;
+    ids.flatMap((id) => nameOf[kind](id) ?? []);
 
   const accountName = (id: string) => accountNames.get(id) ?? id;
   const linesOf = (ref: DetailsRef): string[] =>
@@ -384,23 +386,27 @@ export async function resolveAuditNames(
           ...ref.existing.map((id) => `Съществуващ профил: ${accountName(id)}`),
         ];
   /** A juror import has no object spec: everyone it added is named. */
-  const detailsName = (ref: DetailsRef | undefined) =>
+  const detailsNames = (ref: DetailsRef | undefined): string[] =>
     ref?.kind === "jurorImport"
-      ? [...ref.created, ...ref.existing.map(accountName)].join(", ") || null
-      : null;
+      ? [...ref.created, ...ref.existing.map(accountName)]
+      : [];
+  const objects = new Map(
+    [...refs].map(([entryId, ref]) => [
+      entryId,
+      !ref
+        ? detailsNames(details.get(entryId))
+        : "text" in ref
+          ? [ref.text]
+          : namesOf(ref.kind, ref.ids),
+    ]),
+  );
 
   return {
     eventNames: new Map([...events].map(([id, event]) => [id, event.shortName])),
     objectNames: new Map(
-      [...refs].map(([entryId, ref]) => [
-        entryId,
-        !ref
-          ? detailsName(details.get(entryId))
-          : "text" in ref
-            ? ref.text
-            : namesOf(ref.kind, ref.ids),
-      ]),
+      [...objects].map(([entryId, names]) => [entryId, names.join(", ") || null]),
     ),
+    objects,
     objectDetails: new Map(
       [...details].map(([entryId, ref]) => [entryId, linesOf(ref)]),
     ),

@@ -303,8 +303,12 @@ describe("audit object names, one per kind", () => {
       },
     });
     const { dependencies } = auditNameDependencies(rows);
-    const { objectNames, objectDetails } = await resolveAuditNames([entry], dependencies);
+    const { objectNames, objects, objectDetails } = await resolveAuditNames(
+      [entry],
+      dependencies,
+    );
     expect(objectNames.get(entry.id)).toBe("Ана Петрова, Name bob");
+    expect(objects.get(entry.id)).toEqual(["Ана Петрова", "Name bob"]);
     expect(objectDetails.get(entry.id)).toEqual([
       "Нов профил: Ана Петрова",
       "Съществуващ профил: Name bob",

@@ -26,6 +26,12 @@ export interface AuditLogEntryView extends AuditEntry {
    */
   objectName: string | null;
   /**
+   * The same names one by one — several when the write changed several
+   * things at once (accounts added to the team, jurors, …); empty when
+   * `objectName` is null.
+   */
+  objects: string[];
+  /**
    * One line per thing the write's body lists (each jury assignment, each
    * juror added from a CSV), resolved to names; null for other writes.
    */
@@ -76,7 +82,7 @@ export async function listAuditLogFn(
     dependencies.participantDirectory,
   );
 
-  const { eventNames, objectNames, objectDetails } = await resolveAuditNames(
+  const { eventNames, objectNames, objects, objectDetails } = await resolveAuditNames(
     entries,
     dependencies,
   );
@@ -89,6 +95,7 @@ export async function listAuditLogFn(
       eventName: (entry.eventId && eventNames.get(entry.eventId)) || null,
       module: auditModuleOf(entry.method, entry.route),
       objectName: objectNames.get(entry.id) ?? null,
+      objects: objects.get(entry.id) ?? [],
       objectDetails: objectDetails.get(entry.id) ?? null,
     })),
     nextBefore: last && entries.length === query.limit ? last.seq : null,

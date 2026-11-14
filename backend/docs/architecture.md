@@ -537,7 +537,9 @@ shares its component.
 
 Everything a viewer needs to read an entry is resolved by the server at read
 time, never stored, and in batches per page (one query per kind of row, not per
-entry): the actor's name (from Logto), `eventName`, `module` and `objectName`,
+entry): the actor's name (from Logto), `eventName`, `module` and `objectName`
+(with the same names one by one in `objects`, which the history collapses to
+the first name and a „+N“ chip when a write changed several things),
 and for a write whose body lists several things one readable line per thing
 (`objectDetails`: each jury assignment as „juror → category · subcategory ·
 phase“, each juror added from a CSV as a new or existing account).

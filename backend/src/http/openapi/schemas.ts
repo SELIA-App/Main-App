@@ -516,6 +516,7 @@ export const auditLogPageSchema = z.object({
       eventName: z.string().nullable(),
       module: auditModuleSchema.nullable(),
       objectName: z.string().nullable(),
+      objects: z.array(z.string()),
       objectDetails: z.array(z.string()).nullable(),
     }),
   ),

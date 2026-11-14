@@ -10038,6 +10038,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     eventName: string | null;
                     module: AuditModule | null;
                     objectName: string | null;
+                    objects: string[];
                     objectDetails: string[] | null;
                     id: string;
                     seq: number;

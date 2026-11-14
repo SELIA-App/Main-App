@@ -117,6 +117,7 @@ describe("listAuditLogFn", () => {
       module: "events",
       eventName: "К26",
       objectName: "К26",
+      objects: ["К26"],
     });
   });
 
