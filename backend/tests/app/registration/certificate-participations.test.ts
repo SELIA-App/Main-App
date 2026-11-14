@@ -37,9 +37,12 @@ function setup(divisions = false) {
     subcategoryId: divisions ? "sub-b" : null,
     turnedInAt: turnedIn,
   });
-  const t1 = registration({ id: "t1", participationRole: "teacher", certificateWritten: true });
+  const t1 = registration({ id: "t1", participationRole: "teacher", certificateStatus: "written" });
   t1.participations.push(
-    additionalParticipationOf("t1", "t1-anekdot", ANEKDOT, { turnedInAt: turnedIn }),
+    additionalParticipationOf("t1", "t1-anekdot", ANEKDOT, {
+      turnedInAt: turnedIn,
+      certificateStatus: "handwritten",
+    }),
   );
   const t2 = registration({ id: "t2", participationRole: "teacher" });
   const g1 = registration({
@@ -163,7 +166,7 @@ describe("certificates per participation", () => {
       isMain: true,
       categoryId: null,
       categoryName: null,
-      certificateWritten: true,
+      certificateStatus: "written",
       rank: null,
       laureate: false,
     });
@@ -171,18 +174,19 @@ describe("certificates per participation", () => {
       id: "t1-anekdot",
       isMain: false,
       categoryId: ANEKDOT,
-      certificateWritten: false,
+      certificateStatus: "handwritten",
       rank: 1,
       laureate: true,
     });
     // The flat fields describe the main participation.
-    expect(byId.get("t1")).toMatchObject({ certificateWritten: true, rank: null });
+    expect(byId.get("t1")).toMatchObject({ certificateStatus: "written", rank: null });
     expect(byId.get("t2")!.participations).toHaveLength(1);
   });
 
-  test("no certificate row has a handwritten flag", async () => {
+  test("no certificate row has the old flags", async () => {
     const { byId } = await certificatesOf();
-    expect(JSON.stringify([...byId.values()])).not.toContain("andwritten");
+    expect(JSON.stringify([...byId.values()])).not.toContain("andwrittenCertificate");
+    expect(JSON.stringify([...byId.values()])).not.toContain("certificateWritten");
   });
 
   test("a group awaiting a fix has no rank", async () => {

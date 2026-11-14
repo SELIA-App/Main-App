@@ -31,7 +31,7 @@ export function certificateRoutes(dependencies: ServerDependencies) {
         tags: [Tags.scoring],
         summary: "Certificate changes since the last poll",
         description:
-          "What the certificates page polls instead of reloading the participant list: per registration only `active`, `attended` and its `participations` (id, `isMain`, category, division and `certificateWritten` each), for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:certificates` or `scoring:admin`.",
+          "What the certificates page polls instead of reloading the participant list: per registration only `active`, `attended` and its `participations` (id, `isMain`, category, division and `certificateStatus` each), for the registrations changed (registration or arrival) since `since` (with a 10 s overlap; every one without `since`). `cursor` is the next `since`. Requires `scoring:certificates` or `scoring:admin`.",
         security: bearer,
         parameters: [pathParam("eventId", "Event id.")],
         responses: {
@@ -61,9 +61,9 @@ export function certificateRoutes(dependencies: ServerDependencies) {
     "/registrations/:id/certificate",
     describeRoute({
       tags: [Tags.scoring],
-      summary: "Mark a participation's certificate as written",
+      summary: "Set a participation's certificate: not written, written or handwritten",
       description:
-        "Sets `certificateWritten` on one participation of the registration: the one in `categoryId`, or the main participation (a non-student's certificate for taking part) when it is absent. Requires `scoring:certificates` or `scoring:admin`.",
+        "Sets `certificateStatus` (`not_written`, `written` or `handwritten`) on one participation of the registration: the one in `categoryId`, or the main participation (a non-student's certificate for taking part) when it is absent. Requires `scoring:certificates` or `scoring:admin`.",
       security: bearer,
       parameters: [pathParam("id", "Registration id.")],
       responses: {

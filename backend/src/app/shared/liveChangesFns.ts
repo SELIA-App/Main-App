@@ -172,7 +172,7 @@ export async function listCertificateChangesFn(
         isMain: p.isMain,
         categoryId: p.categoryId,
         subcategoryId: p.subcategoryId,
-        certificateWritten: p.certificateWritten,
+        certificateStatus: p.certificateStatus,
       })),
       attended: logisticsOf.get(registration.id)?.arrivedAt != null,
     })),

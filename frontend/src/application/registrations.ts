@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CertificateChangeDto,
+  CertificateStatus,
   EventDto,
   ParticipantListDto,
   ParticipantTableReport,
@@ -22,8 +23,8 @@ import {
 } from "./liveChanges";
 import {
   applyCertificateChanges,
-  setParticipationWritten,
-  writtenOf,
+  certificateStatusOf,
+  setParticipationCertificate,
 } from "@/ui/lib/certificateLines";
 import { qk } from "./queryKeys";
 
@@ -177,7 +178,8 @@ export function useAdminSetRegistrationStatus(eventId: string) {
 }
 
 /**
- * Mark one participation's certificate as written (`scoring:certificates|admin`).
+ * Mark one participation's certificate as not written, written or written by
+ * hand (`scoring:certificates|admin`).
  * Optimistic and cache-patching rather than invalidating: the participant list
  * resolves every Logto profile and the category results, so refetching it per
  * checkbox click would make a 400-row worklist crawl. Only the clicked
@@ -189,16 +191,16 @@ export function useSetCertificate(eventId: string) {
   const patch = (
     registrationId: string,
     participationId: string,
-    certificateWritten: boolean,
+    certificateStatus: CertificateStatus,
   ) =>
     qc.setQueryData<ParticipantListDto>(key, (list) =>
       list && {
         ...list,
-        participants: setParticipationWritten(
+        participants: setParticipationCertificate(
           list.participants,
           registrationId,
           participationId,
-          certificateWritten,
+          certificateStatus,
         ),
       },
     );
@@ -210,12 +212,12 @@ export function useSetCertificate(eventId: string) {
     }) => gateways.registrations.setCertificate(vars.registrationId, vars.input),
     onMutate: async ({ registrationId, participationId, input }) => {
       await qc.cancelQueries({ queryKey: key });
-      const previous = writtenOf(
+      const previous = certificateStatusOf(
         qc.getQueryData<ParticipantListDto>(key)?.participants ?? [],
         registrationId,
         participationId,
       );
-      patch(registrationId, participationId, input.certificateWritten);
+      patch(registrationId, participationId, input.certificateStatus);
       return { previous };
     },
     onError: (_error, { registrationId, participationId }, context) => {

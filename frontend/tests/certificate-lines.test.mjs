@@ -4,7 +4,8 @@ import {
   applyCertificateChanges,
   certificateLines,
   certificateTarget,
-  setParticipationWritten,
+  isWritten,
+  setParticipationCertificate,
   tabLines,
 } from "../src/ui/lib/certificateLines.ts";
 
@@ -14,7 +15,7 @@ const part = (id, categoryId, extra = {}) => ({
   categoryId,
   categoryName: categoryId,
   subcategoryId: null,
-  certificateWritten: false,
+  certificateStatus: "not_written",
   rank: null,
   laureate: false,
   ...extra,
@@ -24,7 +25,7 @@ const person = (id, role, participations, extra = {}) => ({
   id,
   basics: { code: id, participationRole: role, givenName: id, middleName: null, familyName: null },
   certificates: {
-    certificateWritten: participations[0].certificateWritten,
+    certificateStatus: participations[0].certificateStatus,
     rank: participations[0].rank,
     laureate: participations[0].laureate,
     participations,
@@ -41,7 +42,7 @@ const rows = [
     part("s1-anekdot", "anekdot", { rank: 3 }),
   ]),
   person("t1", "teacher", [
-    part("t1-main", null, { certificateWritten: true }),
+    part("t1-main", null, { certificateStatus: "written" }),
     part("t1-anekdot", "anekdot", { rank: 1, laureate: true }),
   ]),
   person("t2", "teacher", [part("t2-main", null)]),
@@ -86,8 +87,8 @@ test("a teacher in a category has a row in „Не ученици“ and another
   const category = tabLines(rows, { kind: "category", categoryId: "anekdot" }).find(
     (l) => l.registrationId === "t1",
   );
-  assert.equal(others.certificateWritten, true);
-  assert.equal(category.certificateWritten, false);
+  assert.equal(others.certificateStatus, "written");
+  assert.equal(category.certificateStatus, "not_written");
 });
 
 test("the main participation is sent without a category, any other by its category", () => {
@@ -97,14 +98,14 @@ test("the main participation is sent without a category, any other by its catego
 });
 
 test("marking one participation leaves the person's other lines alone", () => {
-  const next = setParticipationWritten(rows, "t1", "t1-anekdot", true);
+  const next = setParticipationCertificate(rows, "t1", "t1-anekdot", "written");
   const t1 = next.find((r) => r.id === "t1");
-  assert.deepEqual(t1.certificates.participations.map((p) => p.certificateWritten), [true, true]);
-  const back = setParticipationWritten(next, "t1", "t1-main", false);
+  assert.deepEqual(t1.certificates.participations.map((p) => p.certificateStatus), ["written", "written"]);
+  const back = setParticipationCertificate(next, "t1", "t1-main", "not_written");
   const lines = back.find((r) => r.id === "t1").certificates;
-  assert.deepEqual(lines.participations.map((p) => p.certificateWritten), [false, true]);
+  assert.deepEqual(lines.participations.map((p) => p.certificateStatus), ["not_written", "written"]);
   // The flat field follows the main participation.
-  assert.equal(lines.certificateWritten, false);
+  assert.equal(lines.certificateStatus, "not_written");
   assert.equal(next.find((r) => r.id === "s1"), rows[0]);
 });
 
@@ -112,12 +113,12 @@ const change = (registrationId, participations, extra = {}) => ({
   registrationId,
   active: true,
   attended: false,
-  participations: participations.map(([id, certificateWritten, categoryId = null]) => ({
+  participations: participations.map(([id, certificateStatus, categoryId = null]) => ({
     id,
     isMain: categoryId === null,
     categoryId,
     subcategoryId: null,
-    certificateWritten,
+    certificateStatus,
   })),
   ...extra,
 });
@@ -125,31 +126,31 @@ const change = (registrationId, participations, extra = {}) => ({
 test("a live change on one participation does not flip another line of the person", () => {
   const applied = applyCertificateChanges(
     rows,
-    [change("t1", [["t1-main", true], ["t1-anekdot", true, "anekdot"]])],
+    [change("t1", [["t1-main", "written"], ["t1-anekdot", "written", "anekdot"]])],
     new Set(),
   );
   assert.equal(applied.reload, false);
   assert.deepEqual(applied.changed, ["t1-anekdot"]);
   const t1 = applied.rows.find((r) => r.id === "t1");
-  assert.deepEqual(t1.certificates.participations.map((p) => p.certificateWritten), [true, true]);
+  assert.deepEqual(t1.certificates.participations.map((p) => p.certificateStatus), ["written", "written"]);
   assert.equal(applied.rows.find((r) => r.id === "s1"), rows[0]);
 });
 
 test("a line being saved is left alone, the person's other line is updated", () => {
   const applied = applyCertificateChanges(
     rows,
-    [change("t1", [["t1-main", false], ["t1-anekdot", true, "anekdot"]])],
+    [change("t1", [["t1-main", "not_written"], ["t1-anekdot", "written", "anekdot"]])],
     new Set(["t1-main"]),
   );
   const t1 = applied.rows.find((r) => r.id === "t1").certificates.participations;
-  assert.deepEqual(t1.map((p) => p.certificateWritten), [true, true]);
+  assert.deepEqual(t1.map((p) => p.certificateStatus), ["written", "written"]);
   assert.deepEqual(applied.changed, ["t1-anekdot"]);
 });
 
 test("an arrival changes all the person's lines", () => {
   const applied = applyCertificateChanges(
     rows,
-    [change("s1", [["s1-main", false, "solo"], ["s1-anekdot", false, "anekdot"]], { attended: true })],
+    [change("s1", [["s1-main", "not_written", "solo"], ["s1-anekdot", "not_written", "anekdot"]], { attended: true })],
     new Set(),
   );
   assert.deepEqual(applied.changed.sort(), ["s1-anekdot", "s1-main"]);
@@ -158,19 +159,19 @@ test("an arrival changes all the person's lines", () => {
 
 test("a participation that came or went, or a cancelled person, reloads the list", () => {
   assert.equal(
-    applyCertificateChanges(rows, [change("t2", [["t2-main", false], ["t2-new", false, "anekdot"]])], new Set()).reload,
+    applyCertificateChanges(rows, [change("t2", [["t2-main", "not_written"], ["t2-new", "not_written", "anekdot"]])], new Set()).reload,
     true,
   );
   assert.equal(
-    applyCertificateChanges(rows, [change("t1", [["t1-main", true]])], new Set()).reload,
+    applyCertificateChanges(rows, [change("t1", [["t1-main", "written"]])], new Set()).reload,
     true,
   );
   assert.equal(
-    applyCertificateChanges(rows, [change("t2", [["t2-main", false]], { active: false })], new Set()).reload,
+    applyCertificateChanges(rows, [change("t2", [["t2-main", "not_written"]], { active: false })], new Set()).reload,
     true,
   );
   assert.equal(
-    applyCertificateChanges(rows, [change("unknown", [["u-main", false]])], new Set()).reload,
+    applyCertificateChanges(rows, [change("unknown", [["u-main", "not_written"]])], new Set()).reload,
     true,
   );
 });
@@ -178,8 +179,27 @@ test("a participation that came or went, or a cancelled person, reloads the list
 test("an unchanged poll changes nothing", () => {
   const applied = applyCertificateChanges(
     rows,
-    [change("t2", [["t2-main", false]])],
+    [change("t2", [["t2-main", "not_written"]])],
     new Set(),
   );
   assert.deepEqual(applied, { reload: false, rows, changed: [] });
+});
+
+test("written by hand is a state of its own, counted as written, and comes in from other desks", () => {
+  const next = setParticipationCertificate(rows, "t1", "t1-anekdot", "handwritten");
+  const t1 = next.find((r) => r.id === "t1").certificates.participations;
+  assert.deepEqual(t1.map((p) => p.certificateStatus), ["written", "handwritten"]);
+  assert.equal(isWritten("handwritten"), true);
+  assert.equal(isWritten("written"), true);
+  assert.equal(isWritten("not_written"), false);
+  const applied = applyCertificateChanges(
+    rows,
+    [change("t1", [["t1-main", "handwritten"], ["t1-anekdot", "not_written", "anekdot"]])],
+    new Set(),
+  );
+  assert.deepEqual(applied.changed, ["t1-main"]);
+  assert.equal(
+    applied.rows.find((r) => r.id === "t1").certificates.participations[0].certificateStatus,
+    "handwritten",
+  );
 });

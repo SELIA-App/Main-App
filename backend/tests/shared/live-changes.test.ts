@@ -248,8 +248,8 @@ describe("listCertificateChangesFn", () => {
   const deps = {
     registrationRepository: {
       listByEvent: async () => [
-        registration("r1", at(0), { certificateWritten: true }),
-        registration("r2", at(30), { certificateWritten: false }),
+        registration("r1", at(0), { certificateStatus: "written" }),
+        registration("r2", at(30), { certificateStatus: "not_written" }),
       ],
     },
     participantLogisticsRepository: {
@@ -268,7 +268,7 @@ describe("listCertificateChangesFn", () => {
         registrationId: "r1",
         active: true,
         participations: [
-          { id: "r1-main", isMain: true, categoryId: null, subcategoryId: null, certificateWritten: true },
+          { id: "r1-main", isMain: true, categoryId: null, subcategoryId: null, certificateStatus: "written" },
         ],
         attended: true,
       },
@@ -276,7 +276,7 @@ describe("listCertificateChangesFn", () => {
         registrationId: "r2",
         active: true,
         participations: [
-          { id: "r2-main", isMain: true, categoryId: null, subcategoryId: null, certificateWritten: false },
+          { id: "r2-main", isMain: true, categoryId: null, subcategoryId: null, certificateStatus: "not_written" },
         ],
         attended: false,
       },
@@ -284,11 +284,11 @@ describe("listCertificateChangesFn", () => {
   });
 
   test("every participation is listed with its own mark, the main one first", async () => {
-    const withExtra = registration("r3", at(30), { certificateWritten: true }) as {
+    const withExtra = registration("r3", at(30), { certificateStatus: "written" }) as {
       participations: unknown[];
     };
     withExtra.participations.push(
-      additionalParticipationOf("r3", "r3-extra", "cat-1", { certificateWritten: false }),
+      additionalParticipationOf("r3", "r3-extra", "cat-1", { certificateStatus: "not_written" }),
     );
     const { changes } = await listCertificateChangesFn(
       { eventId: EVENT, now: at(50) },
@@ -298,17 +298,17 @@ describe("listCertificateChangesFn", () => {
       },
     );
     expect(
-      changes[0]!.participations.map((p) => [p.id, p.isMain, p.categoryId, p.certificateWritten]),
+      changes[0]!.participations.map((p) => [p.id, p.isMain, p.categoryId, p.certificateStatus]),
     ).toEqual([
-      ["r3-main", true, null, true],
-      ["r3-extra", false, "cat-1", false],
+      ["r3-main", true, null, "written"],
+      ["r3-extra", false, "cat-1", "not_written"],
     ]);
   });
 
   test("a mark on an additional participation alone makes the registration changed", async () => {
     const r = registration("r4", at(0)) as { participations: { updatedAt: Date }[] };
     r.participations.push(
-      additionalParticipationOf("r4", "r4-extra", "cat-1", { certificateWritten: true }),
+      additionalParticipationOf("r4", "r4-extra", "cat-1", { certificateStatus: "written" }),
     );
     r.participations[1]!.updatedAt = at(45);
     const since = new Date(at(20).getTime() + OVERLAP_MS);

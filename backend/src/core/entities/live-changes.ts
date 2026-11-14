@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
-import { additionalCategoryRefSchema, turnInParticipationSchema } from "./participation";
+import {
+  additionalCategoryRefSchema,
+  certificateStatusSchema,
+  turnInParticipationSchema,
+} from "./participation";
 import { paymentSchema } from "./registration";
 
 /**
@@ -36,13 +40,13 @@ export const turnInChangesSchema = z.object({
 });
 export type TurnInChanges = z.infer<typeof turnInChangesSchema>;
 
-/** A participation's written mark, as the certificates page polls it (rank and laureate come with the list). */
+/** A participation's certificate state, as the certificates page polls it (rank and laureate come with the list). */
 export const certificateChangeParticipationSchema = z.object({
   id: z.uuid(),
   isMain: z.boolean(),
   categoryId: z.uuid().nullable(),
   subcategoryId: z.uuid().nullable(),
-  certificateWritten: z.boolean(),
+  certificateStatus: certificateStatusSchema,
 });
 
 /** One registration's certificates, per participation, and whether they came (the Registry). */

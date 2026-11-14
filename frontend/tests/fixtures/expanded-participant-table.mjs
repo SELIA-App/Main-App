@@ -78,7 +78,7 @@ function participant(code, { basics = {}, travel = {}, accommodation = {}, perso
       region: null, parentName: null, parentPhoneNumber: null, teacherSubject: null, ...personal,
     },
     certificates: {
-      certificateWritten: false, rank: null, laureate: false, participations: [], attended: false, teamOrJury: false,
+      certificateStatus: "not_written", rank: null, laureate: false, participations: [], attended: false, teamOrJury: false,
       ...certificates,
     },
     turnIn: { turnedInAt: null, attended: false, ...turnIn },

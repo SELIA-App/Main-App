@@ -46,6 +46,13 @@ export const participationRole = pgEnum("participation_role", [
 
 export const diet = pgEnum("diet", ["omnivore", "no_pork", "vegetarian"]);
 
+/** A participation's certificate: not written yet, written, or written by hand. */
+export const certificateStatus = pgEnum("certificate_status", [
+  "not_written",
+  "written",
+  "handwritten",
+]);
+
 export const tshirtSize = pgEnum("tshirt_size", [
   "xs",
   "s",
@@ -365,7 +372,7 @@ export const registrations = pgTable(
       >(),
     /** @deprecated Moved to `participations`; see `categoryId`. */
     certificateWritten: boolean("certificate_written").notNull().default(false),
-    /** @deprecated No longer read or written (every certificate is handwritten); dropped by a later migration. */
+    /** @deprecated No longer read or written (the participation's `certificateStatus` replaces it); dropped by a later migration. */
     handwrittenCertificate: boolean("handwritten_certificate")
       .notNull()
       .default(false),
@@ -688,8 +695,10 @@ export const participations = pgTable(
     turnedInAt: timestamp("turned_in_at", { withTimezone: true }),
     /** Who recorded the turn-in (Logto subject). */
     turnedInBySubject: text("turned_in_by_subject"),
-    /** Staff marked the participant's certificate as written. */
-    certificateWritten: boolean("certificate_written").notNull().default(false),
+    /** The certificate's state: not written yet, written, or written by hand. */
+    certificateStatus: certificateStatus("certificate_status")
+      .notNull()
+      .default("not_written"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

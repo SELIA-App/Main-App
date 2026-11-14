@@ -23,7 +23,8 @@ export class CertificateParticipationNotFoundError extends DomainError {
 }
 
 /**
- * Mark a participation's certificate as written. Without `categoryId` it is the
+ * Set a participation's certificate: not written, written, or written by hand.
+ * Without `categoryId` it is the
  * main participation (a non-student's certificate for taking part); with one,
  * the participation in that category. Returns the registration as it is after
  * the write, or null when it does not exist.
@@ -45,15 +46,13 @@ export async function setRegistrationCertificateFn(
     ? participationIn(registration, input.categoryId)
     : mainParticipation(registration);
   if (!participation) throw new CertificateParticipationNotFoundError();
-  await dependencies.participationRepository.update(
-    participation.id,
-    { certificateWritten: input.certificateWritten },
-  );
+  const fields = { certificateStatus: input.certificateStatus };
+  await dependencies.participationRepository.update(participation.id, fields);
   return {
     ...registration,
     participations: registration.participations.map((p) =>
       p.id === participation.id
-        ? { ...p, certificateWritten: input.certificateWritten }
+        ? { ...p, ...fields }
         : p,
     ),
   };

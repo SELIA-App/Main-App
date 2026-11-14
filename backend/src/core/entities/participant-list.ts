@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { arrivalStatusSchema, callStatusSchema } from "./accommodation/logistics";
 import { paymentStatusSchema } from "./accommodation/payment";
-import { additionalCategoryRefSchema, turnInParticipationSchema } from "./participation";
+import {
+  additionalCategoryRefSchema,
+  certificateStatusSchema,
+  turnInParticipationSchema,
+} from "./participation";
 import {
   accommodationTypeSchema,
   dietSchema,
@@ -229,7 +233,7 @@ export const certificateParticipationSchema = z.object({
   categoryId: z.uuid().nullable(),
   categoryName: z.string().nullable().optional(),
   subcategoryId: z.uuid().nullable(),
-  certificateWritten: z.boolean(),
+  certificateStatus: certificateStatusSchema,
   /** Place in the category (skips after a tie); null when unranked (or the group awaits a fix). */
   rank: z.number().int().nullable(),
   /** Inside the category's tie-inclusive top-N. */
@@ -238,8 +242,8 @@ export const certificateParticipationSchema = z.object({
 export type CertificateParticipation = z.infer<typeof certificateParticipationSchema>;
 
 export const participantCertificatesSchema = z.object({
-  /** The main participation's mark; see `participations` for every line. */
-  certificateWritten: z.boolean(),
+  /** The main participation's certificate; see `participations` for every line. */
+  certificateStatus: certificateStatusSchema,
   /** The main participation's rank in its category; null when unranked. */
   rank: z.number().int().nullable(),
   /** The main participation's laureate status. */

@@ -106,7 +106,7 @@ const mockRegistration = withMainParticipation({
   transportationOptions: null,
   accommodationType: "personal",
   payment: null,
-  certificateWritten: false,
+  certificateStatus: "not_written",
   turnedInAt: null,
   status: "confirmed",
   cancellationReason: null,

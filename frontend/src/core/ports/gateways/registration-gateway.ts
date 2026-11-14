@@ -1,5 +1,6 @@
 import type {
   CertificateChangeDto,
+  CertificateStatus,
   EventParticipant,
   LiveChangesDto,
   TurnInChangeDto,
@@ -48,7 +49,7 @@ export type RegistrationStatusUpdate = Exclude<
  * in `categoryId`, or the main participation when it is absent.
  */
 export interface CertificateUpdate {
-  certificateWritten: boolean;
+  certificateStatus: CertificateStatus;
   categoryId?: string;
 }
 

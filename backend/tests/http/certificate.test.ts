@@ -21,7 +21,7 @@ registration.participations.push(
 );
 
 function createTestApp(scopes: string[], status = "confirmed") {
-  /** Writes of a participation's certificate flag, with the participation id. */
+  /** Writes of a participation's certificate, with the participation id. */
   const updates: { id: string; fields: Record<string, unknown> }[] = [];
   const dependencies = {
     registrationRepository: {
@@ -63,26 +63,56 @@ describe("certificate route", () => {
   test("scoring:certificates and scoring:admin mark the main participation without a category", async () => {
     for (const scope of ["scoring:certificates", "scoring:admin"]) {
       const { app, updates } = createTestApp([scope]);
-      const response = await patch(app, { certificateWritten: true });
+      const response = await patch(app, { certificateStatus: "written" });
       expect(response.status).toBe(200);
       expect(updates).toEqual([
-        { id: `${REGISTRATION_ID}-main`, fields: { certificateWritten: true } },
+        {
+          id: `${REGISTRATION_ID}-main`,
+          fields: { certificateStatus: "written" },
+        },
       ]);
     }
   });
 
   test("a category marks the participation in it, and only that one", async () => {
     const { app, updates } = createTestApp(["scoring:certificates"]);
-    const response = await patch(app, { certificateWritten: true, categoryId: CATEGORY_ID });
+    const response = await patch(app, { certificateStatus: "written", categoryId: CATEGORY_ID });
     expect(response.status).toBe(200);
-    expect(updates).toEqual([{ id: "extra-1", fields: { certificateWritten: true } }]);
+    expect(updates).toEqual([
+      { id: "extra-1", fields: { certificateStatus: "written" } },
+    ]);
     const body = (await response.json()) as { registration: Record<string, unknown> };
     expect(body.registration).not.toHaveProperty("handwrittenCertificate");
   });
 
+  test("handwritten marks it written by hand, of a category or the main participation", async () => {
+    const { app, updates } = createTestApp(["scoring:certificates"]);
+    const response = await patch(app, {
+      certificateStatus: "handwritten",
+      categoryId: CATEGORY_ID,
+    });
+    expect(response.status).toBe(200);
+    await patch(app, { certificateStatus: "handwritten" });
+    expect(updates).toEqual([
+      { id: "extra-1", fields: { certificateStatus: "handwritten" } },
+      {
+        id: `${REGISTRATION_ID}-main`,
+        fields: { certificateStatus: "handwritten" },
+      },
+    ]);
+  });
+
+  test("back to not written", async () => {
+    const { app, updates } = createTestApp(["scoring:certificates"]);
+    expect((await patch(app, { certificateStatus: "not_written" })).status).toBe(200);
+    expect(updates).toEqual([
+      { id: `${REGISTRATION_ID}-main`, fields: { certificateStatus: "not_written" } },
+    ]);
+  });
+
   test("a category the person is not in is a 409 and writes nothing", async () => {
     const { app, updates } = createTestApp(["scoring:certificates"]);
-    const response = await patch(app, { certificateWritten: true, categoryId: OTHER_CATEGORY_ID });
+    const response = await patch(app, { certificateStatus: "written", categoryId: OTHER_CATEGORY_ID });
     expect(response.status).toBe(409);
     expect(updates).toHaveLength(0);
   });
@@ -90,26 +120,28 @@ describe("certificate route", () => {
   test("other permissions are refused", async () => {
     for (const scope of ["events:admin", "scoring:coordinator", "scoring:turn-in"]) {
       const { app, updates } = createTestApp([scope]);
-      expect((await patch(app, { certificateWritten: true })).status).toBe(403);
+      expect((await patch(app, { certificateStatus: "written" })).status).toBe(403);
       expect(updates).toHaveLength(0);
     }
   });
 
   test("a cancelled registration is refused", async () => {
     const { app, updates } = createTestApp(["scoring:certificates"], "cancelled_by_admin");
-    expect((await patch(app, { certificateWritten: true })).status).toBe(409);
+    expect((await patch(app, { certificateStatus: "written" })).status).toBe(409);
     expect(updates).toHaveLength(0);
   });
 
-  test("an empty body, the removed handwritten flag and an unknown registration fail", async () => {
+  test("an empty body, an unknown status, the old flags and an unknown registration fail", async () => {
     const { app } = createTestApp(["scoring:certificates"]);
     expect((await patch(app, {})).status).toBe(400);
+    expect((await patch(app, { certificateStatus: "printed" })).status).toBe(400);
+    expect((await patch(app, { certificateWritten: true })).status).toBe(400);
     expect((await patch(app, { handwrittenCertificate: true })).status).toBe(400);
     expect(
       (
         await patch(
           app,
-          { certificateWritten: true },
+          { certificateStatus: "written" },
           "33333333-3333-4333-8333-333333333333",
         )
       ).status,

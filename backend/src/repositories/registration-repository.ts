@@ -23,7 +23,7 @@ const MOVED_FIELDS = [
   "participantGroupId",
   "turnedInAt",
   "certificateWritten",
-  // Dropped from the product: every certificate is handwritten.
+  // Per participation now: `participations.certificateHandwritten`.
   "handwrittenCertificate",
 ] as const;
 

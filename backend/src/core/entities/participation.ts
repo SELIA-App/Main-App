@@ -6,8 +6,12 @@ import { baseEntitySchema } from "./base";
  * exactly one main participation (`isMain`), possibly without a category (a
  * non-student, or a substitute before completion). What belongs to the
  * participant's work — category, grade bracket, scoring group, turn-in and the
- * certificate flag — lives here, not on the registration.
+ * certificate's state — lives here, not on the registration.
  */
+/** A certificate: not written yet, written, or written by hand. */
+export const certificateStatusSchema = z.enum(["not_written", "written", "handwritten"]);
+export type CertificateStatus = z.infer<typeof certificateStatusSchema>;
+
 export const participationSchema = baseEntitySchema.extend({
   registrationId: z.uuid(),
   isMain: z.boolean(),
@@ -20,7 +24,7 @@ export const participationSchema = baseEntitySchema.extend({
   turnedInAt: z.date().nullable(),
   /** Who recorded the turn-in (Logto subject); null when unknown. */
   turnedInBySubject: z.string().nullable(),
-  certificateWritten: z.boolean(),
+  certificateStatus: certificateStatusSchema,
 });
 export type Participation = z.infer<typeof participationSchema>;
 
@@ -62,7 +66,7 @@ export type ParticipationFields = Partial<
     | "categoryLabelId"
     | "turnedInAt"
     | "turnedInBySubject"
-    | "certificateWritten"
+    | "certificateStatus"
   >
 >;
 

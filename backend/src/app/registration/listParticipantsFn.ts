@@ -267,14 +267,14 @@ export async function listParticipantsFn(
           categoryId: p.categoryId,
           categoryName: p.categoryId ? (categoryNames.get(p.categoryId) ?? null) : null,
           subcategoryId: p.subcategoryId,
-          certificateWritten: p.certificateWritten,
+          certificateStatus: p.certificateStatus,
           rank: rank?.rank ?? null,
           laureate: rank?.laureate ?? false,
         };
       });
       const main = participations[0]!;
       row.certificates = {
-        certificateWritten: main.certificateWritten,
+        certificateStatus: main.certificateStatus,
         rank: main.rank,
         laureate: main.laureate,
         participations,

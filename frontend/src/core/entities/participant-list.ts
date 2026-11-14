@@ -1,4 +1,5 @@
 import type { ArrivalStatus, CallStatus, PaymentStatus } from "./accommodation";
+import type { CertificateStatus } from "./participation";
 import type {
   AccommodationType,
   Diet,
@@ -50,7 +51,7 @@ export interface CertificateParticipationDto {
   categoryId: string | null;
   categoryName?: string | null;
   subcategoryId: string | null;
-  certificateWritten: boolean;
+  certificateStatus: CertificateStatus;
   rank: number | null;
   laureate: boolean;
 }
@@ -128,8 +129,8 @@ export interface ParticipantRowDto {
     teacherSubject: string | null;
   };
   certificates?: {
-    /** The main participation's mark, rank and laureate status. */
-    certificateWritten: boolean;
+    /** The main participation's certificate, rank and laureate status. */
+    certificateStatus: CertificateStatus;
     rank: number | null;
     laureate: boolean;
     /** Every participation, the main one first, each with its own mark, rank and laureate status. */

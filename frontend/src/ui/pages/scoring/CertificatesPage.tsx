@@ -10,14 +10,18 @@ import {
   useParticipantRows,
   useSetCertificate,
 } from "@/application/registrations";
-import { PARTICIPATION_ROLE_LABELS, type ParticipantRowDto } from "@/core/entities";
+import {
+  PARTICIPATION_ROLE_LABELS,
+  type CertificateStatus,
+  type ParticipantRowDto,
+} from "@/core/entities";
+import { CertificateStatusSwitch } from "@/ui/components/scoring/CertificateStatusSwitch";
 import { gateways } from "@/services/container";
 import { OpsTable } from "@/ui/components/accommodation/OpsTable";
 import { PageHeader } from "@/ui/components/admin/PageHeader";
 import { FilterBar } from "@/ui/components/filters/FilterBar";
 import { FilterChip, FilterSelect } from "@/ui/components/filters/ListFilters";
 import { Button } from "@/ui/components/ui/button";
-import { Checkbox } from "@/ui/components/ui/checkbox";
 import { Skeleton } from "@/ui/components/ui/skeleton";
 import { LeavingRing } from "@/ui/components/LeavingRing";
 import { LiveRefreshIndicator } from "@/ui/components/LiveRefreshIndicator";
@@ -25,6 +29,7 @@ import { useIsMobile } from "@/ui/hooks/use-mobile";
 import { useLiveHighlight } from "@/ui/hooks/useLiveHighlight";
 import {
   certificateTarget,
+  isWritten,
   tabLines,
   type CertificateLine,
   type CertificateTab,
@@ -64,7 +69,7 @@ interface Filters {
   ranking?: string;
   /** `yes` | `no` */
   attended?: string;
-  /** `yes` | `no` */
+  /** `yes` | `no` | `hand` (written by hand) */
   written?: string;
 }
 
@@ -96,7 +101,11 @@ function matches(r: Row, f: Filters): boolean {
   if (f.ranking === "ranked" && r.rank === null) return false;
   if (f.ranking === "unranked" && r.rank !== null) return false;
   if (!yesNo(f.attended, r.attended)) return false;
-  if (!yesNo(f.written, r.line.certificateWritten)) return false;
+  if (f.written === "hand"
+    ? r.line.certificateStatus !== "handwritten"
+    : !yesNo(f.written, isWritten(r.line.certificateStatus))) {
+    return false;
+  }
   const t = f.search?.trim().toLowerCase();
   if (!t) return true;
   // Every token must appear, so "иван пловдив" narrows.
@@ -132,7 +141,8 @@ const TABLE_MIN_HEIGHT = 240;
 /**
  * Worklist for the people writing certificates: one line per participation in
  * a category, with the person's school, city and that participation's own rank,
- * and the mark they flip while working (certificate written). „Не ученици“
+ * and the certificate's state they set while working (not written, written,
+ * or written by hand). „Не ученици“
  * lists only the certificate for taking part, one line per non-student except
  * the event's team and jury; „Всички“ lists both. The mark, rank and laureate status come from the
  * participant list's Certificates group, per participation.
@@ -225,7 +235,11 @@ export function CertificatesPage() {
     live.isKept(keyOf(r)) && !matches(r, filters) ? (
       <LeavingRing startedAt={live.startedAt(keyOf(r))} />
     ) : null;
-  const writtenCount = inTab.filter((r) => r.line.certificateWritten).length;
+  // A handwritten certificate counts as written.
+  const writtenCount = inTab.filter((r) => isWritten(r.line.certificateStatus)).length;
+  const handwrittenCount = inTab.filter(
+    (r) => r.line.certificateStatus === "handwritten",
+  ).length;
   const hasFilters = Object.entries(filters).some(
     ([key, value]) => !TAB_FILTERS.includes(key as keyof Filters) && Boolean(value),
   );
@@ -245,7 +259,7 @@ export function CertificatesPage() {
     onChanged: live.highlight,
   });
 
-  async function toggle(r: Row, certificateWritten: boolean) {
+  async function toggle(r: Row, certificateStatus: CertificateStatus) {
     const id = keyOf(r);
     setSaving((prev) => new Set(prev).add(id));
     try {
@@ -253,7 +267,7 @@ export function CertificatesPage() {
       await setCertificate.mutateAsync({
         registrationId: r.line.registrationId,
         participationId: r.line.participationId,
-        input: { certificateWritten, ...certificateTarget(r.line) },
+        input: { certificateStatus, ...certificateTarget(r.line) },
       });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Неуспешна промяна");
@@ -398,15 +412,14 @@ export function CertificatesPage() {
     },
     {
       id: "written",
-      header: "НАПИСАН",
-      size: 112,
-      accessorFn: (r) => r.line.certificateWritten,
+      header: "СЕРТИФИКАТ",
+      size: 236,
+      accessorFn: (r) => r.line.certificateStatus,
       cell: ({ row }) => (
-        <Checkbox
-          className="size-5"
-          aria-label={`Написан сертификат за ${row.original.name}${row.original.category ? `, ${row.original.category}` : ""}`}
-          checked={row.original.line.certificateWritten}
-          onCheckedChange={(checked) => void toggle(row.original, checked === true)}
+        <CertificateStatusSwitch
+          label={`Сертификат за ${row.original.name}${row.original.category ? `, ${row.original.category}` : ""}`}
+          value={row.original.line.certificateStatus}
+          onChange={(status) => void toggle(row.original, status)}
         />
       ),
     },
@@ -423,7 +436,7 @@ export function CertificatesPage() {
         // On a phone beside the title; on a computer beside the count.
         badge={isMobile ? <LiveRefreshIndicator status={liveStatus} /> : undefined}
         descriptionAsInfo
-        description="Списък за писане на сертификати: по един ред за всяко участие в категория, с класиране, училище и отметка за написан сертификат. В „Не ученици“ е сертификатът за участие на всеки, който не е ученик, без екипа и журито. „Всички категории“ събира всички сертификати за събитието."
+        description="Списък за писане на сертификати: по един ред за всяко участие в категория, с класиране, училище и дали сертификатът е написан и дали е написан на ръка. В „Не ученици“ е сертификатът за участие на всеки, който не е ученик, без екипа и журито. „Всички категории“ събира всички сертификати за събитието."
         actions={
           <div className="flex items-center gap-2">
             {isMobile ? null : <LiveRefreshIndicator status={liveStatus} />}
@@ -529,6 +542,15 @@ export function CertificatesPage() {
             >
               Написани
             </FilterChip>
+            <FilterChip
+              active={filters.written === "hand"}
+              count={handwrittenCount}
+              onClick={() =>
+                set({ written: filters.written === "hand" ? undefined : "hand" })
+              }
+            >
+              Ръчно написани
+            </FilterChip>
             <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
               Показани {rows.length} от {inTab.length}
               {hasFilters ? (
@@ -555,7 +577,7 @@ export function CertificatesPage() {
               isSaving={(r) => saving.has(keyOf(r))}
               isHighlighted={(r) => live.isHighlighted(keyOf(r))}
               leavingRing={leavingRing}
-              onToggle={(r, certificateWritten) => void toggle(r, certificateWritten)}
+              onToggle={(r, status) => void toggle(r, status)}
             />
           ) : (
             <OpsTable
@@ -564,7 +586,7 @@ export function CertificatesPage() {
               rowKey={keyOf}
               rowTint={(r) =>
                 [
-                  r.line.certificateWritten ? "bg-success/10" : "",
+                  isWritten(r.line.certificateStatus) ? "bg-success/10" : "",
                   live.isHighlighted(keyOf(r)) ? "live-highlight-bg" : "",
                 ].join(" ")
               }
@@ -618,7 +640,7 @@ function CertificateCards({
   isHighlighted: (r: Row) => boolean;
   /** The countdown beside the name of a row about to leave the filters. */
   leavingRing: (r: Row) => ReactNode;
-  onToggle: (r: Row, certificateWritten: boolean) => void;
+  onToggle: (r: Row, status: CertificateStatus) => void;
 }) {
   if (rows.length === 0) {
     return (
@@ -630,7 +652,6 @@ function CertificateCards({
   return (
     <ul className="space-y-2">
       {rows.map((r) => {
-        const written = r.line.certificateWritten;
         const where = others
           ? r.role
           : [
@@ -645,7 +666,7 @@ function CertificateCards({
         return (
           <li
             key={keyOf(r)}
-            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${written ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
+            className={`space-y-3 rounded-lg border border-border bg-card p-3 ${isWritten(r.line.certificateStatus) ? "bg-success/10" : ""} ${isHighlighted(r) ? "live-highlight" : ""}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -677,24 +698,13 @@ function CertificateCards({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <AttendedChip attended={r.attended} />
             </div>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant={written ? "secondary" : "default"}
-                className="min-h-11 flex-1"
-                disabled={isSaving(r)}
-                aria-pressed={written}
-                onClick={() => onToggle(r, !written)}
-              >
-                {written ? (
-                  <>
-                    <Check /> Написан
-                  </>
-                ) : (
-                  "Отбележи като написан"
-                )}
-              </Button>
-            </div>
+            <CertificateStatusSwitch
+              size="lg"
+              label={`Сертификат за ${r.name}${r.category ? `, ${r.category}` : ""}`}
+              value={r.line.certificateStatus}
+              disabled={isSaving(r)}
+              onChange={(status) => onToggle(r, status)}
+            />
           </li>
         );
       })}

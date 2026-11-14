@@ -56,8 +56,7 @@ function toRegistration(
   row: ParticipantRowDto,
   eventId: string,
 ): RegistrationWithAttendanceDto & { participantGroupId: string | null } {
-  const { basics, travel, accommodation, personal, certificates, turnIn, admin } =
-    row;
+  const { basics, travel, accommodation, personal, turnIn, admin } = row;
   return {
     id: row.id,
     code: basics.code,
@@ -90,7 +89,6 @@ function toRegistration(
     transportationOptions: travel?.transportationOptions ?? null,
     accommodationType: accommodation?.accommodationType ?? null,
     attended: admin?.attended ?? false,
-    certificateWritten: certificates?.certificateWritten ?? false,
     turnedInAt: turnIn?.turnedInAt ?? null,
     status: basics.status,
     cancellationReason:

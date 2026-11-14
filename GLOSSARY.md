@@ -184,6 +184,10 @@ _Avoid_: Finalists, qualifiers (alone)
 A participant registered in the category and age group who has not turned in or is marked Not coming. Protocols list them under the ranked, without a place. In the UI: „Не се явил“ (the wording can be changed on each export).
 _Avoid_: Not coming (that is the mark itself), no-show
 
+**Certificate**:
+A paper given to a person for one participation: for their place in a category, or, for someone who is not a student, for taking part. Each one is either not written yet, written, or handwritten (written by hand); a handwritten one counts as written. In the UI: „Сертификат“; handwritten: „Ръчно написан“.
+_Avoid_: Diploma, award (alone)
+
 **Protocol**:
 A printed record of one category and age group's results, signed by the jury. A Public protocol („Публичен“) is the ranking with the contest's header. An Overall protocol („Общ“) has the average of all jurors per criterion and every juror's signature. A Juror protocol („Жури“) has one juror's own points and place, and only their signature. The Overall and Juror protocols together are the internal ones („Вътрешно“). In the UI: „Протокол“.
 _Avoid_: Report, export (alone), sheet

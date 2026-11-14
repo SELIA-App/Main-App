@@ -209,13 +209,6 @@ declare const createSchoolInputSchema: z.ZodObject<{
 }, z.core.$strip>;
 type CreateSchoolInput = z.infer<typeof createSchoolInputSchema>;
 
-/**
- * One registration's taking part in one category. A registration always has
- * exactly one main participation (`isMain`), possibly without a category (a
- * non-student, or a substitute before completion). What belongs to the
- * participant's work — category, grade bracket, scoring group, turn-in and the
- * certificate flag — lives here, not on the registration.
- */
 declare const participationSchema: z.ZodObject<{
     id: z.ZodString;
     createdAt: z.ZodDate;
@@ -228,11 +221,15 @@ declare const participationSchema: z.ZodObject<{
     categoryLabelId: z.ZodNullable<z.ZodUUID>;
     turnedInAt: z.ZodNullable<z.ZodDate>;
     turnedInBySubject: z.ZodNullable<z.ZodString>;
-    certificateWritten: z.ZodBoolean;
+    certificateStatus: z.ZodEnum<{
+        not_written: "not_written";
+        written: "written";
+        handwritten: "handwritten";
+    }>;
 }, z.core.$strip>;
 type Participation = z.infer<typeof participationSchema>;
 /** The fields of a participation a use case may set (everything else is stamped by the repository). */
-type ParticipationFields = Partial<Pick<Participation, "categoryId" | "subcategoryId" | "participantGroupId" | "categoryLabelId" | "turnedInAt" | "turnedInBySubject" | "certificateWritten">>;
+type ParticipationFields = Partial<Pick<Participation, "categoryId" | "subcategoryId" | "participantGroupId" | "categoryLabelId" | "turnedInAt" | "turnedInBySubject" | "certificateStatus">>;
 
 declare const participationRoleSchema: z.ZodEnum<{
     student: "student";
@@ -515,7 +512,11 @@ declare const registrationSchema: z.ZodObject<{
         categoryLabelId: z.ZodNullable<z.ZodUUID>;
         turnedInAt: z.ZodNullable<z.ZodDate>;
         turnedInBySubject: z.ZodNullable<z.ZodString>;
-        certificateWritten: z.ZodBoolean;
+        certificateStatus: z.ZodEnum<{
+            not_written: "not_written";
+            written: "written";
+            handwritten: "handwritten";
+        }>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 type Registration = z.infer<typeof registrationSchema>;
@@ -2656,7 +2657,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -3937,7 +3937,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -4037,7 +4036,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -4336,7 +4334,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -4449,7 +4446,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -4554,7 +4550,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -4662,7 +4657,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -4886,7 +4880,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -4994,7 +4987,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -5123,7 +5115,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -5282,7 +5273,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         teacherSubject: string | null;
                     } | undefined;
                     certificates?: {
-                        certificateWritten: boolean;
+                        certificateStatus: "not_written" | "written" | "handwritten";
                         rank: number | null;
                         laureate: boolean;
                         participations: {
@@ -5290,7 +5281,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             isMain: boolean;
                             categoryId: string | null;
                             subcategoryId: string | null;
-                            certificateWritten: boolean;
+                            certificateStatus: "not_written" | "written" | "handwritten";
                             rank: number | null;
                             laureate: boolean;
                             categoryName?: string | null | undefined;
@@ -5465,7 +5456,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         teacherSubject: string | null;
                     } | undefined;
                     certificates?: {
-                        certificateWritten: boolean;
+                        certificateStatus: "not_written" | "written" | "handwritten";
                         rank: number | null;
                         laureate: boolean;
                         participations: {
@@ -5473,7 +5464,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             isMain: boolean;
                             categoryId: string | null;
                             subcategoryId: string | null;
-                            certificateWritten: boolean;
+                            certificateStatus: "not_written" | "written" | "handwritten";
                             rank: number | null;
                             laureate: boolean;
                             categoryName?: string | null | undefined;
@@ -5607,7 +5598,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     categoryLabelId: string | null;
                     turnedInAt: string | null;
                     turnedInBySubject: string | null;
-                    certificateWritten: boolean;
+                    certificateStatus: "not_written" | "written" | "handwritten";
                     categoryName: string | null;
                     subcategoryName: string | null;
                 }[];
@@ -5647,7 +5638,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                     categoryLabelId: string | null;
                     turnedInAt: string | null;
                     turnedInBySubject: string | null;
-                    certificateWritten: boolean;
+                    certificateStatus: "not_written" | "written" | "handwritten";
                     categoryName: string | null;
                     subcategoryName: string | null;
                 };
@@ -7062,7 +7053,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -7479,7 +7469,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -7537,7 +7526,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                         isMain: boolean;
                         categoryId: string | null;
                         subcategoryId: string | null;
-                        certificateWritten: boolean;
+                        certificateStatus: "not_written" | "written" | "handwritten";
                     }[];
                     attended: boolean;
                 }[];
@@ -7551,7 +7540,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         $patch: {
             input: {
                 json: {
-                    certificateWritten: boolean;
+                    certificateStatus: "not_written" | "written" | "handwritten";
                     categoryId?: string | undefined;
                 };
             } & {
@@ -7567,7 +7556,7 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
         } | {
             input: {
                 json: {
-                    certificateWritten: boolean;
+                    certificateStatus: "not_written" | "written" | "handwritten";
                     categoryId?: string | undefined;
                 };
             } & {
@@ -7644,7 +7633,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -8124,7 +8112,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                 } | null | undefined;
                             } | null | undefined;
                         } | null;
-                        certificateWritten: boolean;
                         turnedInAt: string | null;
                         status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                         cancellationReason: string | null;
@@ -8280,7 +8267,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                     } | null | undefined;
                                 } | null | undefined;
                             } | null;
-                            certificateWritten: boolean;
                             turnedInAt: string | null;
                             status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
@@ -8891,7 +8877,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                                     } | null | undefined;
                                 } | null | undefined;
                             } | null;
-                            certificateWritten: boolean;
                             turnedInAt: string | null;
                             status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                             cancellationReason: string | null;
@@ -9630,7 +9615,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;
@@ -10017,7 +10001,6 @@ declare function buildApiApp(dependencies: ServerDependencies): hono_hono_base.H
                             } | null | undefined;
                         } | null | undefined;
                     } | null;
-                    certificateWritten: boolean;
                     turnedInAt: string | null;
                     status: "confirmed" | "waitlisted" | "cancelled_by_participant" | "cancelled_by_admin";
                     cancellationReason: string | null;

@@ -48,7 +48,7 @@ function fakeDb() {
               categoryLabelId: null,
               turnedInAt: null,
               turnedInBySubject: null,
-              certificateWritten: false,
+              certificateStatus: "not_written",
             }
           : {};
       const row = {
@@ -173,7 +173,9 @@ describe("registration repository with participations", () => {
       subcategoryId: "sc1",
       participantGroupId: null,
       turnedInAt: null,
-      certificateWritten: false,
     });
+    // The certificate is per participation only, never on the registration.
+    expect(wire).not.toHaveProperty("certificateWritten");
+    expect(wire).not.toHaveProperty("certificateStatus");
   });
 });

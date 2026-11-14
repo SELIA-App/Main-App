@@ -1,4 +1,5 @@
 import type {
+  CertificateStatus,
   QueryConstraint,
   QueryOptions,
   Registration,
@@ -522,7 +523,7 @@ export function registration(
     categoryLabelId?: string | null;
     participantGroupId?: string | null;
     turnedInAt?: Date | null;
-    certificateWritten?: boolean;
+    certificateStatus?: CertificateStatus;
   },
 ): Registration {
   return withMainParticipation({

@@ -679,7 +679,7 @@ Data model. A **registration** is one person's place in one event (the
 status). What belongs to the person's *work* lives on a **participation**
 (`participations`, `core/entities/participation.ts`): the category, the grade
 bracket (`subcategoryId`), the Participant group, the turn-in (`turnedInAt`, and
-`turnedInBySubject`, the account that recorded it) and `certificateWritten`.
+`turnedInBySubject`, the account that recorded it) and `certificateStatus`.
 Every registration has exactly one **main** participation (`isMain`), possibly
 without a category (a non-student, or a substitute before completion). Any
 number of **additional** participations follow (one row per
@@ -849,9 +849,9 @@ counterpart is cleared and reported in `skippedRequirements`.
 - `registrationRepository.create` takes the main participation's data
   (`mainParticipation: { categoryId, subcategoryId, … }`) and writes both rows in
   one transaction (a savepoint inside a unit of work), so no caller can forget it.
-- The API stays flat: `categoryId`, `subcategoryId`, `participantGroupId`,
-  `turnedInAt` and `certificateWritten` are still on the registration in every
-  response, put there from the main participation by `toRegistrationResponse` at
+- The API stays flat: `categoryId`, `subcategoryId`, `participantGroupId` and
+  `turnedInAt` are still on the registration in every response (the certificate
+  is not: it is read per participation, see Certificates), put there from the main participation by `toRegistrationResponse` at
   the route boundary. Input bodies are unchanged; use cases split the moved
   fields out (`splitMainParticipationFields`) before updating the registration.
 - Migration `0033_participations` creates the tables and copies one main
@@ -860,13 +860,13 @@ counterpart is cleared and reported in `skippedRequirements`.
   `participant_group_id`, `turned_in_at`, `certificate_written`) are kept but
   `@deprecated`: never written, never read, never exposed. A later, separately
   approved migration drops them. `handwritten_certificate` stays on the
-  registration too, `@deprecated` the same way: every certificate is handwritten,
-  so it is not read, written or exposed any more.
+  registration too, `@deprecated` the same way: whether a certificate is
+  handwritten is now the participation's `certificateStatus`.
 - Migration `0034_non_students_main_empty` (data only) makes a non-student's main
   participation empty: for every registration whose role is not `student` and
   whose main participation has a category, it adds an additional participation
   with that category, division, group, label and turn-in and empties those
-  fields on the main one. `certificate_written` stays on the main one, which is
+  fields on the main one. The certificate stays on the main one, which is
   the non-student's certificate for taking part. Scores are untouched.
 - Only a student has a main category. One shared rule
   (`assertMainCategoryFitsRole` in `app/category/mainCategoryRule.ts`) refuses
@@ -879,19 +879,21 @@ counterpart is cleared and reported in `skippedRequirements`.
 
 ### Certificates
 
-A certificate is marked on a participation: `certificateWritten` lives on each
-participation, and „Ръкописен“ no longer exists (every certificate is
-handwritten). It is set through its own endpoint,
-`PATCH /registrations/:id/certificate` with `{ certificateWritten, categoryId? }`
+A certificate is marked on a participation: each participation has a
+`certificateStatus` — `not_written`, `written` or `handwritten` (written by
+hand; „Ръчно написан“), one enum column (migration `0039_certificate_status`
+replaced the boolean `certificate_written`, true becoming `written`). It is set
+through its own endpoint,
+`PATCH /registrations/:id/certificate` with `{ certificateStatus, categoryId? }`
 (`scoring:certificates` or `scoring:admin`; `PATCH /registrations/:id` does not
 carry it). Without `categoryId` it marks the main participation, a
 non-student's certificate for taking part; with one, the person's participation
 in that category, and a category they are not in answers 409. The Сертификати
 page of the scoring module (`/scoring/:eventSlug/certificates`) reads the
 Certificates group of the participant list: besides the main participation's
-`certificateWritten`, `rank` and `laureate`, `participations` lists every
+`certificateStatus`, `rank` and `laureate`, `participations` lists every
 participation (`id`, `isMain`, `categoryId`, `categoryName`, `subcategoryId`,
-`certificateWritten`, `rank`, `laureate`), the main one first. Rank and laureate
+`certificateStatus`, `rank`, `laureate`), the main one first. Rank and laureate
 come from that participation's own division's results (its category's when it has
 no division or the category is a group category), computed once per scope
 for the whole list (a group that awaits a fix has no rank). The group also
@@ -905,7 +907,10 @@ with that participation's own rank, laureate status and mark) and „Не уче
 (only the certificate for taking part: one row per non-student, their empty
 main participation, without the event's team and jury). A teacher in Анекдот
 therefore has a row in „Не ученици“ and another in Анекдот's tab, with two
-separate marks.
+separate marks. Each row sets its certificate with one three-way switch
+(„Не“, „Написан“, „На ръка“), on a phone as large buttons on the card; the
+quick filters are „Ненаписани“, „Написани“ (by hand included) and
+„Ръчно написани“.
 
 ### Protocols
 
@@ -1107,7 +1112,7 @@ the turn-in permissions) and `GET /events/:eventId/boarding/changes` (`active`, 
 `boardedAt`, `willAttend`, `logisticsCallStatus`, `transportStatus`, `payment`, `incomplete`; `logistics:boarding|admin`, an escort only
 for their coach) and `GET /events/:eventId/certificates/changes`
 (`active`, `attended` and `participations`: `id`, `isMain`, `categoryId`,
-`subcategoryId`, `certificateWritten` of each, so a mark on one participation
+`subcategoryId`, `certificateStatus` of each, so a mark on one participation
 never moves another; `scoring:certificates|admin`; rank and laureate come only
 with the list) and
 `GET /events/:eventId/registry/changes` (`active`, `busId`, `willAttend`,

@@ -20,6 +20,7 @@ import {
   placementLabel,
 } from "../components/accommodation/labels.ts";
 import { formatSofiaDate, formatSofiaDateTime } from "../../lib/datetime.ts";
+import { CERTIFICATE_STATUS_LABELS } from "../../core/entities/participation.ts";
 
 /**
  * The participant fields the expanded participant table can show, filter,
@@ -395,7 +396,10 @@ export const PARTICIPANT_COLUMNS: readonly ParticipantColumn[] = [
     value: (row) => (row.personal?.payment ? nonEmpty(payerSummary(row.personal.payment).replace(/^—$/, "")) : null),
   }),
 
-  yesNo({ id: "certificateWritten", label: "Сертификат", groups: CERTIFICATES, value: (row) => row.certificates?.certificateWritten ?? null }),
+  choice({
+    id: "certificate", label: "Сертификат", groups: CERTIFICATES, size: 150, options: CERTIFICATE_STATUS_LABELS,
+    value: (row) => row.certificates?.certificateStatus ?? null,
+  }),
   number({ id: "rank", label: "Място", groups: CERTIFICATES, size: 80, value: (row) => row.certificates?.rank ?? null }),
   yesNo({ id: "laureate", label: "Лауреат", groups: CERTIFICATES, value: (row) => row.certificates?.laureate ?? null }),
   yesNo({

@@ -1,5 +1,6 @@
 import type {
   CertificateChangeDto,
+  CertificateStatus,
   CertificateParticipationDto,
   ParticipantRowDto,
 } from "@/core/entities";
@@ -18,7 +19,7 @@ export interface CertificateLine {
   categoryId: string | null;
   categoryName: string | null;
   subcategoryId: string | null;
-  certificateWritten: boolean;
+  certificateStatus: CertificateStatus;
   rank: number | null;
   laureate: boolean;
   attended: boolean;
@@ -43,7 +44,7 @@ export function certificateLines(row: ParticipantRowDto): CertificateLine[] {
     categoryId: part.categoryId,
     categoryName: part.categoryName ?? null,
     subcategoryId: part.subcategoryId,
-    certificateWritten: part.certificateWritten,
+    certificateStatus: part.certificateStatus,
     rank: part.rank,
     laureate: part.laureate,
     attended: certificates.attended,
@@ -100,37 +101,40 @@ function withParticipations(
     certificates: {
       ...row.certificates,
       participations,
-      certificateWritten: main?.certificateWritten ?? row.certificates.certificateWritten,
+      certificateStatus: main?.certificateStatus ?? row.certificates.certificateStatus,
     },
   };
 }
 
-/** Sets one participation's mark and leaves the person's other lines alone. */
-export function setParticipationWritten(
+/** Written in either way: a handwritten certificate counts as written. */
+export const isWritten = (status: CertificateStatus) => status !== "not_written";
+
+/** Sets one participation's certificate and leaves the person's other lines alone. */
+export function setParticipationCertificate(
   rows: ParticipantRowDto[],
   registrationId: string,
   participationId: string,
-  certificateWritten: boolean,
+  certificateStatus: CertificateStatus,
 ): ParticipantRowDto[] {
   return rows.map((row) =>
     row.id === registrationId
       ? withParticipations(row, (part) =>
-          part.id === participationId ? { ...part, certificateWritten } : part,
+          part.id === participationId ? { ...part, certificateStatus } : part,
         )
       : row,
   );
 }
 
-/** A participation's mark, or undefined when the person has no such participation. */
-export function writtenOf(
+/** A participation's certificate, or undefined when the person has no such participation. */
+export function certificateStatusOf(
   rows: ParticipantRowDto[],
   registrationId: string,
   participationId: string,
-): boolean | undefined {
+): CertificateStatus | undefined {
   return rows
     .find((row) => row.id === registrationId)
     ?.certificates?.participations.find((part) => part.id === participationId)
-    ?.certificateWritten;
+    ?.certificateStatus;
 }
 
 export interface AppliedCertificateChanges {
@@ -169,9 +173,9 @@ export function applyCertificateChanges(
     let updated = row;
     for (const part of change.participations) {
       const mine = row.certificates.participations.find((x) => x.id === part.id)!;
-      if (saving.has(part.id) || mine.certificateWritten === part.certificateWritten) continue;
+      if (saving.has(part.id) || mine.certificateStatus === part.certificateStatus) continue;
       updated = withParticipations(updated, (x) =>
-        x.id === part.id ? { ...x, certificateWritten: part.certificateWritten } : x,
+        x.id === part.id ? { ...x, certificateStatus: part.certificateStatus } : x,
       );
       changed.add(part.id);
     }

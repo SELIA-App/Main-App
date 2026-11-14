@@ -1,4 +1,5 @@
 import type {
+  CertificateStatus,
   Participation,
   ParticipationFields,
   ParticipationRepository,
@@ -23,7 +24,7 @@ export function mainParticipationOf(
     categoryLabelId: null,
     turnedInAt: null,
     turnedInBySubject: null,
-    certificateWritten: false,
+    certificateStatus: "not_written",
     ...fields,
   };
 }
@@ -35,7 +36,7 @@ type Flat = {
   categoryLabelId?: string | null;
   participantGroupId?: string | null;
   turnedInAt?: Date | null;
-  certificateWritten?: boolean;
+  certificateStatus?: CertificateStatus;
 };
 
 /**
@@ -51,7 +52,7 @@ export function withMainParticipation<T extends Flat>(
     categoryLabelId,
     participantGroupId,
     turnedInAt,
-    certificateWritten,
+    certificateStatus,
     ...registration
   } = fixture;
   return {
@@ -63,7 +64,7 @@ export function withMainParticipation<T extends Flat>(
         categoryLabelId: categoryLabelId ?? null,
         participantGroupId: participantGroupId ?? null,
         turnedInAt: turnedInAt ?? null,
-        certificateWritten: certificateWritten ?? false,
+        certificateStatus: certificateStatus ?? "not_written",
       }),
     ],
   };

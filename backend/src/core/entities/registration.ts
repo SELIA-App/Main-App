@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { baseEntitySchema } from "./base";
-import { participationSchema } from "./participation";
+import { certificateStatusSchema, participationSchema } from "./participation";
 import { personNameSchema } from "./person-name";
 
 export const registrationStatusSchema = z.enum([
@@ -201,7 +201,7 @@ export type Payment = z.infer<typeof paymentSchema>;
 /**
  * The registration as it goes over the wire: flat, with the main
  * participation's fields (`categoryId`, `subcategoryId`, `participantGroupId`,
- * `turnedInAt`, `certificateWritten`) alongside the registration's own. The
+ * `turnedInAt`) alongside the registration's own. The
  * entity ({@link registrationSchema}) holds those under `participations`;
  * {@link toRegistrationResponse} is the one place that flattens them.
  */
@@ -248,7 +248,6 @@ const registrationWireDataSchema = z.object({
   transportationOptions: transportationOptionsSchema.nullable(),
   accommodationType: accommodationTypeSchema.nullable(),
   payment: paymentSchema.nullable(),
-  certificateWritten: z.boolean(),
   /** When staff confirmed that the participant submitted their work. */
   turnedInAt: z.date().nullable(),
   status: registrationStatusSchema,
@@ -262,7 +261,6 @@ const mainParticipationFields = {
   subcategoryId: true,
   categoryLabelId: true,
   participantGroupId: true,
-  certificateWritten: true,
   turnedInAt: true,
 } as const;
 
@@ -305,7 +303,6 @@ export function toRegistrationResponse(
     categoryLabelId: main.categoryLabelId,
     participantGroupId: main.participantGroupId,
     turnedInAt: main.turnedInAt,
-    certificateWritten: main.certificateWritten,
   };
 }
 
@@ -639,7 +636,7 @@ export const updateMyRegistrationSchema = registrationFormBaseSchema
   .superRefine(requireGrantSources);
 export type UpdateMyRegistration = z.infer<typeof updateMyRegistrationSchema>;
 
-/** Staff editing a registration: enrollment fields (status, arrival and the certificate flags have their own writes). */
+/** Staff editing a registration: enrollment fields (status, arrival and the certificate have their own writes). */
 export const updateRegistrationSchema = registrationFormBaseSchema
   .partial()
   .extend({
@@ -697,7 +694,7 @@ export const turnInCategoryResultSchema = z.object({
 
 /** Dedicated certificate write; guarded by `scoring:certificates`. */
 export const setCertificateSchema = z.object({
-  certificateWritten: z.boolean(),
+  certificateStatus: certificateStatusSchema,
   /**
    * The category whose participation's certificate is marked. Absent: the main
    * participation (a non-student's certificate for taking part).

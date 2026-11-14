@@ -1,5 +1,6 @@
 import type { CallStatus, PaymentStatus } from "./accommodation";
 import type { TurnInParticipationDto } from "./participant-list";
+import type { CertificateStatus } from "./participation";
 import type { Payment } from "./registration";
 
 /**
@@ -40,7 +41,7 @@ export interface CertificateChangeParticipationDto {
   isMain: boolean;
   categoryId: string | null;
   subcategoryId: string | null;
-  certificateWritten: boolean;
+  certificateStatus: CertificateStatus;
 }
 
 /** One registration's certificates, per participation, and whether they came (the Registry). */
