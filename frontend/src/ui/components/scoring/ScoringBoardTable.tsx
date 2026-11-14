@@ -763,7 +763,7 @@ export function ScoringBoardTable({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="text-base">
             {rows.length === 0 && (
               <TableRow>
                 <TableCell

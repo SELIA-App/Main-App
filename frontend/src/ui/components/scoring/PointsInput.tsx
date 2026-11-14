@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Input } from "@/ui/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,9 @@ export function PointsInput({
   "aria-label"?: string;
 }) {
   const errorId = props.id ? `${props.id}-error` : undefined;
+  // Entering the field selects what is in it, so typing replaces it; the
+  // click that focused it would otherwise drop the selection on mouse up.
+  const justFocused = useRef(false);
   return (
     <Input
       {...props}
@@ -40,6 +44,17 @@ export function PointsInput({
       // An exponent or a plus sign would leave the field silently empty.
       onKeyDown={(e) => {
         if (["e", "E", "+"].includes(e.key)) e.preventDefault();
+      }}
+      onFocus={(e) => {
+        justFocused.current = true;
+        e.currentTarget.select();
+      }}
+      onMouseUp={(e) => {
+        if (justFocused.current) e.preventDefault();
+        justFocused.current = false;
+      }}
+      onBlur={() => {
+        justFocused.current = false;
       }}
       onChange={(e) => onChange(e.target.value)}
     />

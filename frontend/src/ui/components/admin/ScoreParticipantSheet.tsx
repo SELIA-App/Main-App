@@ -272,7 +272,7 @@ export function ScoreParticipantSheet({
                 <p className="text-2xl font-bold tracking-tight text-foreground">
                   {group.name || "Група"}
                 </p>
-                <p className="text-sm">{group.members.join(", ")}</p>
+                <p className="text-base">{group.members.join(", ")}</p>
                 <p className="mt-1 text-xs">
                   Всички членове на групата получават тези оценки.
                 </p>
@@ -283,7 +283,7 @@ export function ScoreParticipantSheet({
                   {participantCode}
                 </p>
                 {participantName ? (
-                  <p className="text-sm">{participantName}</p>
+                  <p className="text-base">{participantName}</p>
                 ) : null}
               </div>
             ) : (
@@ -308,7 +308,7 @@ export function ScoreParticipantSheet({
           {data && (
             <div className="flex flex-col gap-4 py-2">
               {data.criteria.length === 0 && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-base text-muted-foreground">
                   {nothingToScoreReason(data.lockedCriteria, currentPhaseName) ??
                     "Няма критерии, които да оценявате за този участник. Ако това не е очаквано, обърнете се към администратора на оценяването."}
                 </p>
@@ -316,14 +316,14 @@ export function ScoreParticipantSheet({
               {data.criteria.map((c) => (
                 <div key={c.id} className="space-y-1">
                 <div className="flex items-center justify-between gap-4">
-                  <Label htmlFor={`crit-${c.id}`} className="flex-1">
+                  <Label htmlFor={`crit-${c.id}`} className="flex-1 text-base leading-snug">
                     {c.name}
                   </Label>
                   {/* The most points right after the field, as „7 / 12“. */}
                   <span className="flex shrink-0 items-center gap-1.5">
                     <PointsInput
                       id={`crit-${c.id}`}
-                      className="w-20 tabular-nums"
+                      className="h-10 w-24 text-lg tabular-nums md:text-lg"
                       max={c.maxPoints}
                       disabled={
                         !editable ||
@@ -336,7 +336,7 @@ export function ScoreParticipantSheet({
                         setValues((prev) => ({ ...prev, [c.id]: value }))
                       }
                     />
-                    <span className="min-w-8 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+                    <span className="min-w-8 text-base whitespace-nowrap text-muted-foreground tabular-nums">
                       / {c.maxPoints}
                     </span>
                   </span>
@@ -350,7 +350,7 @@ export function ScoreParticipantSheet({
                   key={c.id}
                   className="flex items-center justify-between gap-4 text-muted-foreground"
                 >
-                  <span className="flex flex-1 items-center gap-1.5 text-sm">
+                  <span className="flex flex-1 items-center gap-1.5 text-base">
                     {c.name}
                     <PhaseLockInfo
                       reason={phaseLockReason(
@@ -363,14 +363,14 @@ export function ScoreParticipantSheet({
                   <span className="flex shrink-0 items-center gap-1.5">
                     <Input
                       type="number"
-                      className="w-20 tabular-nums"
+                      className="h-10 w-24 text-lg tabular-nums md:text-lg"
                       aria-label={c.name}
                       disabled
                       placeholder="—"
                       value={c.value === null ? "" : c.value.toFixed(1)}
                       readOnly
                     />
-                    <span className="min-w-8 text-sm whitespace-nowrap tabular-nums">
+                    <span className="min-w-8 text-base whitespace-nowrap tabular-nums">
                       / {c.maxPoints}
                     </span>
                   </span>
@@ -378,7 +378,7 @@ export function ScoreParticipantSheet({
               ))}
 
               {data.criteria.length > 0 && (
-                <div className="flex items-center justify-between border-t pt-3 text-sm font-medium">
+                <div className="flex items-center justify-between border-t pt-3 text-lg font-semibold">
                   <span>Общо</span>
                   <span className="tabular-nums">{formatPoints(total)}</span>
                 </div>
@@ -390,7 +390,7 @@ export function ScoreParticipantSheet({
         <SheetFooter>
           {data && !readOnly && data.criteria.length > 0 && (
             <p
-              className={`min-h-8 text-xs ${invalidId !== null || status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+              className={`min-h-8 text-sm ${invalidId !== null || status.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
               aria-live="polite"
             >
               {invalidId !== null &&
