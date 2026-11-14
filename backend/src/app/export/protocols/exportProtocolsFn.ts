@@ -31,6 +31,8 @@ export interface ExportProtocolsPayload {
   template: Uint8Array;
   /** The text for participants who did not show up. */
   absentText: string;
+  /** false leaves the absent out of „Публичен“ and „Общ“; absent means true. */
+  includeAbsent?: boolean;
   scopes: ProtocolSelection[];
 }
 
@@ -124,6 +126,7 @@ export async function exportProtocolsFn(
   const now = (deps.clock ?? { now: () => new Date() }).now();
   const workbook = fillProtocolTemplate(template, analyses, scopes, {
     absentText: payload.absentText,
+    includeAbsent: payload.includeAbsent ?? true,
     now,
   });
   const buffer = await workbook.xlsx.writeBuffer();

@@ -39,10 +39,17 @@ const scopeSchema = z
   });
 
 /** The `options` field of the export form (a JSON string). */
-export const exportProtocolsOptionsSchema = z.object({
-  absentText: z.string().trim().min(1).max(100),
-  scopes: z.array(scopeSchema).min(1),
-});
+export const exportProtocolsOptionsSchema = z
+  .object({
+    /** false leaves the absent out of „Публичен“ and „Общ“; then `absentText` is not used. */
+    includeAbsent: z.boolean().default(true),
+    absentText: z.string().trim().max(100),
+    scopes: z.array(scopeSchema).min(1),
+  })
+  .refine((o) => !o.includeAbsent || o.absentText.length > 0, {
+    message: "Попълнете „Текст за неявилите се“",
+    path: ["absentText"],
+  });
 
 const exportProtocolsFormSchema = z.object({
   /** The Protocol template, an .xlsx file. */
@@ -51,7 +58,7 @@ const exportProtocolsFormSchema = z.object({
     .min(1, "Файлът е празен")
     .max(MAX_TEMPLATE_BYTES, "Файлът е твърде голям (най-много 10 MB)")
     .refine((f) => /\.xlsx$/i.test(f.name), "Шаблонът трябва да е .xlsx файл"),
-  /** JSON: `{ absentText, scopes: [{ categoryId, subcategoryId, public, internal }] }`. */
+  /** JSON: `{ includeAbsent, absentText, scopes: [{ categoryId, subcategoryId, public, internal }] }`. */
   options: z
     .string()
     .transform((text, ctx) => {
@@ -136,7 +143,7 @@ export function protocolRoutes(dependencies: ServerDependencies) {
         summary: "Export protocols: fill the chosen Excel template with the results",
         description:
           "`multipart/form-data` with `template` (the .xlsx template, at most " +
-          "10 MB) and `options` (JSON string: `{ absentText, scopes: " +
+          "10 MB) and `options` (JSON string: `{ includeAbsent, absentText, scopes: " +
           "[{ categoryId, subcategoryId | null, public, internal }] }`). " +
           "Returns the filled workbook; the file name is in `Content-Disposition`. " +
           "A template that cannot be filled gives 422 with every problem in " +
@@ -167,6 +174,7 @@ export function protocolRoutes(dependencies: ServerDependencies) {
           {
             eventId: c.req.param("eventId"),
             template: new Uint8Array(await template.arrayBuffer()),
+            includeAbsent: options.includeAbsent,
             absentText: options.absentText,
             scopes: options.scopes,
           },

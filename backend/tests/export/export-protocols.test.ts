@@ -334,6 +334,44 @@ describe("protocol export", () => {
     expect(merges(ws)).toContain("D8:G8");
   });
 
+  test("without the absent, „Публичен“ and „Общ“ end with the last result", async () => {
+    const deps = { ...makeWorld(world()), clock: { now: () => NOW } };
+    const result = await exportProtocolsFn(
+      { eventId: EVENT_ID, template: await buildTemplate(), absentText: "", includeAbsent: false, scopes: [both] },
+      deps as never,
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(result.buffer) as never);
+    for (const name of ["Публичен Програмиране", "Общ Програмиране"]) {
+      const ws = wb.getWorksheet(name)!;
+      expect(col(ws, "B", 4, 7)).toEqual(["Анна Чакаща", "Иван Иванов", "Мария Петрова", "Георги Тодоров"]);
+      expect(ws.getCell("B8").value).toBeNull();
+      for (let r = 1; r <= ws.rowCount; r++) {
+        for (const c of ["B", "D"]) {
+          expect(ws.getCell(`${c}${r}`).value).not.toBe("Борис Неявил");
+        }
+      }
+      expect(merges(ws).some((m) => m.startsWith("D8:"))).toBe(false);
+    }
+    // „Публичен“: 4 rows from row 4, then the blank row and the thanks moved down by 3.
+    expect(wb.getWorksheet("Публичен Програмиране")!.getCell("A9").value).toBe("Благодарим на участниците");
+  });
+
+  test("without the absent, a scope with only absent participants gets an empty table", async () => {
+    const deps = {
+      ...makeWorld(world({ registrations: [person("r5", "Борис", "Неявил", { turnedIn: false })], scores: [] })),
+      clock: { now: () => NOW },
+    };
+    const result = await exportProtocolsFn(
+      { eventId: EVENT_ID, template: await buildTemplate(), absentText: "", includeAbsent: false, scopes: [both] },
+      deps as never,
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(result.buffer) as never);
+    const ws = wb.getWorksheet("Публичен Програмиране")!;
+    for (let r = 1; r <= ws.rowCount; r++) expect(ws.getCell(`B${r}`).value).not.toBe("Борис Неявил");
+  });
+
   test("„Публичен“ and „Общ“ list everyone by total, a pending result without a place, the absent last", async () => {
     const { wb } = await run(world(), await buildTemplate());
     for (const name of ["Публичен Програмиране", "Общ Програмиране"]) {

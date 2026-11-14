@@ -37,6 +37,8 @@ export interface FillScope {
 export interface FillOptions {
   /** The text of an absent participant's merged cell. */
   absentText: string;
+  /** false: the absent are left out of „Публичен“ and „Общ“. */
+  includeAbsent: boolean;
   now: Date;
 }
 
@@ -91,7 +93,12 @@ const blank = (participant: ParticipantInfo, kind: DataRow["kind"]): DataRow => 
   note: null,
 });
 
-function dataRowsOf(kind: SheetKind, data: ScopeProtocolData, juror?: JurorProtocol): DataRow[] {
+function dataRowsOf(
+  kind: SheetKind,
+  data: ScopeProtocolData,
+  includeAbsent: boolean,
+  juror?: JurorProtocol,
+): DataRow[] {
   if (kind === "juror") {
     return (juror?.rows ?? []).map((r) => ({
       ...blank(r.participant, "ranked"),
@@ -109,10 +116,10 @@ function dataRowsOf(kind: SheetKind, data: ScopeProtocolData, juror?: JurorProto
     total: row.total,
     note: row.pendingReason ? pendingNote(row.pendingReason) : null,
   });
-  // „Публичен“ and „Общ“ list everyone: by total, the absent last.
+  // „Публичен“ and „Общ“ list everyone: by total, the absent last (unless left out).
   return [
     ...data.results.map((r) => result(r, r.place === null ? "pending" : "ranked")),
-    ...data.absent.map((p) => blank(p, "absent")),
+    ...(includeAbsent ? data.absent.map((p) => blank(p, "absent")) : []),
   ];
 }
 
@@ -305,7 +312,7 @@ function renderSheet(
   const { kind, data, juror } = plan;
   const tws = analysis.ws;
   const criteria = data.criteria;
-  const dataRows = dataRowsOf(kind, data, juror);
+  const dataRows = dataRowsOf(kind, data, options.includeAbsent, juror);
   const jurors = data.jurors;
   const sampleRow = analysis.sampleRow!;
   const nameRow = analysis.nameRow;

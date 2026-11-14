@@ -917,9 +917,11 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
 - `GET /events/:eventId/protocols/warnings` returns `getProtocolWarningsFn`'s
   list as a JSON array; `POST /events/:eventId/protocols` is `multipart/form-data`
   with `template` (the .xlsx, at most 10 MB: 413 over it, 400 when empty or not
-  `.xlsx`) and `options` (a JSON string: `{ absentText, scopes: [{ categoryId,
-  subcategoryId | null, public, internal }] }`, trimmed `absentText` 1-100
-  characters, at least one scope, each with „Публично“ or „Вътрешно“; else 400
+  `.xlsx`) and `options` (a JSON string: `{ includeAbsent?, absentText, scopes:
+  [{ categoryId, subcategoryId | null, public, internal }] }`; `includeAbsent`
+  defaults to true, and false leaves the absent out of „Публичен“ and „Общ“;
+  trimmed `absentText` at most 100 characters and not empty while the absent
+  are included, at least one scope, each with „Публично“ or „Вътрешно“; else 400
   `{ message, issues }`). It answers with the workbook
   (`Content-Disposition: attachment; filename="<ASCII fallback>";
   filename*=UTF-8''<percent-encoded name>`); 400 for a category or age group not
@@ -932,7 +934,7 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   `sampleTemplate.ts` (the three sheets, every marker each allows, a placeholder
   header and picture; a test keeps it passing the template check, so change it
   together with `markers.ts`).
-- `exportProtocolsFn({ eventId, template, absentText, scopes }, deps)` returns
+- `exportProtocolsFn({ eventId, template, absentText, includeAbsent?, scopes }, deps)` returns
   `{ buffer, filename }` (`protocols_<event slug>_YYYY-MM-DD_HH-mm.xlsx`,
   the time in Europe/Sofia; `_public` or `_internal` before `.xlsx` when only
   one kind is selected). A scope is `{ categoryId, subcategoryId | null,
@@ -954,7 +956,7 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   builder (ranked, pending, absent rows; „Публичен“ and „Общ“ list the ranked
   and pending together by total, the absent last; a pending row is light
   yellow with a note on why it has no place yet; per juror their finished participants,
-  own places 1, 1, 3). The jurors of a scope are everyone with a jury assignment
+  own places 1, 1, 3; the absent are left out when `includeAbsent` is false). The jurors of a scope are everyone with a jury assignment
   (`juryAssignmentRepository.listByEvent`) for the category whose subcategory is
   null or the scope's, in any phase, plus anyone with jury scores on the scope's
   criteria (a participant's scores in their other categories do not count);

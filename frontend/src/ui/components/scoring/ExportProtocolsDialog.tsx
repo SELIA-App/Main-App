@@ -30,6 +30,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tool
 import { downloadBlob } from "@/ui/lib/download";
 import {
   checkState,
+  exportBlocker,
   initialSelection,
   isExportable,
   protocolTree,
@@ -66,6 +67,7 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
   const tree = useMemo(() => protocolTree(warnings), [warnings]);
 
   const [file, setFile] = useState<File | null>(null);
+  const [includeAbsent, setIncludeAbsent] = useState(true);
   const [absentText, setAbsentText] = useState(DEFAULT_ABSENT_TEXT);
   const [selection, setSelection] = useState<ProtocolSelection>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -83,16 +85,13 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
   const lines = warningLines(warnings, selection);
   const allState = checkState(warnings, selection);
   // Why „Експорт“ cannot be pressed yet, shown when hovering it.
-  const blocker =
-    file === null
-      ? "Изберете файл в „Шаблон (.xlsx)“."
-      : warningsQuery.isLoading
-        ? "Изчакайте проверката за проблеми."
-        : scopes.length === 0
-          ? "Отметнете поне един протокол в „Какво да се включи“."
-          : absentText.trim() === ""
-            ? "Попълнете „Текст за неявилите се“."
-            : null;
+  const blocker = exportBlocker({
+    hasFile: file !== null,
+    loading: warningsQuery.isLoading,
+    scopeCount: scopes.length,
+    includeAbsent,
+    absentText,
+  });
 
   const toggleExpanded = (categoryId: string) =>
     setExpanded((prev) => {
@@ -115,7 +114,7 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
     try {
       const result = await exportMutation.mutateAsync({
         template: file,
-        options: { absentText: absentText.trim(), scopes },
+        options: { includeAbsent, absentText: includeAbsent ? absentText.trim() : "", scopes },
       });
       downloadBlob(result.blob, result.filename);
       toast.success("Протоколите бяха изтеглени");
@@ -160,11 +159,20 @@ function ExportProtocolsForm({ eventId, onDone }: { eventId: string; onDone: () 
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="protocol-absent">Текст за неявилите се</Label>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="protocol-include-absent"
+              aria-label="Включи неявилите се"
+              checked={includeAbsent}
+              onCheckedChange={(v) => setIncludeAbsent(v === true)}
+            />
+            <Label htmlFor="protocol-absent">Текст за неявилите се</Label>
+          </div>
           <Input
             id="protocol-absent"
             value={absentText}
             maxLength={100}
+            disabled={!includeAbsent}
             onChange={(e) => setAbsentText(e.target.value)}
           />
         </div>

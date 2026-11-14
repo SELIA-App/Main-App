@@ -145,6 +145,11 @@ describe("POST /events/:eventId/protocols", () => {
     }
   });
 
+  test("leaving the absent out needs no text for them", async () => {
+    const response = await post("admin", { options: options({ includeAbsent: false, absentText: "" }) });
+    expect(response.status).toBe(200);
+  });
+
   test("a template that cannot be filled gives 422 with the issues", async () => {
     const response = await post("admin", { template: await buildTemplate({ skip: ["Публичен"] }) });
     expect(response.status).toBe(422);
@@ -161,6 +166,8 @@ describe("POST /events/:eventId/protocols", () => {
   test("invalid options or file give 400 with message and issues", async () => {
     const bad: unknown[] = [
       options({ absentText: "   " }),
+      options({ includeAbsent: true, absentText: "" }),
+      options({ includeAbsent: "no" }),
       options({ scopes: [] }),
       options({ scopes: [{ categoryId: CAT, subcategoryId: null, public: false, internal: false }] }),
       options({ scopes: [{ categoryId: "nope", subcategoryId: null, public: true, internal: true }] }),

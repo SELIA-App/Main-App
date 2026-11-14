@@ -3,6 +3,7 @@ import test from "node:test";
 import { filenameFromDisposition } from "../src/lib/contentDisposition.ts";
 import {
   checkState,
+  exportBlocker,
   initialSelection,
   protocolTree,
   selectedScopes,
@@ -65,4 +66,13 @@ test("the file name comes from filename*, decoded", () => {
   );
   assert.equal(filenameFromDisposition('attachment; filename="a.xlsx"'), "a.xlsx");
   assert.equal(filenameFromDisposition(null), null);
+});
+
+test("the absent text is needed only while the absent are included", () => {
+  const form = { hasFile: true, loading: false, scopeCount: 1, includeAbsent: true, absentText: "не се явил" };
+  assert.equal(exportBlocker(form), null);
+  assert.match(exportBlocker({ ...form, absentText: "  " }), /Текст за неявилите се/);
+  assert.equal(exportBlocker({ ...form, includeAbsent: false, absentText: "" }), null);
+  assert.match(exportBlocker({ ...form, hasFile: false }), /Шаблон/);
+  assert.match(exportBlocker({ ...form, scopeCount: 0 }), /Какво да се включи/);
 });

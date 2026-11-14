@@ -127,3 +127,23 @@ export function warningLines(
   }
   return lines;
 }
+
+/** What the export form holds when „Експорт“ is pressed. */
+export interface ExportFormState {
+  hasFile: boolean;
+  loading: boolean;
+  scopeCount: number;
+  includeAbsent: boolean;
+  absentText: string;
+}
+
+/** Why „Експорт“ cannot be pressed yet (shown when hovering it), or null when it can. */
+export function exportBlocker(form: ExportFormState): string | null {
+  if (!form.hasFile) return "Изберете файл в „Шаблон (.xlsx)“.";
+  if (form.loading) return "Изчакайте проверката за проблеми.";
+  if (form.scopeCount === 0) return "Отметнете поне един протокол в „Какво да се включи“.";
+  if (form.includeAbsent && form.absentText.trim() === "") {
+    return "Попълнете „Текст за неявилите се“ или махнете отметката пред него.";
+  }
+  return null;
+}

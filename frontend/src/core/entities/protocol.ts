@@ -20,6 +20,8 @@ export interface ProtocolExportScope {
 }
 
 export interface ProtocolExportOptions {
+  /** false leaves the absent out of „Публичен“ and „Общ“. */
+  includeAbsent: boolean;
   absentText: string;
   scopes: ProtocolExportScope[];
 }
