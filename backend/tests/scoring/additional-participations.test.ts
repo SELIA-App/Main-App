@@ -692,7 +692,7 @@ describe("one person in two groups", () => {
   });
 
   test("moving between groups of one category leaves the other category's group, scores and turn-in alone", async () => {
-    const past = new Date(Date.now() - HOUR);
+    const past = new Date(NOW.getTime() - HOUR);
     const { deps, registrations, scores } = world({
       registrations: people(),
       scores: [
