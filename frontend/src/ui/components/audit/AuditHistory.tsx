@@ -452,7 +452,7 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                   <TableHead>Модул</TableHead>
                   <TableHead>Извършил</TableHead>
                   <TableHead className="w-[32ch] min-w-[32ch]">Действие</TableHead>
-                  <TableHead>Обект</TableHead>
+                  <TableHead className="min-w-[24ch]">Обект</TableHead>
                   <TableHead>Резултат</TableHead>
                 </TableRow>
               </TableHeader>
@@ -518,7 +518,32 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                         <TableCell className="w-[32ch] min-w-[32ch] max-w-[32ch] whitespace-normal break-normal">
                           {actionLabel(entry)}
                         </TableCell>
-                        <TableCell>{entry.objectName ?? "—"}</TableCell>
+                        {/* Several objects collapse to the first one and a „+N“
+                            chip that opens the details, where all are listed. */}
+                        <TableCell className="max-w-[40ch] whitespace-normal">
+                          {entry.objects.length === 0 ? (
+                            "—"
+                          ) : (
+                            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span>{entry.objects[0]}</span>
+                              {entry.objects.length > 1 ? (
+                                <Badge variant="neutral" asChild>
+                                  <button
+                                    type="button"
+                                    className="cursor-pointer hover:bg-accent hover:text-accent-foreground"
+                                    title={
+                                      isOpen ? "Скрий" : "Покажи всички"
+                                    }
+                                    aria-expanded={isOpen}
+                                    onClick={() => toggle(entry.id)}
+                                  >
+                                    +{entry.objects.length - 1}
+                                  </button>
+                                </Badge>
+                              ) : null}
+                            </span>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <Badge
                             variant={entry.status < 400 ? "success" : "destructive"}
@@ -536,6 +561,12 @@ export function AuditHistory({ scope }: { scope: AuditHistoryScope }) {
                                 <ul className="space-y-0.5 text-sm">
                                   {entry.objectDetails.map((line, i) => (
                                     <li key={i}>{line}</li>
+                                  ))}
+                                </ul>
+                              ) : entry.objects.length > 1 ? (
+                                <ul className="list-disc space-y-0.5 pl-5 text-sm">
+                                  {entry.objects.map((name, i) => (
+                                    <li key={i}>{name}</li>
                                   ))}
                                 </ul>
                               ) : null}
