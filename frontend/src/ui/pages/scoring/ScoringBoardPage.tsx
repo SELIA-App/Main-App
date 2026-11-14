@@ -45,7 +45,11 @@ import { Skeleton } from "@/ui/components/ui/skeleton";
 import { ModuleTabsList, ModuleTabsTrigger } from "@/ui/components/admin/ModuleTabs";
 import { Tabs } from "@/ui/components/ui/tabs";
 import { useScopedEvent } from "@/ui/hooks/useScopedEvent";
-import { participantLabel, type ScoringSearch } from "@/ui/lib/scoringBoard";
+import {
+  defaultSortDirection,
+  participantLabel,
+  type ScoringSearch,
+} from "@/ui/lib/scoringBoard";
 
 const scopeKey = (scope: ScoringBoardScope) =>
   `${scope.categoryId}:${scope.subcategoryId ?? ""}`;
@@ -312,7 +316,7 @@ export function ScoringBoardPage() {
               columns={columns}
               sort={search.sort ?? "code"}
               direction={
-                search.dir ?? (search.sort === "total" ? "desc" : "asc")
+                search.dir ?? defaultSortDirection(search.sort ?? "code")
               }
               onSortChange={(sort, dir) => setSearch({ sort, dir })}
               mineOnly={search.mine ?? false}

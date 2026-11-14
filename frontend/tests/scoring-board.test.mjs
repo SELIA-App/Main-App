@@ -11,6 +11,7 @@ import {
   phaseLockReason,
   tieGroups,
   boardColumnOrder,
+  defaultSortDirection,
   validateScoringSearch,
   visibleBoardRows,
 } from "../src/ui/lib/scoringBoard.ts";
@@ -263,4 +264,31 @@ test("sorts by name, a group by its name, no name last", () => {
   assert.deepEqual(names("asc"), ["3", "4", "1", "2"]);
   assert.deepEqual(names("desc"), ["1", "4", "3", "2"]);
   assert.equal(validateScoringSearch({ sort: "name" }).sort, "name");
+});
+
+test("sorts by any column; an empty cell goes last either way", () => {
+  const rows = [
+    row("1", 5, { subcategoryName: "8 клас", categoryLabelName: null, myTotal: 3, externalTotal: 1, juryTotal: 4, finishedJurors: 1, criteriaAverages: { c: 2 }, turnedIn: true }),
+    row("2", 7, { subcategoryName: "5 клас", categoryLabelName: "Б", myTotal: null, externalTotal: 3, juryTotal: 0, finishedJurors: 0, criteriaAverages: {}, turnedIn: false }),
+    row("3", 6, { subcategoryName: "10 клас", categoryLabelName: "А", myTotal: 9, externalTotal: 2, juryTotal: 6, finishedJurors: 2, criteriaAverages: { c: 8 }, turnedIn: true, myState: "finished" }),
+  ];
+  const codes = (sort, direction) =>
+    visibleBoardRows(rows, { query: "", mineOnly: false, sort, direction }).map((r) => r.code);
+  assert.deepEqual(codes("subcategory", "asc"), ["2", "1", "3"]);
+  assert.deepEqual(codes("label", "asc"), ["3", "2", "1"]);
+  assert.deepEqual(codes("label", "desc"), ["2", "3", "1"]);
+  assert.deepEqual(codes("mine", "desc"), ["3", "1", "2"]);
+  assert.deepEqual(codes("automatic", "desc"), ["2", "3", "1"]);
+  assert.deepEqual(codes("jury", "asc"), ["1", "3", "2"]);
+  assert.deepEqual(codes("criterion:c", "desc"), ["3", "1", "2"]);
+});
+
+test("a sort from the URL and the direction each column starts with", () => {
+  assert.equal(validateScoringSearch({ sort: "criterion:abc" }).sort, "criterion:abc");
+  assert.equal(validateScoringSearch({ sort: "criterion:" }).sort, undefined);
+  assert.equal(validateScoringSearch({ sort: "status" }).sort, undefined);
+  assert.equal(validateScoringSearch({ sort: "nope" }).sort, undefined);
+  assert.equal(defaultSortDirection("total"), "desc");
+  assert.equal(defaultSortDirection("criterion:abc"), "desc");
+  assert.equal(defaultSortDirection("name"), "asc");
 });

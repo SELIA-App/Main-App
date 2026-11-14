@@ -1,7 +1,42 @@
 import { boardRowLabelNames, matchesLabelFilter } from "./categoryLabels.ts";
 import type { ScoringBoard, ScoringBoardParticipant } from "@/core/entities";
 
-export type BoardSort = "code" | "name" | "total";
+/** A board column to sort by; a criterion as `criterion:<id>`. */
+export type BoardSort =
+  | "code"
+  | "name"
+  | "subcategory"
+  | "label"
+  | "mine"
+  | "automatic"
+  | "jury"
+  | "total"
+  | `criterion:${string}`;
+
+const SORTS = new Set<string>([
+  "code",
+  "name",
+  "subcategory",
+  "label",
+  "mine",
+  "automatic",
+  "jury",
+  "total",
+]);
+
+export const isBoardSort = (value: unknown): value is BoardSort =>
+  typeof value === "string" &&
+  (SORTS.has(value) || (value.startsWith("criterion:") && value.length > 10));
+
+/** Points start from the highest; text and code from the start. */
+export const defaultSortDirection = (sort: BoardSort): SortDirection =>
+  sort === "mine" ||
+  sort === "automatic" ||
+  sort === "jury" ||
+  sort === "total" ||
+  sort.startsWith("criterion:")
+    ? "desc"
+    : "asc";
 export type SortDirection = "asc" | "desc";
 
 /** URL state of the scoring board: tab, sort, the "mine only" filter and the expanded view. */
@@ -48,10 +83,7 @@ export function validateScoringSearch(
 ): ScoringSearch {
   return {
     scope: typeof search.scope === "string" ? search.scope : undefined,
-    sort:
-      search.sort === "code" || search.sort === "name" || search.sort === "total"
-        ? search.sort
-        : undefined,
+    sort: isBoardSort(search.sort) ? search.sort : undefined,
     dir: search.dir === "asc" || search.dir === "desc" ? search.dir : undefined,
     mine: search.mine === true || search.mine === "true" ? true : undefined,
     expanded:
@@ -143,6 +175,12 @@ export function visibleBoardRows<
     | "group"
     | "scoringBlocked"
     | "categoryLabelName"
+    | "subcategoryName"
+    | "myScores"
+    | "myTotal"
+    | "criteriaAverages"
+    | "juryTotal"
+    | "externalTotal"
   >,
 >(
   participants: T[],
@@ -208,16 +246,67 @@ export function visibleBoardRows<
       if (last !== 0) return last;
       const byCode = a.code.localeCompare(b.code, "bg", { numeric: true });
       if (options.sort === "code") return factor * byCode;
-      if (options.sort === "name") {
-        // A group by its name; no name goes last whichever the order.
-        const nameOf = (p: T) => (p.group ? p.group.name : p.name) || null;
-        const an = nameOf(a);
-        const bn = nameOf(b);
-        if (!an || !bn) return (an ? 0 : 1) - (bn ? 0 : 1) || byCode;
-        return factor * an.localeCompare(bn, "bg") || byCode;
+      const av = sortValue(a, options.sort);
+      const bv = sortValue(b, options.sort);
+      // An empty cell goes last whichever the order.
+      if (av === null || bv === null) {
+        return (av === null ? 1 : 0) - (bv === null ? 1 : 0) || byCode;
       }
-      return factor * (a.total - b.total) || byCode;
+      return factor * compareValues(av, bv) || byCode;
     });
+}
+
+type SortValue = string | number;
+
+/**
+ * What a row is sorted by in a column; null for an empty cell. The juror's
+ * own criterion score, or the jury's average for whoever watches them all.
+ */
+function sortValue(
+  p: Pick<
+    ScoringBoardParticipant,
+    | "name"
+    | "group"
+    | "subcategoryName"
+    | "categoryLabelName"
+    | "myScores"
+    | "myTotal"
+    | "criteriaAverages"
+    | "juryTotal"
+    | "externalTotal"
+    | "finishedJurors"
+    | "total"
+  >,
+  sort: Exclude<BoardSort, "code">,
+): SortValue | null {
+  switch (sort) {
+    case "name":
+      // A group by its name.
+      return (p.group ? p.group.name : p.name) || null;
+    case "subcategory":
+      return p.subcategoryName || null;
+    case "label":
+      return p.categoryLabelName || null;
+    case "mine":
+      return p.myTotal ?? null;
+    case "automatic":
+      return p.externalTotal ?? null;
+    case "jury":
+      return p.finishedJurors > 0 ? p.juryTotal : null;
+    case "total":
+      return p.total;
+    default: {
+      const id = sort.slice("criterion:".length);
+      return (p.criteriaAverages ?? p.myScores)?.[id] ?? null;
+    }
+  }
+}
+
+function compareValues(a: SortValue, b: SortValue): number {
+  if (typeof a === "string" && typeof b === "string") {
+    return a.localeCompare(b, "bg", { numeric: true });
+  }
+  return (a as number) - (b as number);
 }
 
 /** Why a juror can't change scores from another phase. */

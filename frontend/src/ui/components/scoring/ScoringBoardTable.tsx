@@ -50,6 +50,7 @@ import {
   type BoardColumns,
   type BoardSort,
   boardColumnOrder,
+  defaultSortDirection,
   type SortDirection,
   type SubmissionFilter,
   formatPoints,
@@ -256,47 +257,42 @@ export function ScoringBoardTable({
     if (sort === column) {
       onSortChange(column, direction === "asc" ? "desc" : "asc");
     } else {
-      onSortChange(column, column === "total" ? "desc" : "asc");
+      onSortChange(column, defaultSortDirection(column));
     }
   };
 
   const sortIcon = (column: BoardSort) =>
     sort !== column ? null : direction === "asc" ? (
-      <ArrowUp className="size-3.5" />
+      <ArrowUp className="size-3.5 shrink-0" />
     ) : (
-      <ArrowDown className="size-3.5" />
+      <ArrowDown className="size-3.5 shrink-0" />
     );
+
+  /** A heading that sorts by its column; a second click turns the order. */
+  const sortHead = (column: BoardSort, label: string, right = false) => (
+    <TableHead className={right ? "text-right" : undefined}>
+      <button
+        type="button"
+        className={cn("flex items-center gap-1", right && "ml-auto")}
+        onClick={() => toggleSort(column)}
+      >
+        {right && sortIcon(column)}
+        {label}
+        {!right && sortIcon(column)}
+      </button>
+    </TableHead>
+  );
 
   const headCell = (column: BoardColumn) => {
     switch (column) {
       case "code":
-        return (
-          <TableHead>
-            <button
-              type="button"
-              className="flex items-center gap-1"
-              onClick={() => toggleSort("code")}
-            >
-              Код {sortIcon("code")}
-            </button>
-          </TableHead>
-        );
+        return sortHead("code", "Код");
       case "name":
-        return (
-          <TableHead>
-            <button
-              type="button"
-              className="flex items-center gap-1"
-              onClick={() => toggleSort("name")}
-            >
-              Име {sortIcon("name")}
-            </button>
-          </TableHead>
-        );
+        return sortHead("name", "Име");
       case "subcategory":
-        return <TableHead>Възрастова група</TableHead>;
+        return sortHead("subcategory", "Възрастова група");
       case "label":
-        return <TableHead>Етикет</TableHead>;
+        return sortHead("label", "Етикет");
       case "criteria":
         return (
           <>
@@ -315,39 +311,36 @@ export function ScoringBoardTable({
                       <PhaseLockInfo reason={criterionLockReason(c.id)} />
                     </span>
                   )}
-                  <span className="leading-tight" title={c.name}>
-                    {headerLines(c.name).map((line, i) => (
-                      <span key={i} className="block max-w-52 truncate">
-                        {line}
-                      </span>
-                    ))}
-                  </span>
-                  <span className="shrink-0 pl-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                    /{c.maxPoints}
-                  </span>
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 text-right"
+                    onClick={() => toggleSort(`criterion:${c.id}`)}
+                  >
+                    {sortIcon(`criterion:${c.id}`)}
+                    <span className="leading-tight" title={c.name}>
+                      {headerLines(c.name).map((line, i) => (
+                        <span key={i} className="block max-w-52 truncate">
+                          {line}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="shrink-0 pl-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                      /{c.maxPoints}
+                    </span>
+                  </button>
                 </div>
               </TableHead>
             ))}
           </>
         );
       case "mine":
-        return <TableHead className="text-right">Мое общо</TableHead>;
+        return sortHead("mine", "Мое общо", true);
       case "automatic":
-        return <TableHead className="text-right">Автоматични</TableHead>;
+        return sortHead("automatic", "Автоматични", true);
       case "jury":
-        return <TableHead className="text-right">Средно жури</TableHead>;
+        return sortHead("jury", "Средно жури", true);
       case "total":
-        return (
-          <TableHead className="text-right">
-            <button
-              type="button"
-              className="ml-auto flex items-center gap-1"
-              onClick={() => toggleSort("total")}
-            >
-              Общо {sortIcon("total")}
-            </button>
-          </TableHead>
-        );
+        return sortHead("total", "Общо", true);
       case "status":
         return <TableHead>Статус</TableHead>;
       case "actions":
