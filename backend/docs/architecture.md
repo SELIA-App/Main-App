@@ -956,7 +956,8 @@ places and two decimals: ADR 0016 and 0017). The code is `app/export/protocols/`
   yellow with a note on why it has no place yet; per juror their finished participants,
   own places 1, 1, 3). The jurors of a scope are everyone with a jury assignment
   (`juryAssignmentRepository.listByEvent`) for the category whose subcategory is
-  null or the scope's, in any phase, plus anyone with jury scores in the scope;
+  null or the scope's, in any phase, plus anyone with jury scores on the scope's
+  criteria (a participant's scores in their other categories do not count);
   each gets a „Жури“ sheet and a signature in „Общ“, with no rows if nothing is finished. `markers.ts` holds the marker table (the contract with
   organizers' files: change it together with the sample template and the guide),
   `templateSheet.ts` reads and checks a template sheet, `fillTemplate.ts` copies

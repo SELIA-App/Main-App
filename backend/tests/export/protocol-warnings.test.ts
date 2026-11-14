@@ -37,6 +37,21 @@ describe("protocol warnings", () => {
     });
   });
 
+  test("drafts of the same participants in another category are not counted", async () => {
+    const [w] = await warnings({
+      categories: [{ id: "cat", name: "Програмиране" }],
+      registrations: [p("r1")],
+      criteria: [...crit, { id: "x1", name: "Сюжет", categoryId: "other" }],
+      maxExaminers: 1,
+      scores: [
+        { r: "r1", c: "c1", juror: "ja", value: 8 },
+        // r1 is also in another category, with a draft there.
+        { r: "r1", c: "x1", juror: "jx", value: 5, finished: false },
+      ],
+    });
+    expect(w).toMatchObject({ categoryId: "cat", unfinishedDraftCount: 0 });
+  });
+
   test("a category with age groups gives one entry per age group; empty ones have no participants", async () => {
     const list = await warnings({
       registrations: [p("r1", { subcategoryId: "s1" })],

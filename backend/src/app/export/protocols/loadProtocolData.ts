@@ -190,7 +190,12 @@ export function createProtocolDataSource(
     const scores = resultIds.length
       ? await deps.scoreRepository.listByRegistrationIds(resultIds)
       : [];
-    const juryScores = scores.filter((s) => s.source === "jury");
+    // A participant may also be in other categories: only this scope's criteria count here,
+    // else a juror who scored them elsewhere would show up in this scope's protocols.
+    const scopeCriterionIds = new Set(scopeResults.criteria.map((c) => c.id));
+    const juryScores = scores.filter(
+      (s) => s.source === "jury" && scopeCriterionIds.has(s.criterionId),
+    );
 
     // Every juror assigned to the category (and this age group, if narrowed to one), any phase,
     // plus anyone who scored here without an assignment. Named from their profile (else username),

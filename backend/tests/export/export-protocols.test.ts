@@ -151,6 +151,79 @@ describe("protocol export", () => {
     );
   });
 
+  test("a juror who scored a participant only in another category is not in this one's protocols", async () => {
+    const { wb } = await run(
+      world({
+        categories: [
+          { id: "cat", name: "Програмиране" },
+          { id: "other", name: "Разказ" },
+        ],
+        criteria: [
+          { id: "c1", name: "Идея", maxPoints: 10, position: 0 },
+          { id: "c2", name: "Код", maxPoints: 5, position: 1 },
+          { id: "x1", name: "Сюжет", maxPoints: 10, position: 0, categoryId: "other" },
+        ],
+        jurors: { ja: { name: "Борис Бояджиев" }, jb: { name: "Анна Андонова" }, jx: { name: "Васил Василев" } },
+        assignments: [{ juror: "jx", categoryId: "other" }],
+        scores: [
+          ...world().scores,
+          // r1 is also in „Разказ“ (an additional participation), scored there by jx; one draft too.
+          { r: "r1", c: "x1", juror: "jx", value: 7 },
+          { r: "r2", c: "x1", juror: "jx", value: 3, finished: false },
+        ],
+      }),
+      await buildTemplate(),
+    );
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      "Публичен Програмиране",
+      "Общ Програмиране",
+      "Жури Андонова Програмиране",
+      "Жури Бояджиев Програмиране",
+    ]);
+    const overall = wb.getWorksheet("Общ Програмиране")!;
+    expect(col(overall, "A", 10, 14)).toEqual([
+      "Оценил:",
+      "Анна Андонова",
+      "Оценил:",
+      "Борис Бояджиев",
+      "Край на протокола",
+    ]);
+  });
+
+  test("an age group's protocols have only its own jurors and those of the whole category", async () => {
+    const { wb } = await run(
+      world({
+        subcategories: [
+          { id: "g79", categoryId: "cat", name: "7-9" },
+          { id: "g1012", categoryId: "cat", name: "10-12" },
+        ],
+        registrations: [
+          person("r1", "Иван", "Иванов", { subcategoryId: "g1012" }),
+          person("r2", "Мария", "Петрова", { subcategoryId: "g79" }),
+        ],
+        jurors: { ja: { name: "Борис Бояджиев" }, jb: { name: "Анна Андонова" }, jc: { name: "Васил Василев" } },
+        assignments: [
+          { juror: "ja", subcategoryId: "g1012" },
+          { juror: "jb", subcategoryId: "g79" },
+          { juror: "jc", subcategoryId: null },
+        ],
+        scores: [
+          { r: "r1", c: "c1", juror: "ja", value: 8 },
+          { r: "r1", c: "c2", juror: "ja", value: 4 },
+          { r: "r2", c: "c1", juror: "jb", value: 6 },
+          { r: "r2", c: "c2", juror: "jb", value: 3 },
+        ],
+      }),
+      await buildTemplate(),
+      [{ categoryId: "cat", subcategoryId: "g1012", public: false, internal: true }],
+    );
+    expect(wb.worksheets.map((w) => w.name.split(" ").slice(0, 2).join(" "))).toEqual([
+      "Общ Програмиране",
+      "Жури Бояджиев",
+      "Жури Василев",
+    ]);
+  });
+
   test("a juror assigned to the category without scores gets an empty sheet and a signature", async () => {
     const { wb } = await run(
       world({
