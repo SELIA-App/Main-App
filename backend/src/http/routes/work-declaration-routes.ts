@@ -45,7 +45,7 @@ const signatureIdParam = pathParam("id", "Signature id.");
 
 /**
  * Work declarations (System module, `system:admin`): the declarations people
- * sign because they work on our contests, and every signing of them, recorded
+ * sign because they work on the events, and every signing of them, recorded
  * by staff. They belong to no event. Validity is computed from the latest
  * signing and the declaration's term (expiring soon: 14 days or fewer left).
  */

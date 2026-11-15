@@ -1,5 +1,5 @@
 -- Seed essential reference data: school types + schools.
--- Generated from dev-resources/legacy-data/{school_types,schools}.json.
+-- Generated from the public school register (school types and schools).
 -- Idempotent: types are upserted by name; schools are inserted only when the
 -- table is empty, so this is safe to run against an already-seeded database.
 

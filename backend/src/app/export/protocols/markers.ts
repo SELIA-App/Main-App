@@ -1,7 +1,7 @@
 /**
  * Markers of a Protocol template (GLOSSARY.md): names in double braces,
  * Bulgarian, case- and whitespace-insensitive. The table is the contract with
- * organizers' files — see docs/tasks/scoring-exports.md.
+ * organizers' files.
  */
 
 export type SheetKind = "public" | "overall" | "juror";

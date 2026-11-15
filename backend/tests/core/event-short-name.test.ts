@@ -20,10 +20,10 @@ describe("event short name", () => {
 
   test("is trimmed and capped at 10 characters", () => {
     expect(
-      createEventInputSchema.parse({ ...base, shortName: " ПРОЛЕТ 2026 " }).shortName,
-    ).toBe("ПРОЛЕТ 2026");
+      createEventInputSchema.parse({ ...base, shortName: " ПРОЛЕТ 26 " }).shortName,
+    ).toBe("ПРОЛЕТ 26");
     expect(
-      createEventInputSchema.safeParse({ ...base, shortName: "ПРОЛЕТ 2026!" }).error
+      createEventInputSchema.safeParse({ ...base, shortName: "ПРОЛЕТ 2026" }).error
         ?.issues[0]?.message,
     ).toBe("Краткото име може да е най-много 10 символа");
   });

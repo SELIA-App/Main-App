@@ -85,8 +85,7 @@ import type { AppEnv } from "../types";
  *
  * The placement flow is deliberately two-step — `POST …/placement-runs` computes
  * and stores a proposal without touching anything, and `…/commit` applies it — so
- * a re-run can never silently reshuffle a half-organised event. See
- * docs/accommodation-phase0.md.
+ * a re-run can never silently reshuffle a half-organised event.
  */
 /** A coach as the list shows it: with its escorts named (`GET …/buses`). */
 const busListItemSchema = busSchema.extend({

@@ -734,7 +734,6 @@ export const participations = pgTable(
 // Placement works on **travel groups** (a school's people), never on individual
 // participants: a group is placed into one hotel as a unit. Rooms inside a hotel
 // are created and filled by hand — the algorithm does not assign them.
-// See docs/accommodation-phase0.md for the decisions behind this shape.
 // ---------------------------------------------------------------------------
 
 /** Who set a placement: the algorithm, or a human overriding it. */
@@ -1075,7 +1074,7 @@ export const buses = pgTable(
     eventId: uuid("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
-    /** Operator/vehicle name as the staff know it, e.g. "ТрансКостя". */
+    /** Operator/vehicle name as the staff know it, e.g. "Автобус А". */
     name: text("name").notNull(),
     operator: text("operator"),
     capacity: integer("capacity"),
@@ -1513,7 +1512,7 @@ export const eventTeamMembers = pgTable(
 
 /**
  * Work declarations: the kinds of declaration people sign because they work on
- * our contests. They belong to no event. Limits mirror
+ * the events. They belong to no event. Limits mirror
  * `WORK_DECLARATION_LIMITS` in core.
  */
 export const workDeclarations = pgTable(

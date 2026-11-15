@@ -15,7 +15,7 @@ import { makeAccommodationDeps, registration } from "./fakes";
 
 /**
  * The dry-run → commit lifecycle, which is what makes re-running the algorithm
- * safe (docs/accommodation-phase0.md Q8). Verified against in-memory
+ * safe. Verified against in-memory
  * repositories — the repo has no test database.
  */
 

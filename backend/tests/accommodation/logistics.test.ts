@@ -23,7 +23,7 @@ import { makeAccommodationDeps, registration } from "./fakes";
 
 /**
  * Presence is stored as orthogonal facts and projected onto the UI's single
- * status (docs/accommodation-phase0.md Q16/Q17). These specs pin the projection
+ * status. These specs pin the projection
  * in both directions, and the isolation between the views that share the row.
  */
 

@@ -38,7 +38,7 @@ import type { AppEnv } from "../types";
  *
  * Scoped by **capability, not by row** — a hotel account may read and edit rooms
  * in any of the event's hotels, because access is deliberately not restricted per
- * hotel (docs/accommodation-phase0.md Q23/Q24). The hotel selector in the UI is a
+ * hotel. The hotel selector in the UI is a
  * filter, not a permission boundary.
  *
  * Room placement is manual by design: the algorithm assigns groups to hotels and

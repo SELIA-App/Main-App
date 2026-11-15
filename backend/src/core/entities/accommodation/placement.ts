@@ -72,7 +72,7 @@ export type MoveGroupPlacementBody = z.infer<
 
 /**
  * Inputs to a run. The two flags keep behaviour that is still under discussion
- * (docs/accommodation-phase0.md Q6, Q12) switchable at call time instead of
+ * switchable at call time instead of
  * baked into the schema.
  */
 export const placementRunParamsSchema = z.object({

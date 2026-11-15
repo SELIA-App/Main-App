@@ -26,7 +26,7 @@ export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
  *
  * This is **finance state, not accommodation state**. It lives in the
  * accommodation module only because the bus and hotel views cannot function
- * without it (see docs/accommodation-phase0.md Q21); it is kept in its own table
+ * without it; it is kept in its own table
  * so it can be extracted wholesale if a finance domain ever appears.
  */
 export const participantPaymentDataSchema = z.object({

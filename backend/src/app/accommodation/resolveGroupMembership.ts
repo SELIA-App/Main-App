@@ -2,8 +2,7 @@
  * Decides which travel group each registration belongs to.
  *
  * Pure and separately tested, because it is the load-bearing rule of the whole
- * module: membership is **derived**, never stored (see
- * docs/accommodation-phase0.md §2.3), so this function is the single definition
+ * module: membership is **derived**, never stored, so this function is the single definition
  * of "who is in a group".
  *
  * Priority, highest first:

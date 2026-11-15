@@ -28,8 +28,6 @@ import type {
  *
  * Order of work matters: coaches are assigned first, because hotel cohesion is
  * defined in terms of which groups end up sharing a coach.
- *
- * See docs/accommodation-phase0.md for the decisions this encodes.
  */
 
 /** A group reduced to the numbers placement reasons about. */

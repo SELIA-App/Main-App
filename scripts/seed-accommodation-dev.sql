@@ -28,20 +28,20 @@
 BEGIN;
 
 -- -----------------------------------------------------------------------------
--- 1. Hotels + event_hotels (capacities: Beta 220, Alpha 260, Gamma 130)
+-- 1. Hotels + event_hotels (capacities: Бета 220, Алфа 260, Гама 130)
 -- -----------------------------------------------------------------------------
 
-INSERT INTO hotels (name)
-VALUES ('Beta'), ('Alpha'), ('Gamma')
+INSERT INTO hotels (name, short_name)
+VALUES ('Хотел „Бета“', 'Бета'), ('Хотел „Алфа“', 'Алфа'), ('СПА хотел „Гама“', 'Гама')
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO event_hotels (event_id, hotel_id, capacity, "position")
 SELECT te.id, h.id, v.capacity, v."position"
 FROM (SELECT id FROM events WHERE slug = 'it-2026') te
 JOIN (VALUES
-  ('Beta', 220, 1),
-  ('Alpha', 260, 2),
-  ('Gamma', 130, 3)
+  ('Хотел „Бета“', 220, 1),
+  ('Хотел „Алфа“', 260, 2),
+  ('СПА хотел „Гама“', 130, 3)
 ) AS v(hotel_name, capacity, "position") ON true
 JOIN hotels h ON h.name = v.hotel_name
 ON CONFLICT (event_id, hotel_id) DO NOTHING;
@@ -55,11 +55,11 @@ SELECT te.id, v.bus_name, v.operator, v.capacity, v.transportation_type::transpo
        v.departure_point, v.departs_at::timestamptz
 FROM (SELECT id FROM events WHERE slug = 'it-2026') te
 JOIN (VALUES
-  ('ВикториБус',       'Виктори Травел ЕООД', 55, 'organized_sofia',   'София, НДК',              '2026-10-15 06:00:00+02'),
-  ('ГериБус',          'Гери Тур ООД',        52, 'organized_sofia',   'София, НДК',              '2026-10-15 06:15:00+02'),
-  ('КрисБус',          'Крис Травъл',         58, 'organized_plovdiv', 'Пловдив, Централна гара', '2026-10-15 06:30:00+02'),
-  ('ТрансКостя',       'Транс Костя ЕООД',    50, 'organized_plovdiv', 'Пловдив, Централна гара', '2026-10-15 06:45:00+02'),
-  ('ХрисТан Експрес',  'ХрисТан ООД',         60, 'organized_sofia',   'София, НДК',              '2026-10-15 07:00:00+02')
+  ('Автобус А',       'Примерен Превоз 1 ЕООД', 55, 'organized_sofia',   'София, НДК',              '2026-10-15 06:00:00+02'),
+  ('Автобус Б',          'Примерен Превоз 2 ООД',        52, 'organized_sofia',   'София, НДК',              '2026-10-15 06:15:00+02'),
+  ('Автобус В',          'Примерен Превоз 3',         58, 'organized_plovdiv', 'Пловдив, Централна гара', '2026-10-15 06:30:00+02'),
+  ('Автобус Г',       'Примерен Превоз 4 ЕООД',    50, 'organized_plovdiv', 'Пловдив, Централна гара', '2026-10-15 06:45:00+02'),
+  ('Автобус Д',  'Примерен Превоз 5 ООД',         60, 'organized_sofia',   'София, НДК',              '2026-10-15 07:00:00+02')
 ) AS v(bus_name, operator, capacity, transportation_type, departure_point, departs_at) ON true
 ON CONFLICT (event_id, name) DO NOTHING;
 
@@ -330,20 +330,20 @@ INSERT INTO rooms (event_hotel_id, label, capacity)
 SELECT ehn.event_hotel_id, v.label, v.capacity
 FROM event_hotels_named ehn
 JOIN (VALUES
-  ('Beta',    '101',          2),
-  ('Beta',    '102',          3),
-  ('Beta',    '5//2',         2),
-  ('Beta',    '103',          2),
-  ('Beta',    '104',          4),
-  ('Alpha',     '201',          2),
-  ('Alpha',     '202',          3),
-  ('Alpha',     'Къща 11-хол',  6),
-  ('Alpha',     '203',          2),
-  ('Alpha',     '204',          2),
-  ('Gamma', '301',          2),
-  ('Gamma', '302',          2),
-  ('Gamma', '5//2',         3),
-  ('Gamma', '303',          2)
+  ('Хотел „Бета“',    '101',          2),
+  ('Хотел „Бета“',    '102',          3),
+  ('Хотел „Бета“',    '5//2',         2),
+  ('Хотел „Бета“',    '103',          2),
+  ('Хотел „Бета“',    '104',          4),
+  ('Хотел „Алфа“',     '201',          2),
+  ('Хотел „Алфа“',     '202',          3),
+  ('Хотел „Алфа“',     'Къща 11-хол',  6),
+  ('Хотел „Алфа“',     '203',          2),
+  ('Хотел „Алфа“',     '204',          2),
+  ('СПА хотел „Гама“', '301',          2),
+  ('СПА хотел „Гама“', '302',          2),
+  ('СПА хотел „Гама“', '5//2',         3),
+  ('СПА хотел „Гама“', '303',          2)
 ) AS v(hotel_name, label, capacity) ON v.hotel_name = ehn.hotel_name
 ON CONFLICT (event_hotel_id, label) DO NOTHING;
 
@@ -445,7 +445,7 @@ WHERE r.benefactor_type IN ('school', 'organization')
 UPDATE registrations
 SET transportation_details = CASE transportation_type
       WHEN 'organized_sofia'   THEN 'Сборен пункт: НДК, 07:00'
-      WHEN 'organized_plovdiv' THEN 'Сборен пункт: Гранд Хотел Пловдив, 07:30'
+      WHEN 'organized_plovdiv' THEN 'Сборен пункт: Хотел „Делта“, Пловдив, 07:30'
     END
 WHERE transportation_type IN ('organized_sofia', 'organized_plovdiv')
   AND transportation_details IS NULL;

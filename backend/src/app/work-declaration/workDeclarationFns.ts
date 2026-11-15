@@ -20,7 +20,7 @@ import { addDays, daysBetween, sofiaDateOf } from "../schedule/dates";
 
 /**
  * Work declarations (`system:admin`): the declarations people sign because
- * they work on our contests, and every signing of them, recorded by staff from
+ * they work on the events, and every signing of them, recorded by staff from
  * the paper. They belong to no event. Every signing is kept; for one person
  * and one declaration only the latest counts.
  */

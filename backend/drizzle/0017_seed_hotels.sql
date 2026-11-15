@@ -1,6 +1,5 @@
--- Seed the hotel catalog with the hotels used by past editions (legacy
--- `rooms.hotel` values: Alpha, Beta, Gamma), under Bulgarian names.
--- The legacy pseudo-hotel "Без настаняване" is not a hotel: personal
+-- Seed the hotel catalog with three example hotels (Alpha, Beta, Gamma),
+-- under Bulgarian names. "Без настаняване" is not a hotel: personal
 -- accommodation is modelled by `registrations.accommodation_type`.
 --
 -- Catalog only: capacity and rooms are per event (`event_hotels`, `rooms`), so

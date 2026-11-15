@@ -1,7 +1,7 @@
 ALTER TABLE "schools" ADD COLUMN "instid" integer;--> statement-breakpoint
 ALTER TABLE "schools" ADD CONSTRAINT "schools_instid_unique" UNIQUE("instid");--> statement-breakpoint
 -- Backfill "instid" for the schools seeded by 0002_seed_schools.sql, using the
--- "id" from dev-resources/legacy-data/schools.json. The seed did not keep that
+-- "id" of the public school register. The seed did not keep that
 -- id, so rows are matched on all seeded attributes. A few legacy entries are
 -- exact duplicates; ROW_NUMBER() pairs them up one-to-one (order is arbitrary
 -- because the rows are indistinguishable). Rows edited since seeding no longer

@@ -374,7 +374,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     const path = `/api/events/${VALID_EVENT_ID}/statistics`;
 
     for (const origin of [
-      "https://contest.example.org",
+      "https://www.example.org",
       "https://example.com",
       "http://localhost:5180",
     ]) {
@@ -385,7 +385,7 @@ describe("GET /api/events/:idOrSlug/statistics", () => {
     const preflight = await request(app, path, {
       method: "OPTIONS",
       headers: {
-        origin: "https://contest.example.org",
+        origin: "https://www.example.org",
         "access-control-request-method": "GET",
       },
     });

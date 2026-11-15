@@ -11,7 +11,7 @@ import { placementSourceSchema } from "./placement";
  */
 export const busDataSchema = z.object({
   eventId: z.uuid(),
-  /** Operator/vehicle name as the staff know it, e.g. "ТрансКостя". */
+  /** Operator/vehicle name as the staff know it, e.g. "Автобус А". */
   name: z.string().min(1),
   operator: z.string().nullable(),
   capacity: z.number().int().positive().nullable(),

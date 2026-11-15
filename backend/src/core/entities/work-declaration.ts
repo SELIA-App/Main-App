@@ -4,7 +4,7 @@ import { scheduleDateSchema } from "./schedule";
 
 /**
  * Work declarations (`system:admin`): declarations people sign because they
- * work on our contests — jurors, Team members, escorts — not because they take
+ * work on the events — jurors, Team members, escorts — not because they take
  * part in one. They belong to no event. Staff record each signature by hand
  * from the paper; every signing is kept, and the latest one counts. The limits
  * below are mirrored by CHECK constraints in the migration; keep them in sync.
