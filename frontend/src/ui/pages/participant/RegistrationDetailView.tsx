@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/ui/components/ui/dialog";
 import { Label } from "@/ui/components/ui/label";
+import { LogoMark } from "@/ui/components/Logo";
 import { Textarea } from "@/ui/components/ui/textarea";
 import { Eyebrow, PageTitle } from "@/ui/components/ui/typography";
 import { StatusTrack } from "@/ui/pages/participant/StatusTrack";
@@ -77,11 +78,10 @@ export function RegistrationDetailView({
         <div className="flex flex-col lg:flex-row">
           <aside className="registration-steps registration-detail-sidebar p-6 lg:w-64 lg:shrink-0 lg:p-7">
             <div className="registration-detail-reference">
-              <img
-                src="/logo-selia.png"
-                alt="SELIA"
-                className="registration-detail-logo"
-              />
+              <div className="registration-detail-logo">
+                <LogoMark className="registration-detail-logo-mark" />
+                <span>SELIA</span>
+              </div>
               <div className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 Референтен №
               </div>

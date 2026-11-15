@@ -43,7 +43,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
-/* example.org brand palette — warm paper (light) */
+/* Brand palette — warm paper (light) */
 :root {
   --radius: 0.625rem;
 
@@ -66,7 +66,7 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   --accent: #efeade;            /* warm-neutral hover fill */
   --accent-foreground: #1a1714;
 
-  /* "Аз" red — errors + destructive */
+  /* Brand red — errors + destructive */
   --destructive: #da222c;
   --destructive-foreground: #ffffff;
 
@@ -264,8 +264,8 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* Participant pages share the shell; only the new registration form uses the
-   event photograph. */
+/* Participant pages share the shell; only the registration form and its detail
+   page use the dark patterned backdrop. */
 .registration-shell {
   position: relative;
   isolation: isolate;
@@ -286,11 +286,20 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   pointer-events: none;
 }
 
+/* A quiet geometric backdrop drawn in CSS: a fine dot grid over a diagonal
+   wash of the primary colour. */
 .registration-shell--photo::before {
   z-index: -2;
-  background: url('/selia-community.jpg') center 42% / cover no-repeat;
-  filter: blur(2.5px);
-  transform: scale(1.02);
+  background-color: #1d2733;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.24) 1px, transparent 1.5px),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--brand-blue) 55%, #1d2733) 0%,
+      #1d2733 55%,
+      color-mix(in srgb, var(--brand-purple) 35%, #1d2733) 100%
+    );
+  background-size: 22px 22px, 100% 100%;
 }
 
 .registration-shell--photo::after {
@@ -345,23 +354,16 @@ input[type='date']:not(:disabled)::-webkit-calendar-picker-indicator:hover {
   outline-offset: 2px;
 }
 
+.registration-nav-logo-mark {
+  flex-shrink: 0;
+  width: clamp(1.5rem, 7vw, 2rem);
+  height: clamp(1.5rem, 7vw, 2rem);
+  color: var(--primary);
+}
+
 .registration-nav-logo-text {
   margin: 0;
-  background: linear-gradient(
-    90deg,
-    #ef1d26 0%,
-    #f58a35 13%,
-    #7181c8 28%,
-    #3bb9c7 42%,
-    #52a786 53%,
-    #3bb9c7 64%,
-    #7181c8 76%,
-    #f58a35 90%,
-    #ef1d26 100%
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+  color: inherit;
   /* Keep the complete wordmark visible next to the navigation controls, even
      on the narrowest phones. */
   font-size: clamp(0.72rem, 4vw, 1.25rem);
@@ -944,9 +946,6 @@ html body[data-scroll-locked] {
     max-width: none;
   }
 
-  .registration-shell--photo::before {
-    background-position: center 38%;
-  }
 
   .registration-content {
     margin-top: 0;
@@ -1103,12 +1102,20 @@ html body[data-scroll-locked] {
 }
 
 .registration-detail-logo {
-  display: block;
-  width: 7rem;
-  max-width: 100%;
-  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-bottom: 1.5rem;
-  transform: translateX(-5.8%);
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.registration-detail-logo-mark {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--primary);
 }
 
 @media (max-width: 639px) {
@@ -1197,8 +1204,9 @@ html body[data-scroll-locked] {
     border-radius: 0 1rem 1rem 0;
   }
 
-  .registration-detail-logo {
-    width: 8rem;
+  .registration-detail-logo-mark {
+    width: 3rem;
+    height: 3rem;
   }
 }
 
@@ -1238,10 +1246,6 @@ html body[data-scroll-locked] {
 
 .registration-shell--recital.registration-shell--photo::before {
   background-color: #0e1a2a;
-  background-position: center;
-  background-size: cover;
-  filter: blur(4px);
-  transform: scale(1.02);
 }
 
 .registration-shell--recital.registration-shell--photo::after {
@@ -1627,6 +1631,7 @@ html body[data-scroll-locked] {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.24);
 }
 
+.dark .registration-shell:not(.registration-shell--recital) .registration-nav-brand,
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-theme [data-slot='button'],
 .dark .registration-shell:not(.registration-shell--recital) .registration-nav-link {
   color: var(--foreground);

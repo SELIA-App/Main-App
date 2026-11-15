@@ -5,6 +5,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useModuleLinks } from "../hooks/useModuleLinks";
 import { useSubdomain } from "../hooks/useSubdomain";
 import { cn } from "@/lib/utils";
+import { LogoMark } from "./Logo";
 
 /**
  * Root shell: a Slack-style far-left rail for switching between modules, with
@@ -61,12 +62,7 @@ export function ModuleShell() {
             aria-label="Начало"
             title="Начало"
           >
-            <img
-              src="/logo-selia.png"
-              alt=""
-              aria-hidden="true"
-              className="size-10 object-contain"
-            />
+            <LogoMark className="size-9 text-primary" />
           </Link>
           {links.map(({ module, to, active }) => {
             const Icon = module.icon;

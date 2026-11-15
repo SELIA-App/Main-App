@@ -4,9 +4,10 @@ import { LayoutDashboard, LogIn, LogOut, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "./ui/button";
+import { LogoMark } from "./Logo";
 
 /**
- * Participant-facing shell: light, friendly, "SELIA" brand.
+ * Participant-facing shell: light, friendly, with the SELIA mark and name.
  * Auth lives inside this flow — sign-in returns to /register.
  */
 export function RegistrationLayout({
@@ -42,7 +43,8 @@ export function RegistrationLayout({
       <header className="registration-header border-b">
         <div className="registration-nav-inner mx-auto flex h-16 max-w-6xl items-center justify-between px-4 lg:px-8">
           <Link to="/me" className="registration-nav-brand" aria-label="Към таблото">
-            <h3 className="registration-nav-logo-text">SELIA</h3>
+            <LogoMark className="registration-nav-logo-mark" />
+            <span className="registration-nav-logo-text">SELIA</span>
           </Link>
           <nav className="registration-nav-actions" aria-label="Профил и настройки">
             {isAuthenticated ? (
