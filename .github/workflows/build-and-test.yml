@@ -1,11 +1,15 @@
 name: Build and Test
 
 on:
-  # Push only: every branch push already runs here (and deploys to staging), so
-  # a pull_request trigger would build and deploy the same commit twice.
   push:
     # Later patterns win: Markdown and docs are skipped, except the staff guide
     # articles, which ship with the frontend and are checked by its tests.
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "!docs/**"
+      - "frontend/content/**"
+  pull_request:
     paths:
       - "**"
       - "!**/*.md"
@@ -18,8 +22,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Deploy workflows gate on this workflow completing successfully (workflow_run).
-#
 # One job, not one per app: every job is billed rounded up to a whole minute
 # and repeats checkout, Bun setup and cache restore. A part that has not
 # changed since the branch's last successful run is skipped.

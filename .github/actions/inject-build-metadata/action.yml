@@ -15,7 +15,7 @@ inputs:
       Commit SHA to record in version.ts. For workflow_run callers pass
       github.event.workflow_run.head_sha — github.sha points at the default
       branch, not the tested commit. Passed in rather than resolved via git
-      because the deploy container may not provide git.
+      because the build container may not provide git.
     required: false
     default: ${{ github.sha }}
 
