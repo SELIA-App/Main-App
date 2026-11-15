@@ -60,7 +60,7 @@ Not everything is scope-gated. The endpoints fall into four tiers:
   registrations only, and a participant list of confirmed, waitlisted **and**
   cancelled ones, one (latest) registration per participant — for open and closed
   events (`GET /events/:idOrSlug/statistics`), the
-  confirmed-registration counter shown on every contest page
+  confirmed-registration counter for an external website
   (`GET /events/:idOrSlug/confirmed-count`, cached 30s server-side / 60s in the
   browser),
   infrastructure health probes (`GET /health`), and the API docs
@@ -195,8 +195,6 @@ is set, turn-in (`PATCH /registrations/:id/turn-in`) and every score write (`…
 `…/scores/finish`, `…/my-scores`, `…/scores/jurors/:jurySubject`) are refused
 with 409, whatever the scoring permission.
 
-See `docs/accommodation-phase0.md` for the reasoning and the open questions.
-
 So a brand-new Logto user can browse events and register themselves immediately;
 you only assign roles to **staff** and **service** apps.
 
@@ -257,11 +255,11 @@ Only these need roles (participants need none):
 | Предадени работи | `scoring:turn-in` |
 | Сертификати | `scoring:certificates` |
 | Админ програма | `schedule:admin` |
-| Service consumer (other microservice, M2M) | `service:read-registrations`, `service:read-scores`, `service:read-accommodation` |
+| Service consumer (another system, M2M) | `service:read-registrations`, `service:read-scores`, `service:read-accommodation` |
 | Git Gate (M2M) | `service:ingest-scores` |
 
-The desk roles may be **shared accounts** (one login per desk, as the legacy
-system used) or personal ones — nothing in the model assumes either, and
+The desk roles may be **shared accounts** (one login per desk, as the
+previous system did) or personal ones — nothing in the model assumes either, and
 personal accounts give better audit trails, since every write is recorded in
 the audit log with the acting subject (see "Audit trail" in
 [architecture.md](./architecture.md)).
@@ -279,7 +277,7 @@ hand out the roles in [roles-and-screens.md](./roles-and-screens.md).
 `bun run logto:test-users --env <name>` (`scripts/create-test-users.ts`)
 creates staff test accounts with these roles (run `logto:permissions` first;
 `LOGTO_ROLE_PREFIX` is honoured). E-mails follow
-`<key><NN>.<env>.test@example.org` — e.g. `jury01.staging.test@example.org` —
+`<key><NN>.<env>.test@example.org` — e.g. `jury01.dev.test@example.org` —
 with keys `organizer`, `deleter` (Организатор (изтриване), 0 by default),
 `accommodation`, `reception`, `registry`, `logistics`, `escort`, `scoring`,
 `jury`, `coordinator`, `turnin`, `certificates`, `schedule`. Each account is named
@@ -390,7 +388,7 @@ between events:
   the sign-in experience for those accounts to sign in. Only User roles that carry a
   permission of `LOGTO_API_RESOURCE` count as ours.
   It obtains its own token via the client-credentials grant at `${LOGTO_ENDPOINT}/oidc/token`.
-  Other microservices that call this service's read endpoints use their **own**
+  Other systems that call this service's read endpoints use their **own**
   M2M apps, granted `service:read-registrations` / `service:read-scores` on this API resource.
 
 ### Consuming participant data (ownership)
@@ -403,7 +401,7 @@ participant details fetch them from Logto directly.
 
 ### Outbound access to other services (future)
 
-Data owned by other microservices (teams, hotel rooms, …) is read over REST with
+Data owned by other services is read over REST with
 M2M auth through outbound ports (see `core/ports/services/outbound-service-directory.ts`),
 never by reaching into another service's database. Concrete clients are added
 when those services exist.

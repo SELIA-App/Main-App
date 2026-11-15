@@ -8,11 +8,10 @@
 > the old → new mapping is in [permissions-plan.md](./permissions-plan.md) §4.
 
 The contract for the four operational views. Each section maps a screenshot from
-the legacy system to the data it consumes, the endpoints it calls, the state
+the previous system to the data it consumes, the endpoints it calls, the state
 transitions it triggers, and its access scope.
 
-Companion docs: [accommodation-phase0.md](./accommodation-phase0.md) (decisions +
-open questions), [logto-setup.md](./logto-setup.md) (scopes), and the live
+Companion docs: [logto-setup.md](./logto-setup.md) (scopes), and the live
 OpenAPI document at `GET /api/docs`.
 
 ---
@@ -91,7 +90,7 @@ payment-method breakdowns) is a client-side `reduce` over `participants`.
 ### Bulgarian labels for the enums
 
 The API returns enum values; the UI owns the Bulgarian. Mapping used by the
-legacy screens:
+previous screens:
 
 | `logistics.status` | Label |
 |---|---|
@@ -257,7 +256,7 @@ only.
 
 **Not scoped to one hotel.** This role sees every hotel in the event — the
 `Участници ▾` / `Настаняване ▾` menus are filters over one dataset, exactly as the
-legacy nav listing all four buckets implied. There is no "my hotel" endpoint
+previous nav listing all four buckets implied. There is no "my hotel" endpoint
 because there is no user→hotel binding.
 
 ### 3a. `Участници` — the flat table
@@ -308,14 +307,14 @@ lines from `members[].participationRole`, joined to the shared endpoint's profil
 data for names and phones.
 
 > ⚠️ **`participationRole` has no `driver` value.** The enum is
-> `student | teacher | director | parent | chaperone`, but the legacy data and this
+> `student | teacher | director | parent | chaperone`, but the previous data and this
 > screen both show **`Шофьор на групата`** as its own role. Either the enum gains
 > `driver` (a registration-module migration) or drivers register as `chaperone`
 > and the label is lost. **Unresolved — decide before building the group card.**
 
 The group card's swap icon (move a group to another hotel) is an **admin**
 capability: `PATCH /events/:eventId/accommodation/placements/:travelGroupId`
-requires `manage:accommodation`. The legacy hotel account could do it; under the
+requires `manage:accommodation`. The previous hotel account could do it; under the
 new scopes it cannot. Either render it only for admins or widen the scope
 deliberately — don't leave a button that 403s.
 
@@ -343,7 +342,7 @@ warning the UI should show, never a blocked action.
 
 Rooming requests ("да бъде настанен с …") currently live in free-text notes and
 are **not modelled**. If the receptionist is expected to honour them, that field
-has to be surfaced — [Q22](./accommodation-phase0.md) is still open.
+has to be surfaced — the question is still open.
 
 ---
 
@@ -395,12 +394,12 @@ panel, and `placement-runs` for something the operator will actually commit.
 **What the review screen must show** (all present in `run.diff`):
 
 - `summary` — `groupsPlaced`, `groupsMoved`, `groupsUnchanged`, `groupsPinned`, and **`roomAssignmentsCleared`**. That last one is the destructive part: committing a move releases the movers' rooms. Show it prominently; it is the number the operator will regret not seeing.
-- `hotelOccupancy` — `before` / `after` / `capacity` per hotel. This reproduces the legacy tool's key readout ("Current Beta occupancy / Occupancy after").
+- `hotelOccupancy` — `before` / `after` / `capacity` per hotel. This reproduces the previous tool's key readout ("Current Beta occupancy / Occupancy after").
 - `hotelChanges` — per group: name, size, from → to hotel, rooms cleared.
 - `hotelRemovals` — groups losing their hotel because nobody in them needs a bed any more.
 - `unplaceableGroups` — groups that fit nowhere, with a human-readable `reason`. **These are not errors and don't block a commit** — the rest still applies. Present them as work for the operator (raise capacity, move a pinned group, split manually).
 - `busChanges` / `busRemovals` — coach moves, summarised per group.
-- `diagnostics` — `studentOnlyGroups` (a school travelling with no adult — the legacy tool printed exactly this and the organizers relied on it), `crossBusGroups`, `unseatedRegistrationIds`.
+- `diagnostics` — `studentOnlyGroups` (a school travelling with no adult — the previous tool printed exactly this which organisers rely on), `crossBusGroups`, `unseatedRegistrationIds`.
 
 **Run parameters**
 
@@ -431,15 +430,15 @@ diffs: a free audit trail of who redistributed what and when.
 
 ## 5. Gaps to resolve before or during the build
 
-Carried from Phase 0, each one visible in a screenshot:
+Open questions from the design phase, each one visible in a screenshot:
 
 | # | Gap | Blocks |
 |---|---|---|
 | **Driver role** | `participationRole` has no `driver`, but the hotel group card shows `Шофьор на групата`. Needs a registration-module enum change or an accepted loss of the label. | The group card (3b) |
 | **Badge printing** | Decided *what* a badge carries and that issuance is persisted; no rendering/print endpoint exists. | The desk (1) |
-| **Q22** | Rooming requests are free-text notes, not modelled. | Room manager (3c) |
-| **Q3** | Whether rooms should ever be gender-separated automatically. Would need a bulk `gender` read from Logto. | Nothing yet — rooms are manual |
-| **Hotel-account capabilities** | The legacy hotel account moved groups between hotels and edited payments. Under the new scopes it can edit payments but **not** move groups. | The swap icon (3b) |
+| **Rooming requests** | Rooming requests are free-text notes, not modelled. | Room manager (3c) |
+| **Gender-separated rooms** | Whether rooms should ever be gender-separated automatically. Would need a bulk `gender` read from Logto. | Nothing yet — rooms are manual |
+| **Hotel-account capabilities** | The previous hotel account moved groups between hotels and edited payments. Under the new scopes it can edit payments but **not** move groups. | The swap icon (3b) |
 
 Two conventions worth keeping as this gets built: patch cached rows from mutation
 responses instead of refetching the whole list (these are high-frequency,

@@ -13,7 +13,7 @@ Finish the docs and run the switch.
 
 - `backend/docs/architecture.md` (every section naming `manage:*`), the
   `requireScopes("manage:events")` example in `CLAUDE.md`, the drift found by
-  the legacy parity research (`frontend/src/application/me.ts` comment,
+  the parity with the previous system research (`frontend/src/application/me.ts` comment,
   `logto-setup.md` desk-write list).
 - Mark `permissions-plan.md` as done.
 - Plan §7 rollout checklist in Logto, incl. M2M consumers switching to
@@ -26,8 +26,7 @@ Finish the docs and run the switch.
 ## Progress
 
 Docs sweep done: the living docs use the new names; the older design notes
-(`accommodation-frontend-spec.md`, `accommodation-phase0.md`,
-`scoring-frontend-followup.md`) carry a "historical permission names" banner;
+(`accommodation-frontend-spec.md`, `scoring-frontend-followup.md`) carry a "historical permission names" banner;
 the plan is marked implemented. Remaining is the switch itself, done by hand in
 Logto: the steps are in `backend/docs/logto-setup.md`, "Switching an
 environment from the old scopes".

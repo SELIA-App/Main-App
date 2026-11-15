@@ -1,9 +1,9 @@
 # Registration service
 
-Backend for the SELIA school-competition registration domain. It is one of
-several microservices (registration, hotel accommodation, team management, tests,
-git gate) that communicate over REST — there is no shared database; each service
-owns its domain data.
+Backend of SELIA, the event registration and on-site operations system
+(registration, accommodation, logistics, schedule, scoring, protocols and
+awards). Other systems (for example an automated scoring service) integrate with
+it over REST using machine-to-machine tokens.
 
 This service **owns events and registrations (enrollments)** and is authoritative
 for them. It is **not** the login endpoint: identity and participant profile data
@@ -103,7 +103,7 @@ and commit it; `bun run gen:api-types:check` gates freshness in CI.
 
 `node scripts/copy-event.mjs` (repo root, plain Node, not a `bun run` script) copies one
 whole event from a source Postgres straight into a target Postgres, e.g. from production into
-staging to rehearse pending migrations on real data. It uses this package's `postgres`
+a test environment to rehearse pending migrations on real data. It uses this package's `postgres`
 dependency (resolved from `backend/node_modules`; run `bun install` here first, or set
 `NODE_PATH`), and the table graph is discovered from the foreign keys, so new tables are covered.
 

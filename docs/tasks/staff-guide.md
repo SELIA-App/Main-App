@@ -21,7 +21,7 @@ Each article lives in one Markdown file under `frontend/content/guides/<module>/
 - Ръководство has its own graphite-gray accent in both light and dark themes, replacing the teal shared with Система.
 - „Промяна на лични данни“ is available under Събития with `events:admin`. It follows Участници → participant → Лични данни → Редактирай лични данни → Запази промените, covering Собствено име, Бащино име, Фамилия, Пол and Дата на раждане. It includes no explanation of internal data categories or storage.
 - The article includes the requested note: „Имейлът и телефонът се променят от самия потребител през „Моят профил → Контакти → Промени“.“
-- Mentions of SELIA were removed from the replacement article. Its other approved wording and formatting remain unchanged.
+- The replacement article keeps its other approved wording and formatting unchanged.
 - The editorial rules below apply to current and future articles.
 
 ## Editorial rules for all guide articles
@@ -29,7 +29,7 @@ Each article lives in one Markdown file under `frontend/content/guides/<module>/
 - Write for ordinary staff using the screens, with natural Bulgarian and complete references such as „качен в автобуса“.
 - Explain the task, meaningful choices, consequences and any required follow-up. Do not teach basic interface concepts such as filters, or explain internal data categories that do not help staff complete the task.
 - Use the labels people actually see on screen, including „Лични данни“ and „Провери за профил“.
-- Keep implementation details out of the articles. Do not mention Logto, APIs, databases, code identifiers or SELIA. Describe the person's profile and the visible result, without explaining where the data is stored.
+- Keep implementation details out of the articles. Do not mention Logto, APIs, databases or code identifiers. Describe the person's profile and the visible result, without explaining where the data is stored.
 - Keep each article's structure appropriate to its process; there is no mandatory outline.
 - Preserve approved articles when making small requested changes. Change only the requested passages.
 
@@ -45,5 +45,3 @@ Staff editing is cancelled, rather than deferred to a later version. There is no
 - Existing article slugs, section-index fragments, module grouping and permission checks are preserved. The migration was checked against the prior content for identical visible prose, heading/list/paragraph order, emphasis and metadata.
 - Vite discovers article file additions, edits and removals during development. No database, content API, separately maintained search text or manual contents list is introduced.
 - The removed „Още по темата“ footer remains absent.
-
-Planning record: [guide storage map](../wayfinder/guide-article-storage/map.md).

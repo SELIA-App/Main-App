@@ -2,8 +2,8 @@
 
 **Status:** in progress on `feat/scoring-not-coming`. Builds on
 [Participant groups](participant-groups.md) and ADR 0014
-(`docs/adr/0014-all-participations-in-one-table.md`). The phases of scoring are
-described in [selia-scoring-phases.md](../selia-scoring-phases.md).
+(`docs/adr/0014-all-participations-in-one-table.md`). The phases of scoring
+are described in the ADRs and the scoring tasks under `docs/tasks/`.
 
 ## Terms
 

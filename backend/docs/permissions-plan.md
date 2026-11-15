@@ -56,7 +56,7 @@ scopes.
 
 ## 3. Logto roles
 
-| Role | Permissions | Replaces (legacy / current) |
+| Role | Permissions | Replaces (previous / current) |
 |---|---|---|
 | Организатор | `events:admin`, `system:admin`, `accommodation:admin`, `logistics:admin`, `scoring:admin` | current Organizer / Admin |
 | Организатор (изтриване) | Организатор + `events:delete` | current event-deletion administrator |
@@ -97,7 +97,7 @@ authenticated principal".
 | `GET /events/:eventId/participants` | `manage:registrations` | **The one participant list** — any permission in §4a; fields per §4a. Cancelled rows only on request and only for `events:admin` |
 | `GET/POST /events/:eventId/export/participants[/schema]` | `manage:registrations` | `events:admin` |
 | `POST /registrations/:id/cancel` | `manage:registrations` | `events:admin` \| `accommodation:admin` |
-| **New** `POST /events/:eventId/participants` — staff create a participant (legacy "Добави участник"; `desk-register` on `feat/mobile-bus-boarding`); an existing account is found by exact e-mail or phone, otherwise one is created | — (self-service only) | `events:admin` \| `accommodation:admin\|rooms\|arrivals`; marking them arrived at once only `accommodation:arrivals\|admin` |
+| **New** `POST /events/:eventId/participants` — staff create a participant (previous "Добави участник"; `desk-register` on `feat/mobile-bus-boarding`); an existing account is found by exact e-mail or phone, otherwise one is created | — (self-service only) | `events:admin` \| `accommodation:admin\|rooms\|arrivals`; marking them arrived at once only `accommodation:arrivals\|admin` |
 | `PATCH /registrations/:id` — form fields | `manage:registrations` | `events:admin` \| `accommodation:admin\|rooms\|arrivals`. Setting `transportationType` to `personal` also takes the participant off their coach; `accommodationType` to `personal` takes them out of their room |
 | `PATCH /registrations/:id` — `status` | `manage:registrations` | **new** `PATCH /registrations/:id/status`: `events:admin` \| `accommodation:admin` |
 | `PATCH /registrations/:id` — `attended` | `manage:registrations` | **removed**, derived from arrival |
@@ -114,7 +114,7 @@ authenticated principal".
 | `/hotels/**` (global catalog) | `manage:accommodation` | `system:admin`; `GET /hotels` also `accommodation:admin` (to pick catalog hotels for an event) |
 | `/events/:eventId/hotels/**` (incl. `copy-from`) | `manage:accommodation` | `accommodation:admin` |
 | `GET …/travel-groups`, placement preview/runs/commit/discard | `manage:accommodation` | `accommodation:admin` |
-| `PATCH`/`DELETE …/accommodation/placements/:travelGroupId` (move a group to another hotel / out of it), `POST …/travel-groups/:travelGroupId/split`, `PATCH …/participants/:registrationId/travel-group` | `manage:accommodation` | `accommodation:rooms\|admin` (legacy hotel desk) |
+| `PATCH`/`DELETE …/accommodation/placements/:travelGroupId` (move a group to another hotel / out of it), `POST …/travel-groups/:travelGroupId/split`, `PATCH …/participants/:registrationId/travel-group` | `manage:accommodation` | `accommodation:rooms\|admin` (previous hotel desk) |
 | `GET …/accommodation/board`, `GET …/hotels/:eventHotelId/board`, `GET …/rooms` | `rooms` \| `accommodation` | `accommodation:rooms\|admin` |
 | `POST …/rooms`, `PATCH/DELETE /rooms/:id`, `PUT /rooms/:id/occupants` | `manage:accommodation:rooms` only | `accommodation:rooms\|admin` (module admin now included) |
 | `GET /events/:eventId/accommodation/participants` | all five ops scopes | **Removed** — folded into `GET /events/:eventId/participants` |
@@ -162,7 +162,7 @@ columns it shows — no field is sent just to be searchable.
 | Basics | id/code, names, school, city, grade, category/subcategory, status | any permission below |
 | Travel | phone, guardian name, hotel, coach, travel group (name only), boarded, transport payment, transport answers | `logistics:*`, `accommodation:*`, `events:admin` |
 | Accommodation | room, travel group, accommodation payment, will attend, call status, note, arrival/badge | `accommodation:*`, `events:admin`, `service:read-accommodation` |
-| Personal | e-mail, birthdate, gender, diet, t-shirt, guardian phone, region, parent from the form, who pays + invoice details | `accommodation:*`, `events:admin` (as legacy "Преглед" for hotel/registrar) |
+| Personal | e-mail, birthdate, gender, diet, t-shirt, guardian phone, region, parent from the form, who pays + invoice details | `accommodation:*`, `events:admin` (as the previous system did "Преглед" for hotel/registrar) |
 | Certificates | the two certificate flags, rank, laureate, attended | `scoring:certificates`, `scoring:admin`, `events:admin` |
 | Turn-in | turned in at, attended | `scoring:turn-in`, `scoring:coordinator`, `scoring:admin` |
 | Awards | the guardian's kind (teacher / parent / other, none when travelling alone) and given + family name — no phone | `scoring:coordinator`, `scoring:admin` |
@@ -195,16 +195,16 @@ its own routes.
 | `/admin/events/:slug/hotels` | hotel inventory | Moves into `/accommodation/:slug` |
 | `/admin/events/:slug/scoring`, `jury`, `results`, `certificates` | admin tabs | Move into `/scoring/:eventSlug` — see the Scoring pages table below |
 | `/scoring` (board, running event implicit), `/scoring/turn-in` (own event dropdown) | — | `/scoring/:eventSlug/*`; the turn-in dropdown goes |
-| Event choice | one picker per module | **One shared event picker** at the top of each event-bound module's side menu (in `/accommodation`, its legacy top bar is unchanged and only reads the shared choice); every event-bound module is `/<module>/:eventSlug/…`; switching module keeps the slug; the last choice is remembered in the browser; nothing remembered (or no longer allowed) → show the picker |
+| Event choice | one picker per module | **One shared event picker** at the top of each event-bound module's side menu (in `/accommodation`, its previous top bar is unchanged and only reads the shared choice); every event-bound module is `/<module>/:eventSlug/…`; switching module keeps the slug; the last choice is remembered in the browser; nothing remembered (or no longer allowed) → show the picker |
 | `/accommodation/:slug/bus-boarding`, `in-bus` | accommodation | Move to `/logistics/:slug` (see Logistics pages below); `/accommodation` design otherwise kept |
-| `/accommodation/:slug/participants` | — | Keeps the transport payment column; transport type is an inline select again (legacy); "Добави участник" button, also on the Registry |
-| `/accommodation/:slug/all-data`, `statistics` | all accommodation desks | **Removed from `/accommodation`** (legacy: admin only). Statistics live only in `/events`; All data becomes an export preset |
+| `/accommodation/:slug/participants` | — | Keeps the transport payment column; transport type is an inline select again (as before); "Добави участник" button, also on the Registry |
+| `/accommodation/:slug/all-data`, `statistics` | all accommodation desks | **Removed from `/accommodation`** (previously: admin only). Statistics live only in `/events`; All data becomes an export preset |
 | `/admin/audit-log` | — | **New** global history at `/system/history`: the per-event history page plus an **Event** column and filter (incl. "no event" for schools, types, catalog, accounts) and a **Module** column and filter (derived from the action). No participant filter (that lives in the event's own history). The participant column becomes **Object**: the name of whatever the entry changed (participant code + name, school, hotel, room, coach, …), resolved by the server. `/events/:slug/history` stays and shares the component (gains Module and Object too); clicking an event in the global view only filters by it |
-| Export | participant field groups | Add "Настаняване" (hotel, room, travel group, payment) and "Логистика" (coach, transport answers, transport payment, boarded/arrived) groups; saved presets "All data" and "Транспорт" (legacy all-data and transport-export) |
+| Export | participant field groups | Add "Настаняване" (hotel, room, travel group, payment) and "Логистика" (coach, transport answers, transport payment, boarded/arrived) groups; saved presets "All data" and "Транспорт" (previous all-data and transport-export) |
 
 ### Logistics pages (`/logistics/:eventSlug/…`, side navigation, hidden without the permission)
 
-Separate pages, as in legacy, in the new design; tables like today's bus
+Separate pages, as in the previous system, in the new design; tables like today's bus
 screens with **no ДЕЙСТВИЯ column** (logistics never edits a registration).
 
 | Page | Permissions | What it does |
@@ -259,9 +259,9 @@ The work is sliced into ten build tasks, by module and end to end, in
 the base (permission names, the one participant list, the backoffice shell),
 then Events, System, payments, Accommodation, Logistics and Scoring, then the
 docs sweep and rollout. Everything lands on one branch and ships together
-(§7). From `feat/mobile-bus-boarding` only desk registration, the legacy look
+(§7). From `feat/mobile-bus-boarding` only desk registration, the previous look
 of `/accommodation` and the parent-details dialog are carried over.
 
 ## 9. Not decided here
 
-- Nothing: every question on the wayfinder map (`docs/wayfinder/permissions-redesign/`) is decided or ruled out of scope (substitutions, Git Gate, subcategory labels).
+- Nothing: every planning question is decided or ruled out of scope (substitutions, Git Gate, subcategory labels).

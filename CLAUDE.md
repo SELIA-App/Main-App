@@ -1,11 +1,11 @@
-# Agent rules — SELIA registration service
+# Agent rules — SELIA
 
-## No "SELIA" on screen
+## Public name and organisation-agnostic code
 
-"SELIA" is an internal name. It must never appear in anything users see on
-screen: labels, headings, descriptions, messages, page titles, guide articles.
-Technical identifiers that stay out of sight (storage keys, protocol names,
-env vars, code comments) may keep it.
+"SELIA" is the product's public name and may appear on screen. The code must
+stay organisation-agnostic: no names, logos, photos, contact details or data of
+any specific organisation in code, seeds, docs or tests. Organisation-specific
+settings come from configuration.
 
 ## Points are shown with two decimals
 
@@ -18,7 +18,7 @@ typed. Places skip after a tie (1, 1, 3). See ADR 0016 and 0017.
 
 Articles in Ръководство are for ordinary staff. Write natural Bulgarian about
 the task and its visible results, using the labels shown on screen. Omit
-implementation details and names such as Logto, APIs, databases and SELIA;
+implementation details and names such as Logto, APIs and databases;
 describe profiles and registrations without explaining the underlying storage.
 Explain meaningful choices and required follow-up, not basic interface concepts
 or internal data categories that do not help the reader complete the task.

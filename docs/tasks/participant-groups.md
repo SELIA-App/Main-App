@@ -5,7 +5,7 @@
 turn-in, the scoring board with the members' side panel, scoring and the ranking
 (with its CSV). Next: awards and the participant export by group; later, forming
 in the Portal with the new forming screen, and the Git Gate endpoints. Split out of the scoring-feedback work (`feat/grading-feedback`).
-It is needed for the IT contest; SPRING and the language contests do not use it.
+It is needed for some contests (for example a programming one); others do not use it.
 
 ## Problem
 

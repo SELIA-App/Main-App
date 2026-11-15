@@ -21,7 +21,7 @@ truth for participant profiles, read on demand — never stored here).
 The one SPA serves **two apps on two domains**, told apart by the first label
 of the host name: the **portal** (`portal.…`: registration, `/me`) for
 participants and the **backoffice** (`backoffice.…`: the staff modules) — in
-production `portal.example.org` and `backoffice.example.org`, locally
+production e.g. `portal.example.org` and `backoffice.example.org`, locally
 `portal.localhost:5180` and `backoffice.localhost:5180`. A host without either
 label is redirected to the portal, and a path that belongs to the other app is
 redirected to that app's start page (`SUBDOMAIN_CONFIGS` in
@@ -310,7 +310,7 @@ adds a line per additional category (`ui/lib/additionalCategoryStats.ts`).
 
 `GET /events/:idOrSlug/confirmed-count` is the public, aggregate-only
 counterpart: it returns just `{ confirmedCount }` (registrations with status
-`confirmed`, every role) for the contest website's per-page counter. It never
+`confirmed`, every role) for an external website's per-event counter. It never
 touches Logto, keeps the count in memory for 30s per event, and lets browsers
 cache it for 60s (`Cache-Control: public, max-age=60`).
 
@@ -711,7 +711,7 @@ cannot be the category itself and the requirements cannot form a circle
 `updateMyRegistrationFn`, and completion and substitution (`resolveCompletion`,
 used by `prepareCompletionFn` and `substituteParticipantFn`). It fails with
 `AdditionalOnlyCategoryError` (400). A category the main participation already
-has is not rejected, so an unrelated edit of a registration holding such a legacy
+has is not rejected, so an unrelated edit of a registration holding such an existing
 value passes. Setting `additionalOnly` on a category does not touch existing main
 participations in it.
 
@@ -1009,9 +1009,7 @@ of school groups into hotels, coaches and boarding, day-of presence/badges, and
 (`audit_log` is cross-cutting, not part of this module — see "Audit trail".)
 Entities live in `core/entities/accommodation/`.
 
-Three shape decisions worth knowing before touching it — the full reasoning and
-the still-open questions are in
-[accommodation-phase0.md](./accommodation-phase0.md):
+Three shape decisions worth knowing before touching it:
 
 - **A `travel_group` is a school's whole travelling party** (students, teachers,
   parents, drivers) and is the **unit of placement** — never split across hotels.
@@ -1033,7 +1031,7 @@ the still-open questions are in
   `deriveArrivalStatus`. `will_attend = false` is a staff-set logistics flag and
   is deliberately **not** either registration cancellation status.
   The same `participant_logistics` row also carries the pre-event **call status**
-  (`call_status`: `not_called` / `call_again` / `called`, legacy `is_called`)
+  (`call_status`: `not_called` / `call_again` / `called`; previously a boolean `is_called`)
   and the staff-only **note** (`note`, e.g. rooming requests) — migration
   `0012`. Clients always send the target call status; the server never cycles
   it, so concurrent clicks converge. That call status is Accommodation's (the
@@ -1060,7 +1058,7 @@ driving the coach is not supervising the students.
 
 **Transport options are per-event configuration, not code** (migration `0010`).
 A `transport_option_group` is one admin-defined question for one organised
-route (`organized_sofia` / `organized_plovdiv`) — "Кога пристигаш в Пловдив?",
+route (`organized_sofia` / `organized_plovdiv`) — "Кога пристигаш в <град>?",
 a stop, a direction — with an ordered list of `choices`. The register flow
 reads them (public `GET /events/:eventId/transport-options`) and renders one
 field per group; the participant's answers are stored on the registration as
@@ -1074,8 +1072,7 @@ said. Coaches (`buses`) remain the vehicles the ops team assigns people to; the
 option groups describe the _route_, which is why they hang off the
 `transportation_type` rather than off a bus.
 
-**Legacy features deliberately not carried over** (legacy Laravel logistics app,
-reviewed for SELIA#88): staff hard-deleting a participant or mass-deleting a
+**Features of the previous logistics system deliberately not carried over**: staff hard-deleting a participant or mass-deleting a
 whole group (cancel the registration instead — `status = "cancelled"` removes
 them from every operational view and keeps the record); a server-side
 "advance to next state" toggle; the separate three-value

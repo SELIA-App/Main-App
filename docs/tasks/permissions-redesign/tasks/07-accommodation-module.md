@@ -7,11 +7,11 @@ blocked-by: [01, 02, 03, 06]
 
 ## Goal
 
-Bring the accommodation desks to the plan and to legacy parity.
+Bring the accommodation desks to the plan and to parity with the previous system.
 
 ## Scope
 
-- Port from `feat/mobile-bus-boarding`: the legacy look of Регистратура,
+- Port from `feat/mobile-bus-boarding`: the previous look of Регистратура,
   Участници, Разпределение по стаи (without the substitute button); desk
   registration (`POST /events/:eventId/participants`, account lookup by exact
   e-mail or phone) and the "Добави участник" page, also reachable from the

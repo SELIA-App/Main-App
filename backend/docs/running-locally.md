@@ -80,13 +80,13 @@ bun run dev            # start the API on http://localhost:3000 (hot reload)
 The school catalog (~2700 schools) is seeded by migration `0002_seed_schools`,
 so it is always present after `db:migrate` — no separate seed step. Migration
 `0014_schools_instid` then backfills each seeded school's НЕИСПУО institution code
-(`schools.instid`, the `id` in `dev-resources/legacy-data/schools.json`), and
+(`schools.instid`, the institution id in the public register of the
+Ministry of Education — see `dev-resources/schools/README.md`), and
 `0015_schools_registry_fields` moves each school's type into the `schools.type`
 column and drops the old `school_types` table. Migration `0017_seed_hotels`
-seeds the hotel catalog (Алфа, Бета, Гама); a hotel's capacity and rooms
+seeds the hotel catalog with three example hotels (Алфа, Бета, Гама); a hotel's capacity and rooms
 are per event and are set — or copied from another event — in the
-accommodation module (`/accommodation/:slug/hotels`). To load the past editions' rooms into one event, edit the slug in
-`dev-resources/hotels/rooms.sql` and run it with `psql`. Migration `0025_backfill_arrived_from_attended` gives every registration that was
+accommodation module (`/accommodation/:slug/hotels`). Migration `0025_backfill_arrived_from_attended` gives every registration that was
 marked `attended` an `arrived_at` on its logistics row (idempotent), and
 `0026_drop_registrations_attended` then drops the column: arrival is the single
 source. Event types, categories, events, and participants are created through
@@ -160,6 +160,16 @@ browser-obtained tokens carry — that's the split-horizon fix. Migrations run o
 startup (`MIGRATE_ON_STARTUP=true`). The SPA's Logto config is baked at build
 time from the `VITE_*` build args. Don't run the backend dev server on :3000 at
 the same time.
+
+### Deploying the image
+
+The same root `Dockerfile` is what you deploy: build it with the `VITE_*` build
+args for your Logto tenant (they are compiled into the SPA), and run it with the
+runtime environment variables from the root [`.env.example`](../../.env.example)
+(`DATABASE_URL`, `LOGTO_*`, …) on any host that runs containers. It serves the
+API under `/api` and the SPA on port 3000 and applies pending migrations on
+startup (`MIGRATE_ON_STARTUP=true`). Postgres and Logto are separate services
+you provide.
 
 ## Handy
 

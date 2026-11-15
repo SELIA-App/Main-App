@@ -18,7 +18,7 @@ rest of ADR 0001 (permission naming, no read-only roles for people) stands.
   a multi-permission user would see less on one screen than they may see.
 - **One endpoint returning everything to every desk** (today's accommodation
   projection) — rejected: a bus escort or the certificates desk would receive
-  e-mails, birthdates and invoice data they never had in the legacy system.
+  e-mails, birthdates and invoice data they never had in the previous system.
 
 ## Consequences
 

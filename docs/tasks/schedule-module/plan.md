@@ -5,7 +5,7 @@
 `backend/docs/architecture.md` ("The Schedule module"); where this plan differs,
 that doc wins.
 
-The Програматор (`../selia-programator`) is rebuilt as a module of this
+The standalone Програматор app is rebuilt as a module of this
 service. Staff edit it in the backoffice; participants, teachers, parents and
 chaperones read it in the Portal. The terms are defined in
 [GLOSSARY.md](../../../GLOSSARY.md) under "Schedule". The two biggest decisions
@@ -164,7 +164,7 @@ writes show up in the event's History and in the System history.
 **Cache.** A per-event in-memory cache holds the Schedule with entries and
 locations, and every Schedule write clears it. Each reader's projection is
 computed from the cached copy. Responses carry an `ETag`. This assumes one
-Railway instance; a second one would need a shared cache.
+backend instance; a second one would need a shared cache.
 
 ## Frontend
 

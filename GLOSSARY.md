@@ -1,6 +1,6 @@
-# SELIA registration service
+# SELIA
 
-Registration, scoring and on-site logistics for SELIA contests: participants
+Registration, scoring and on-site logistics for events: participants
 register for an event, staff run it from the backoffice.
 
 ## Access

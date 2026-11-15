@@ -34,5 +34,4 @@ to see what that module shows (how is now
 
 The original Admin module was split into **Events** (`events:admin`,
 `events:delete`) and **System** (`system:admin`) so that event-independent setup
-has its own module; see the wayfinder ticket
-[Split Admin into a global module and an event-admin module?](../wayfinder/permissions-redesign/tickets/01-split-admin-module.md).
+has its own module.
