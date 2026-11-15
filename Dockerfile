@@ -8,14 +8,22 @@ WORKDIR /app/frontend
 ARG VITE_LOGTO_ENDPOINT=http://localhost:3001
 ARG VITE_LOGTO_APP_ID=replace-with-spa-app-id
 ARG VITE_LOGTO_API_RESOURCE=https://api.selia.local/registration
+# Optional per-deployment content: organiser contacts and registration help
+# videos (formats in frontend/.env.example). Unset = the blocks are hidden.
+ARG VITE_CONTACT_PHONE=
+ARG VITE_CONTACT_EMAIL=
+ARG VITE_HELP_VIDEOS=
 # PostHog (session replay + error tracking). Off unless a key is passed and
-# SELIA_POSTHOG_DISABLE != "true" — set per Railway environment.
+# SELIA_POSTHOG_DISABLE != "true" — set per deployment environment.
 ARG SELIA_POSTHOG_DISABLE=true
 ARG SELIA_POSTHOG_API_KEY=
 ARG SELIA_POSTHOG_API_HOST=
 ENV VITE_LOGTO_ENDPOINT=$VITE_LOGTO_ENDPOINT \
     VITE_LOGTO_APP_ID=$VITE_LOGTO_APP_ID \
     VITE_LOGTO_API_RESOURCE=$VITE_LOGTO_API_RESOURCE \
+    VITE_CONTACT_PHONE=$VITE_CONTACT_PHONE \
+    VITE_CONTACT_EMAIL=$VITE_CONTACT_EMAIL \
+    VITE_HELP_VIDEOS=$VITE_HELP_VIDEOS \
     SELIA_POSTHOG_DISABLE=$SELIA_POSTHOG_DISABLE \
     SELIA_POSTHOG_API_KEY=$SELIA_POSTHOG_API_KEY \
     SELIA_POSTHOG_API_HOST=$SELIA_POSTHOG_API_HOST

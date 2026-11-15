@@ -1,3 +1,5 @@
+import { contactLinks, parseHelpVideos } from "@/lib/deploymentContent";
+
 function required(value: string | undefined, name: string): string {
   if (!value) {
     throw new Error(`Missing required env var ${name}. See .env.example.`);
@@ -22,4 +24,10 @@ export const env = {
     apiKey: import.meta.env.SELIA_POSTHOG_API_KEY || undefined,
     apiHost: import.meta.env.SELIA_POSTHOG_API_HOST || undefined,
   },
+  // Optional per-deployment content; each block is hidden when its var is unset.
+  contacts: contactLinks({
+    phone: import.meta.env.VITE_CONTACT_PHONE,
+    email: import.meta.env.VITE_CONTACT_EMAIL,
+  }),
+  helpVideos: parseHelpVideos(import.meta.env.VITE_HELP_VIDEOS),
 };

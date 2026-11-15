@@ -78,6 +78,10 @@ services:
         VITE_LOGTO_ENDPOINT: ${VITE_LOGTO_ENDPOINT:-http://localhost:3001}
         VITE_LOGTO_APP_ID: ${VITE_LOGTO_APP_ID:-replace-with-spa-app-id}
         VITE_LOGTO_API_RESOURCE: ${LOGTO_API_RESOURCE:-https://api.selia.local/registration}
+        # Optional organiser contacts / help videos (formats in frontend/.env.example).
+        VITE_CONTACT_PHONE: ${VITE_CONTACT_PHONE:-}
+        VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
+        VITE_HELP_VIDEOS: ${VITE_HELP_VIDEOS:-}
         # PostHog stays off locally unless you opt in via root .env.
         SELIA_POSTHOG_DISABLE: ${SELIA_POSTHOG_DISABLE:-true}
         SELIA_POSTHOG_API_KEY: ${SELIA_POSTHOG_API_KEY:-}

@@ -1,13 +1,12 @@
 import { ChevronDown, CirclePlay, CircleHelp, ExternalLink } from "lucide-react";
+import { env } from "@/config/env";
 
-const HELP_VIDEOS = [
-  { title: "Регистрация в платформата", url: "https://www.youtube.com/watch?v=VIDEO_ID_1" },
-  { title: "Регистрация на ученици", url: "https://www.youtube.com/watch?v=VIDEO_ID_2" },
-  { title: "Регистрация на учители", url: "https://www.youtube.com/watch?v=VIDEO_ID_3" },
-] as const;
-
-/** Collapsed list of YouTube walkthroughs shown under the sign-in box. */
+/**
+ * Collapsed list of video walkthroughs shown under the sign-in box. The videos
+ * are configured per deployment (`VITE_HELP_VIDEOS`); with none, nothing shows.
+ */
 export function RegistrationHelpVideos() {
+  if (env.helpVideos.length === 0) return null;
   return (
     <details className="dashboard-help-videos">
       <summary>
@@ -19,7 +18,7 @@ export function RegistrationHelpVideos() {
         <ChevronDown className="dashboard-help-videos-chevron" aria-hidden="true" />
       </summary>
       <ul>
-        {HELP_VIDEOS.map(({ title, url }) => (
+        {env.helpVideos.map(({ title, url }) => (
           <li key={url}>
             <a href={url} target="_blank" rel="noopener noreferrer">
               <span className="dashboard-help-videos-play">

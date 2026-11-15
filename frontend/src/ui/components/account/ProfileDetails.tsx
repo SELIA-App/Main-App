@@ -1,14 +1,14 @@
 import { Info, Mail, Phone } from "lucide-react";
 import type { ParticipantProfileDto } from "@/core/entities";
+import { env } from "@/config/env";
 
 const GENDER_LABELS: Record<string, string> = { male: "Мъж", female: "Жена" };
 
-/** Where participants ask for corrections to their personal details. */
-const CONTACTS = [
-  { label: "02 000 0000", href: "tel:+35920000000", icon: Phone },
-  { label: "088 000 0000", href: "tel:+359880000000", icon: Phone },
-  { label: "contact@example.org", href: "mailto:contact@example.org", icon: Mail },
-];
+/**
+ * Where participants ask for corrections to their personal details:
+ * configured per deployment (`VITE_CONTACT_PHONE` / `VITE_CONTACT_EMAIL`).
+ */
+const CONTACTS = env.contacts;
 
 /** "2008-05-01" → "01.05.2008" (birthdates are plain dates, no time zone). */
 function formatBirthdate(value: string | null): string | null {
@@ -64,20 +64,32 @@ export function ProfileDetails({
       <div className="flex gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div>
-          <p>
-            Личните данни не могат да се променят оттук. Ако има грешка в тях,
-            свържете се с нас:
-          </p>
-          <ul className="mt-1 space-y-0.5">
-            {CONTACTS.map(({ label, href, icon: Icon }) => (
-              <li key={href} className="flex items-center gap-1.5">
-                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <a href={href} className="underline-offset-2 hover:underline">
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          {CONTACTS.length > 0 ? (
+            <>
+              <p>
+                Личните данни не могат да се променят оттук. Ако има грешка в тях,
+                свържете се с нас:
+              </p>
+              <ul className="mt-1 space-y-0.5">
+                {CONTACTS.map(({ kind, label, href }) => {
+                  const Icon = kind === "phone" ? Phone : Mail;
+                  return (
+                    <li key={href} className="flex items-center gap-1.5">
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <a href={href} className="underline-offset-2 hover:underline">
+                        {label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : (
+            <p>
+              Личните данни не могат да се променят оттук. Ако има грешка в тях,
+              обърнете се към организаторите.
+            </p>
+          )}
         </div>
       </div>
     </div>

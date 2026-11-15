@@ -1,6 +1,6 @@
 # Registration frontend
 
-Single-page app for SELIA registration: a participant registration form and an
+Single-page app for SELIA: a participant registration form and an
 admin area (create events/categories, browse participants). Talks to the
 [backend](../backend) over REST and authenticates against self-hosted Logto.
 
@@ -11,8 +11,7 @@ admin area (create events/categories, browse participants). Talks to the
 - **Logto React SDK** — Authorization Code + PKCE (login/registration happen
   client ↔ Logto directly)
 
-Styled to match [example.org](https://example.org): Sofia Sans, blue primary, red
-frame, five brand/category colors.
+Styled with Sofia Sans, a blue primary color and five category colors (theme tokens in `src/index.css`).
 
 ## Architecture (mirrors the backend)
 
@@ -68,7 +67,7 @@ The SPA is two apps told apart by the host name's first label: the **portal**
 (`portal.…`: `/register`, `/me`) for participants and the **backoffice**
 (`backoffice.…`: `/`, `/events`, `/system`, `/accommodation`, `/logistics`,
 `/scoring`) for staff. `/account`, `/callback`, `/styleguide` and `/preview`
-work on both. Production is `portal.example.org` / `backoffice.example.org`;
+work on both. In production the two hosts are e.g. `portal.example.org` / `backoffice.example.org`;
 locally open `http://portal.localhost:5180` or
 `http://backoffice.localhost:5180` (Chrome and Firefox resolve `*.localhost`
 on their own; for curl or another browser add both names to `/etc/hosts`).
@@ -114,7 +113,10 @@ validates (`LOGTO_API_RESOURCE`).
 | `VITE_LOGTO_ENDPOINT` | Logto core, e.g. `http://localhost:3001` |
 | `VITE_LOGTO_APP_ID` | The SPA application id from Logto |
 | `VITE_LOGTO_API_RESOURCE` | The registration API resource indicator (token `aud`) |
-| `SELIA_POSTHOG_DISABLE` | `"true"` turns PostHog off (staging); `"false"` on prod |
+| `VITE_CONTACT_PHONE` | Optional organiser phone(s), comma-separated, shown under a participant's personal details; unset = hidden |
+| `VITE_CONTACT_EMAIL` | Optional organiser e-mail(s), comma-separated; unset = hidden |
+| `VITE_HELP_VIDEOS` | Optional registration help videos, `Title\|URL` entries separated by `;`; unset = the list is hidden |
+| `SELIA_POSTHOG_DISABLE` | `"true"` turns PostHog off; `"false"` turns it on |
 | `SELIA_POSTHOG_API_KEY` | PostHog public project key (`phc_…`); unset = PostHog off |
 | `SELIA_POSTHOG_API_HOST` | PostHog ingestion host; defaults to posthog-js's default (US cloud) |
 
