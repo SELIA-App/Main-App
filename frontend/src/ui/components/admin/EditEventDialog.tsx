@@ -192,7 +192,7 @@ export function EditEventDialog({
                 <FormItem className="sm:col-span-2">
                   <FormLabel>Име</FormLabel>
                   <FormControl>
-                    <Input placeholder="SELIA IT 2026" {...field} />
+                    <Input placeholder="Олимпиада 2026" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -207,7 +207,7 @@ export function EditEventDialog({
                   <FormLabel>Кратко име</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="ПРОЛЕТ 2026"
+                      placeholder="ОЛИМП 2026"
                       maxLength={EVENT_SHORT_NAME_MAX}
                       {...field}
                     />

@@ -159,14 +159,14 @@ const DAY = [
   ["withdrawn", "10:00", "18:00", "hotels"],
   ["sofia", "10:30", "11:30", "parking"],
   ["plovdiv", "11:00", "12:00", "bus-station"],
-  ["arrival", "13:00", "17:20", "beta"],
+  ["arrival", "13:00", "17:20", "alfa"],
   ["slot1", "13:30", "14:30", "hall"],
-  ["arrival2", "14:00", "17:00", "alpha"],
+  ["arrival2", "14:00", "17:00", "beta"],
   ["bus2", "14:30", "15:30", "bus-station"],
   ["slot2", "14:45", "15:45", "hall"],
   ["slot3", "16:00", "17:00", "hall"],
-  ["opening", "17:30", "18:30", "beta"],
-  ["late-reg", "18:30", "19:00", "beta"],
+  ["opening", "17:30", "18:30", "alfa"],
+  ["late-reg", "18:30", "19:00", "alfa"],
   ["check", "18:30", "22:00", "lobby"],
   ["skip", "18:45", "19:15", null],
   ["dinner", "19:00", "20:00", "hotels"],
@@ -175,10 +175,10 @@ const DAY = [
   ["jury-ops", "20:30", "21:20", "tavern"],
   ["lodging", "21:30", "23:00", "villa"],
   ["ops", "22:00", "22:30", "lobby"],
-  ["gdbop-alpha", "22:30", "23:59", "alpha"],
-  ["gdbop-beta", "22:30", "23:59", "beta"],
+  ["security-beta", "22:30", "23:59", "beta"],
+  ["security-alfa", "22:30", "23:59", "alfa"],
   ["results", "22:30", "23:00", null],
-  ["tva", "22:30", "23:59", "beta"],
+  ["tva", "22:30", "23:59", "alfa"],
 ].map(([id, start, end, place]) => ({ ...block(id, start, end), place }));
 
 test("a whole day: entries at one place line up", () => {
@@ -189,10 +189,10 @@ test("a whole day: entries at one place line up", () => {
   assert.equal(lane("plovdiv"), lane("bus2"));
   assert.equal(lane("opening"), lane("arrival"));
   assert.equal(lane("late-reg"), lane("opening"));
-  // One of the late Бета entries goes under the earlier ones, the other next to it.
-  assert.ok([lane("gdbop-beta"), lane("tva")].includes(lane("late-reg")));
-  assert.equal(Math.abs(lane("gdbop-beta") - lane("tva")), 1);
-  assert.equal(lane("gdbop-alpha"), lane("arrival2"));
+  // One of the late Алфа entries goes under the earlier ones, the other next to it.
+  assert.ok([lane("security-alfa"), lane("tva")].includes(lane("late-reg")));
+  assert.equal(Math.abs(lane("security-alfa") - lane("tva")), 1);
+  assert.equal(lane("security-beta"), lane("arrival2"));
   assert.equal(lane("dinner"), lane("withdrawn"));
   assert.equal(lanes.get("slot1").columns, 5);
 });

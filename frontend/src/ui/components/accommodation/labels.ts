@@ -229,8 +229,8 @@ export function transactionLabel(value: string): string {
 
 export const TRANSPORT_LABELS: Record<TransportationType, string> = {
   personal: "Собствен транспорт",
-  organized_sofia: "Маршрут 1",
-  organized_plovdiv: "Маршрут 2",
+  organized_sofia: "Организиран от София",
+  organized_plovdiv: "Организиран от Пловдив",
 };
 
 /**

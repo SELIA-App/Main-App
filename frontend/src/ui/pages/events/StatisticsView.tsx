@@ -76,18 +76,7 @@ function gradeCountMap(): Map<number | null, number> {
   return new Map(STANDARD_GRADES.map((grade) => [grade, 0]));
 }
 
-function hotelRank(name: string): number {
-  const normalized = name.toLowerCase();
-  if (normalized.includes("бета")) return 1;
-  if (normalized.includes("алфа")) return 2;
-  if (normalized.includes("гама")) return 3;
-  return 100;
-}
-
 function compareHotels(a: string, b: string): number {
-  const rankA = hotelRank(a);
-  const rankB = hotelRank(b);
-  if (rankA !== rankB) return rankA - rankB;
   return a.localeCompare(b, "bg");
 }
 

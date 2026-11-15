@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  ExternalLink,
   KeyRound,
   LayoutDashboard,
   LockKeyhole,
@@ -131,26 +130,18 @@ export function BackofficeAccessScreen(props: BackofficeAccessScreenProps) {
         icon={ShieldAlert}
         eyebrow="BACKOFFICE"
         title="Нямате достъп до тези функции."
-        description="Можете да продължите към сайта на SELIA или към регистрация за събитие."
+        description="Ако искате да се регистрирате за събитие, продължете към регистрацията."
       >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Button asChild variant="outline" className="h-auto justify-between py-3">
-            <a href="https://example.org" target="_blank" rel="noreferrer">
-              Към example.org
-              <ExternalLink />
-            </a>
-          </Button>
-          <Button asChild className="h-auto justify-between py-3">
-            <a
-              href={subdomainHref("portal", "/me")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Към регистрация
-              <ArrowRight />
-            </a>
-          </Button>
-        </div>
+        <Button asChild className="h-auto justify-between py-3">
+          <a
+            href={subdomainHref("portal", "/me")}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Към регистрация
+            <ArrowRight />
+          </a>
+        </Button>
       </AccessCard>
     );
   }
