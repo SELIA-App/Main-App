@@ -73,6 +73,10 @@ Useful checks: `bun run build` (typecheck), `bun test` (backend), `bun run test`
 - [`GLOSSARY.md`](GLOSSARY.md) — domain terms; [`CLAUDE.md`](CLAUDE.md) — rules for contributors and coding agents.
 - The OpenAPI reference is served by the running backend at `/api/docs`.
 
+## Contributors
+
+See [`CONTRIBUTORS.md`](CONTRIBUTORS.md).
+
 ## License
 
 [MIT](LICENSE)
